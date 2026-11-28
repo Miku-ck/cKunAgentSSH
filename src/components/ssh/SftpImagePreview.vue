@@ -112,7 +112,7 @@ function close(): void {
   background: var(--scrim);
   backdrop-filter: blur(2px);
   display: flex; align-items: center; justify-content: center;
-  z-index: 1200;
+  z-index: var(--z-alert);
 }
 .imgp-dialog {
   background: var(--bg-elevated-solid);

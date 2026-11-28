@@ -743,7 +743,7 @@ onUnmounted(() => {
 /* 右键菜单 */
 .ctx-menu {
   position: fixed;
-  z-index: 9999;
+  z-index: var(--z-menu-top);
   min-width: 160px;
   padding: var(--spacing-4);
   background: var(--bg-elevated-solid);

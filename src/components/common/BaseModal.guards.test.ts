@@ -49,10 +49,10 @@ describe('BaseModal 结构', () => {
 })
 
 describe('BaseModal 视觉令牌', () => {
-  it('遮罩读 --scrim（随主题染色）+ 2px 模糊 + z-index 2000', () => {
+  it('遮罩读 --scrim（随主题染色）+ 2px 模糊 + --z-modal 阶梯', () => {
     expect(style).toContain('background: var(--scrim)')
     expect(style).toContain('backdrop-filter: blur(2px)')
-    expect(style).toMatch(/z-index:\s*2000/)
+    expect(style).toMatch(/z-index:\s*var\(--z-modal\)/)
   })
   it('弹窗走 --radius-lg / --shadow-lg / --bg-elevated，无字面圆角', () => {
     expect(style).toContain('border-radius: var(--radius-lg)')

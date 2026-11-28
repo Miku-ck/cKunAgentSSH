@@ -255,7 +255,7 @@ async function save(): Promise<void> {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;
+  z-index: var(--z-dialog);
 }
 .modal {
   width: 520px;

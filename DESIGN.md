@@ -11,7 +11,7 @@ cKunAgentSSH 前端（`src/`）的视觉 / 布局 / 交互 / 组件约定。**�
 - 颜色一律走令牌 `var(--*)`；透明色用 `color-mix(in srgb, var(--token) N%, transparent)` 派生。
 - 间距一律走 `--spacing-*` 偶数刻度（2/4/6/8/10/12/14/16/20/24）；奇数值（1/3/5/7/9px）是光学微调，照写 px。
 - 界面字号一律用 `rem` 跟随 `html { font-size }`（外观设置通过它缩放整壳）；消息正文仍读 `--chat-font-size`。
-- 结构背景用 `--bg-base`，卡片/弹窗/菜单/浮层用 `--bg-elevated`。**只有这两级**。
+- 结构背景用 `--bg-base`，卡片/菜单/浮层用 `--bg-elevated`。**只有这两级**。弹窗是例外：所有 `role="dialog"`/`"alertdialog"`（灯箱除外）由 `global.css` 的语义选择器统一成 `--bg-base` 不透明卡面 + `--border-default` 墨线 + `--radius-lg` + `--shadow-lg`，组件里的分散材质声明会被 `!important` 压过；新增弹窗只管加 role，不要再各写一套背景。
 - 按钮用 `styles/button.css` 的 `.btn-*`；面板用 `settings-panel-base.css`；审批卡用 `approval-card.css`。
 - 空状态双向居中（容器 `flex:1` + 双向 flex center），单行文字说清「这里为什么是空的」。
 - 模态承载内容（`Teleport to body` + `Transition` + `role="dialog"`/`aria-modal` + Esc 关闭 + 卸载清理监听）。
@@ -89,10 +89,11 @@ App.vue (flex column, 100vh)
 - 首页恒在、不可关闭，不占标签；运行过程长在首页下方（勿做成标签页）。
 - AI 只有一个界面：首页任务台。顶栏「AI」入口与 `Ctrl+Shift+B` 都是回到任务台，
   不再另有一块右侧面板（2026-10-20 退役）。
-- 浮层遮罩：一律 `var(--scrim)` + `blur(2px)`（随主题染色；浅色/手记主题下不会压出冷黑）。z-index：普通弹窗 1000–1200、`BaseModal`/Docker 弹窗 2000、确认框 3000、命令面板 10000、提示 toast 11000（toast 必须最顶层：被任何浮层盖住都等于没提示）。
-- 设置弹窗：overlay 同上 `--scrim` + `blur(2px)` `z-index:2000`；`dialog` `clamp(960px,90vw,1280px) × clamp(640px,88vh,860px)`，左导航 200px。确认框：宽 380px，`z-index:3000`。过渡 `opacity .15s` + 内容 `scale(.96~.97)`。
-- 历史记录弹窗：`width: min(560px, 100vw - 48px)`、`max-height: min(640px, 100vh - 96px)`，居中；overlay 读 `--scrim`（随主题染色）+ `blur(2px)`，`z-index:2000`。
+- 浮层遮罩：一律 `var(--scrim)` + `blur(2px)`（随主题染色；浅色/手记主题下不会压出冷黑）。**z-index 只许引用 `variables.css` 的 `--z-*` 阶梯，不写裸数字**：`--z-menu` 900（页面下拉）→ `--z-dialog` 1000（普通弹窗）→ `--z-dialog-pop` 1100（弹窗内二级）→ `--z-alert` 1200（嵌套确认）→ `--z-modal` 2000（全局模态）→ `--z-modal-pop` 2100 → `--z-confirm` 3000 → `--z-menu-top` 9999（需盖住弹窗的右键菜单）→ `--z-palette` 10000（命令面板）→ `--z-toast` 11000（恒最顶层：被任何浮层盖住都等于没提示）。组件内的相对层叠（sticky 表头 / tab 内浮层，1~30）是局部关系，留在组件里不进阶梯。
+- 设置弹窗：overlay 同上 `--scrim` + `blur(2px)`，`z-index: var(--z-modal)`；`dialog` `clamp(960px,90vw,1280px) × clamp(640px,88vh,860px)`，左导航 200px。确认框：宽 380px，`z-index: var(--z-confirm)`。过渡 `opacity .15s` + 内容 `scale(.96~.97)`。
+- 历史记录弹窗：`width: min(560px, 100vw - 48px)`、`max-height: min(640px, 100vh - 96px)`，居中；overlay 读 `--scrim`（随主题染色）+ `blur(2px)`，`z-index: var(--z-modal)`。
 - 浮层投影：一律 `var(--shadow-lg)`；控件级微投影用 `--shadow-sm`，组件里不另写 px 阴影。同一个弹窗家族里投影深浅不一，比“投影略轻”更难解释。
+- 弹窗卡面（2026-11-28）：所有模态弹窗统一用不透明画布底（`--bg-base`）+ 清晰描边（`--border-default`），与 `.dt-dialog` 样板一致；液态玻璃主题下也**不再**让背景光斑从卡面透上来：弹窗的 `backdrop-filter` 白名单与 `--liquid-blur` 令牌一并删除（磨砂盖在实心底上无视觉效果，只留边缘重影与合成开销），磨砂只保留给静态卡面（`--liquid-card-blur`）。理由是磨砂半透明卡压在终端/表格上时，背后内容会透上来形成两层阅读对象。灯箱例外：图片查看器不套卡面。
 - 圆角：一根刻度走到底 —— `--radius-xs/sm/md/lg/xl` = 2/4/6/8/10px（手记 1/2/3/4/5px），完全圆头用 `--radius-pill`。圆形（头像/指示灯）直接写 `50%`：它表达形状而非档位，不算溢出令牌。档位少一档才叫系统：旧代码里的 1/2/3/5/7/9/10/12px 已按最近一档收口（默认主题下每处变化 ≤1px，唯一例外是 12px 收到 xl）。守卫 `styles/radius.guards.test.ts` 现在拦任何 `border-radius: <n>px`；要新档先加令牌再改，别在组件里就地发明数值。
 - 执行落点浮层（首页 Composer 两枚 chip 的 select）：无边框（与卡面同色浮起 + `--shadow-lg`），不带动效。kind 面 224px / 行高 28；目录面按「项目选择器」密度 288px / 行高 32，搜索行与列表行共用同一条左网格（左对齐），行首图标 + 一行字 + 右侧勾选/箭头（见 `HomeComposer.vue`）。第二枚 chip 在本地已绑定目录时行首是一枚 ×（解绑回主目录，接替已撤掉的「不在项目中工作」行），与目录名、caret 贴成一颗 chip；不铺底（图 2 的灰底是 hover 态）。目录面（含工作树模式的仓库面）挂**第二枚 chip 的左缘**，不再从整排 chip 的左缘起开（2026-11-24）。
 - 键盘焦点：全局 `:focus-visible` 给 2px 主色描边。滑块 `input[type="range"]` 与 `role="switch"` 另有一条 `!important` 底线 —— 它们的 `outline: none` 权重高于全局伪类，底线只为保证 Tab 到时看得见焦点。文本输入框不套这条：`:focus-visible` 对文本输入在鼠标点击时同样命中（IME/键盘输入），描边会盖掉组件自己的边框 + 淡泛光焦点。弹窗的 Tab 环形与「关闭后焦点还给触发器」走 [useModalFocusTrap.ts](src/composables/useModalFocusTrap.ts)（`activate()` / `deactivate()`）：容器带 `tabindex="-1"`，初始焦点位置靠 `initialFocus` 选择器。Esc 不在这份共享件里 —— 各弹窗的 Esc 优先级不同（编辑器要先问「未保存的更改」），自己管。弹窗叠层（编辑器上再压一个确认框）时，下层用 `suspend()` 让位、上层关掉后 `resume()`：两层都挂 window 监听的话，一次 Tab 会被两份环形各拦一次，焦点互相踢。
@@ -102,8 +103,9 @@ App.vue (flex column, 100vh)
 ## 组件约定
 
 **按钮** [button.css](src/styles/button.css)：底座 `.btn`（24px / `0 10px` / 4px / 400 字重 / 透明底）。
-`.btn-primary` 业务主操作（强调色 + 50% alpha 描边）· `.btn-danger` 不可逆（`--danger-text` + 40% alpha）· `.btn-ghost` 更弱（次要色无描边）· `.btn-sm` 紧凑（20px）。
-状态：hover `--bg-hover` / active `--bg-active` / disabled `opacity:.45`。**语义只用字色 + alpha 描边，禁止实心 CTA。**
+`.btn-outline` 描边底座（白底 + `--border-default` 墨线 + `--text-primary`）—— **弹窗动作按钮统一用它**，取消/关闭裸用，主操作叠 `.btn-primary`、危险操作叠 `.btn-danger` 只换描边与字色，形状永远一致；不要给弹窗另写一套按钮类。
+`.btn-primary` 业务主操作（强调色字）· `.btn-danger` 不可逆（`--danger-text`）· `.btn-ghost` 更弱（次要色无描边）· `.btn-new` 实色主操作 · `.btn-sm` 紧凑（20px）。
+状态：hover `--bg-hover` / active `--bg-active` / disabled `opacity:.45`。**语义只用字色 + 描边，禁止实心 CTA（`.btn-new` 是唯一例外）。**
 
 **设置面板** [settings-panel-base.css](src/components/settings/panels/settings-panel-base.css)（`<style scoped src>` 引入）：`.panel` / `.panel-header`(h3 14/600 + `.panel-desc` 12 次要) / `.panel-body`(右 padding 4px) · `.setting-select`(28px) · `.retry-btn`。
 **折叠分组** [settings-groups.css](src/components/settings/panels/settings-groups.css)（AgentPanel 专用）：`.grp` / `.grp-head` / `.grp-caret`(展开转 90°) / `.grp-body` · `.hint`(`.err`/`.muted`) · `.link-btn` · `.flag`(`.ok`/`.vio`)。

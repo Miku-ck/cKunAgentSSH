@@ -386,7 +386,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1100;
+  z-index: var(--z-dialog-pop);
 }
 
 .editor-dialog {
@@ -598,7 +598,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1200;
+  z-index: var(--z-alert);
 }
 .unsaved-dialog {
   width: 360px;

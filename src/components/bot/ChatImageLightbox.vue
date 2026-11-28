@@ -36,7 +36,7 @@ const imgAlt = computed(() => (failed.value ? '图片加载失败' : '预览图�
 
 <style scoped>
 .chat-lightbox {
-  position: fixed; inset: 0; z-index: 1200;
+  position: fixed; inset: 0; z-index: var(--z-alert);
   background: var(--scrim);
   backdrop-filter: blur(2px);
   display: grid; place-items: center;

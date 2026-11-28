@@ -303,7 +303,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--z-dialog);
 }
 .tc {
   /* 1180 不是随手加的：路径独立成列后，固定列合计 812px + 8 条 8px 间隙 + 内缩与滚动条，
@@ -420,7 +420,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
 
 /* 右键菜单 */
 .ctx-menu {
-  position: fixed; z-index: 1100; min-width: 160px; padding: var(--spacing-4);
+  position: fixed; z-index: var(--z-dialog-pop); min-width: 160px; padding: var(--spacing-4);
   background: var(--bg-elevated); border: 1px solid var(--border-default);
   border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
 }

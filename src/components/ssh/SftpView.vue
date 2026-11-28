@@ -961,7 +961,7 @@ async function onChmodApply(mode: number): Promise<void> {
   background: var(--scrim);
   backdrop-filter: blur(2px);
   display: flex; align-items: center; justify-content: center;
-  z-index: 1000;
+  z-index: var(--z-dialog);
 }
 .conn-dialog {
   background: var(--bg-elevated-solid);
@@ -1016,7 +1016,7 @@ async function onChmodApply(mode: number): Promise<void> {
   box-shadow: var(--shadow-lg);
   padding: var(--spacing-4);
   min-width: 160px;
-  z-index: 9999;
+  z-index: var(--z-menu-top);
   background: var(--bg-elevated-solid);
 }
 .ctx-item {
@@ -1035,7 +1035,7 @@ async function onChmodApply(mode: number): Promise<void> {
   background: var(--scrim);
   backdrop-filter: blur(2px);
   display: flex; align-items: center; justify-content: center;
-  z-index: 1001;
+  z-index: var(--z-dialog-pop);
 }
 .rename-dialog {
   background: var(--bg-elevated-solid);

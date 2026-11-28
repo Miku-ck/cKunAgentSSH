@@ -335,15 +335,11 @@ describe('atelier（手记）主题的令牌覆盖', () => {
     // accentTextOn 按当前主题底算出 ≥4.5:1 的变体，填充与描边继续用原色。
     // 这条按全仓扫；`border-color` / `background-color` / `accent-color` 不算文字色。
     //
-    // 唯一豁免：ConfirmDialog 的确认按钮。它是纯文字按钮（无背景/边框，
-    // 与项目 7.3 文字链接风格一致），而 --accent-text 在浅色主题下是白色
-    // （给实心按钮用的），纯文字按钮读它会在白卡上隐形。手记主题下
-    // --accent-text 恰好是深蓝可读，但同一枚按钮不能按主题切两个令牌。
-    // 该文件里只有这一处 color: var(--accent-primary)，跳过整文件不放宽别的。
+    // 曾有一处豁免：ConfirmDialog 的确认按钮走纯文字，读 --accent-primary。
+    // 弹窗按钮统一到 .btn-outline 后，文字改读 --accent-text，豁免随之作废。
     const TEXT_ACCENT = /(?<![-\w])color:\s*var\(--accent-primary\)/
     const offenders: string[] = []
     for (const [file, src] of Object.entries(SOURCE_FILES)) {
-      if (file.endsWith('ConfirmDialog.vue')) continue
       for (const m of src.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
         const [, sel, body] = m
         if (TEXT_ACCENT.test(body)) offenders.push(`${file} ${sel.trim().split('\n').pop()!.trim()}`)
@@ -524,6 +520,25 @@ describe('完整主题按手记标准重调（森林/蓝屏/薄荷/蜜蜂/珊瑚
   })
 })
 
+describe('弹窗卡面统一', () => {
+  it('所有模态弹窗共用一套卡面材质，灯箱例外', () => {
+    // 39 个 role=dialog/alertdialog、28 种根类名，材质曾在 bg-base / bg-elevated /
+    // bg-elevated-solid / canvas-bg 之间分叉（白名单内外更是两种观感）。
+    // 统一收口到 global.css 的语义选择器：不透明画布底 + 墨线 + 大圆角 + 投影。
+    expect(globalCss).toMatch(/\[role="dialog"\]:not\(\.chat-lightbox-dialog\),\s*\[role="alertdialog"\]\s*\{[^}]*\}/)
+    for (const decl of [
+      'background: var(--bg-base) !important',
+      'border: 1px solid var(--border-default) !important',
+      'border-radius: var(--radius-lg) !important',
+      'box-shadow: var(--shadow-lg) !important',
+    ]) {
+      expect(globalCss).toContain(decl)
+    }
+    // 灯箱是图片查看器：图片自带圆角与投影，再套卡面就是框中框
+    expect(globalCss).toContain(':not(.chat-lightbox-dialog)')
+  })
+})
+
 describe('液态玻璃主题（liquid）：浅色材质 + 受控折射 + 动态机制', () => {
   const liquid = blockOf('liquid')
 
@@ -555,7 +570,7 @@ describe('液态玻璃主题（liquid）：浅色材质 + 受控折射 + 动态�
   })
 
   it('动态机制令牌齐全：高光 / 阴影 / 折射强度 / 卡面磨砂', () => {
-    for (const token of ['--liquid-sheen', '--sheen-x', '--sheen-y', '--shadow-dyn', '--liquid-blur', '--liquid-card-blur', '--liquid-saturate']) {
+    for (const token of ['--liquid-sheen', '--sheen-x', '--sheen-y', '--shadow-dyn', '--liquid-card-blur', '--liquid-saturate']) {
       expect(valueOf(liquid, token), `${token} 缺失`).toBeTruthy()
     }
   })
@@ -572,19 +587,16 @@ describe('液态玻璃主题（liquid）：浅色材质 + 受控折射 + 动态�
     }
   })
 
-  it('折射强度走令牌，blur 只落在模态浮层白名单', () => {
-    const rules = [...globalCss.matchAll(/\[data-theme="liquid"\]([^{]+)\{([^}]*)\}/g)]
-    // 只看弹窗折射规则；卡面磨砂用 --liquid-card-blur，由下一条用例单独校验
-    const refract = rules.filter(([, , body]) => body.includes('var(--liquid-blur)'))
-    expect(refract.length).toBeGreaterThan(0)
-    for (const [, selector, body] of refract) {
-      expect(body).toContain('var(--liquid-blur)')
-      expect(body).toContain('var(--liquid-saturate)')
-      // 实时刷新区不进白名单：旧版 blur 铺到这些区域时掉帧且让内容透字
-      for (const forbidden of ['.hcc', '.nvtop', 'table', '.terminal', '.tab']) {
-        expect(selector, `${forbidden} 不应有折射`).not.toContain(forbidden)
-      }
+  it('弹窗零磨砂：不透明卡面下 backdrop-filter 只会透出边缘重影', () => {
+    // 弹窗卡面统一为 --bg-base 不透明底后，磨砂盖在实心底上没有视觉效果，
+    // 只在圆角边缘留下半透重影、还多一层合成开销。模糊只留给静态卡面。
+    for (const role of ['dialog', 'alertdialog']) {
+      expect(globalCss).not.toMatch(new RegExp(`\\[data-theme="liquid"\\][^{]*\\[role="${role}"\\][^{]*\\{[^}]*backdrop-filter`))
     }
+    expect(globalCss).not.toMatch(/\[data-theme="liquid"\]\s*\.settings-dialog[^{]*\{[^}]*backdrop-filter/)
+    expect(globalCss).not.toMatch(/\[data-theme="liquid"\]\s*\.confirm-dialog[^{]*\{[^}]*backdrop-filter/)
+    // 弹窗用的 --liquid-blur 定义已随之删除（无消费方的令牌等于失效设置项）
+    expect(tokensOf(liquid)).not.toContain('--liquid-blur')
   })
 
   it('动态规则只挂在浮层类上，不扩散到实时刷新区', () => {

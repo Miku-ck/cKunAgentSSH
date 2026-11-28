@@ -185,7 +185,7 @@ function pickRemote(conn: SSHConnection) {
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
-  z-index: 900;
+  z-index: var(--z-menu);
 }
 .ntm-search {
   display: flex;

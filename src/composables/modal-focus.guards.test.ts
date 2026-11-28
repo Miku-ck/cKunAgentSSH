@@ -91,7 +91,10 @@ describe('弹窗焦点管理', () => {
   it('ConfirmDialog 接上共享件，初始焦点落在主按钮', () => {
     const dialog = read('components/common/ConfirmDialog.vue')
     expect(dialog).toContain("from '../../composables/useModalFocusTrap'")
-    expect(dialog).toMatch(/initialFocus:\s*'\.confirm-btn\.ok'/)
+    expect(dialog).toMatch(/initialFocus:\s*'\.confirm-ok'/)
+    // 主按钮走共享描边按钮底座，不再自带一套纯文字按钮
+    expect(dialog).toContain('class="btn btn-outline btn-primary confirm-ok"')
+    expect(dialog).not.toContain('confirm-btn')
     // 容器要能接住初始焦点
     expect(dialog).toContain('tabindex="-1"')
     expect(dialog).toContain('activate()')

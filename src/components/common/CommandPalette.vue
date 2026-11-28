@@ -238,7 +238,7 @@ function onKeydown(e: KeyboardEvent): void {
 .palette-overlay {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  z-index: var(--z-palette);
   background: var(--scrim);
   backdrop-filter: blur(2px);
   display: flex;

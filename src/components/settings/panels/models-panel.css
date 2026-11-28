@@ -178,7 +178,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 2100;
+  z-index: var(--z-modal-pop);
 }
 .modal-container {
   background: var(--bg-elevated);

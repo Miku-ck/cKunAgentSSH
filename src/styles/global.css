@@ -44,25 +44,27 @@ body {
   --bg-input: color-mix(in srgb, var(--bg-input-solid) var(--gradient-alpha, 94%), transparent);
 }
 
-/* ── 液态玻璃：折射只作用于模态浮层 ──
-   终端/表格/命令卡等实时刷新区一律不加 blur：旧版 blur(30) saturate(200%)
-   铺到这些区域时既掉帧，又让滚动内容从 sticky 表头透上来。强度走主题令牌，
-   这里不放字面数值 —— 调整材质只改令牌，不改规则。 */
-[data-theme="liquid"] .settings-dialog,
-[data-theme="liquid"] .confirm-dialog,
-[data-theme="liquid"] .modal-dialog,
-[data-theme="liquid"] .modal,
-[data-theme="liquid"] .bulk-modal,
-[data-theme="liquid"] .dialog {
-  -webkit-backdrop-filter: blur(var(--liquid-blur)) saturate(var(--liquid-saturate));
-  backdrop-filter: blur(var(--liquid-blur)) saturate(var(--liquid-saturate));
+/* ── 弹窗卡面统一材质 ──
+   所有模态弹窗共用一套卡面：不透明的画布底色 + 清晰墨线 + 大圆角 + 柔和投影。
+   样板是 .dt-dialog（Docker/K8s 详情）：磨砂玻璃在半透卡面上会让背后的终端字与
+   表格行透上来，阅读对象变成两层；不透明卡面让内容只有弹窗自己。
+   各组件 scoped 里散落的 background/border 声明由 !important 收口 —— 这是设计
+   系统的统一决策，不是某个组件的临时覆盖；新增弹窗带 role 即自动继承。
+   灯箱例外：它是图片查看器，图片自身已带圆角与投影，再套卡面反而多一层框。 */
+[role="dialog"]:not(.chat-lightbox-dialog),
+[role="alertdialog"] {
+  background: var(--bg-base) !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-lg) !important;
 }
-/* 设置窗背景：默认是结构画布（--canvas-bg），但液态玻璃下画布是三色光斑，
-   画在弹窗里会变成"窗里又有窗"的材质错位。改回浮起层面板，让磨砂落在
-   遮罩后的主窗口上，层次与其余弹窗一致。结构画布仍由 .settings-overlay 下面透出。 */
-[data-theme="liquid"] .settings-dialog {
-  background: var(--bg-elevated);
-}
+
+/* ── 液态玻璃：折射只作用于静态卡面 ──
+   弹窗卡面已统一为不透明 --bg-base（见上），磨砂盖在实心底上没有任何视觉效果，
+   只多一层合成开销与"半透边缘透字"的隐患，故不再给弹窗挂 backdrop-filter。
+   终端/表格/命令卡等实时刷新区同样零 blur：旧版 blur(30) saturate(200%)
+   铺到这些区域时既掉帧，又让滚动内容从 sticky 表头透上来。
+   强度走主题令牌，这里不放字面数值 —— 调整材质只改令牌，不改规则。 */
 
 /* 静态卡面磨砂：首页命令卡 / 审批卡 / 设置面板卡。强度低于弹窗令牌，
    终端/表格/滚动表头等实时刷新区不在名单内（旧版铺满 blur 掉帧 + 透字）。 */

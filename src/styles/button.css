@@ -99,17 +99,27 @@
   filter: brightness(0.9);
 }
 
-/* ── 7.2 功能按钮：白底 + 主题色边框 ──
-   用于上传、下载、导入、导出、提交、新增等。 */
+/* ── 7.2 描边按钮（弹窗动作按钮的统一底座）──
+   白底 + 墨线 + 前景色，即弹窗卡片参考图里那枚「关闭」的材质。
+   语义色由叠加的 .btn-primary / .btn-danger 给出，形状永远不变：
+   中性操作用默认描边，主操作/危险操作只换边框与字色。 */
 .btn-outline {
   background: var(--bg-elevated);
-  color: var(--accent-text);
-  border-color: var(--accent-primary);
+  color: var(--text-primary);
+  border-color: var(--border-default);
 }
 .btn-outline:hover:not(:disabled) {
   background: var(--bg-hover);
-  border-color: var(--accent-primary);
+  border-color: var(--border-default);
   font-weight: 400;
+}
+.btn-outline.btn-primary {
+  border-color: var(--accent-primary);
+  color: var(--accent-text);
+}
+.btn-outline.btn-danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
 }
 
 /* ── 7.4 危险按钮：危险色文字，无背景 ── */

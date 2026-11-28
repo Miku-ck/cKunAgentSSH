@@ -43,7 +43,7 @@ const entries = computed(() => {
   position: fixed;
   top: calc(var(--titlebar-h) + var(--tabbar-h) + 4px);
   left: 8px;
-  z-index: 900;
+  z-index: var(--z-menu);
   min-width: 200px;
   max-width: 320px;
   padding: var(--spacing-4);

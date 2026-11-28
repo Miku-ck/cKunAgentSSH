@@ -246,7 +246,7 @@ async function onDelete(plugin: Plugin) {
 .tool-line code { flex-shrink: 0; font-family: var(--font-mono); color: var(--text-primary); }
 .tool-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-tertiary); }
 
-.pl-overlay { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: var(--scrim); backdrop-filter: blur(2px); }
+.pl-overlay { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center; justify-content: center; background: var(--scrim); backdrop-filter: blur(2px); }
 .pl-dialog { display: flex; flex-direction: column; width: min(560px, 100vw - 48px); max-height: min(640px, 100vh - 96px); background: var(--bg-elevated); border: 1px solid var(--border-default); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
 .pl-head { display: flex; align-items: center; justify-content: space-between; padding: var(--spacing-12) var(--spacing-16); border-bottom: 1px solid var(--border-subtle); }
 .pl-head h3 { font-size: 1rem; font-weight: 600; color: var(--text-primary); }

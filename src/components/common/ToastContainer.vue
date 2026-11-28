@@ -54,7 +54,7 @@ const iconMap: Record<ToastType, string> = {
   /* 必须压在一切浮层之上：原先 2000，和 BaseModal 同层，于是被确认框（3000）、
      模型弹窗（2100）、页面右上几个 9999 浮层与命令面板（10000）盖住 —— 那些
      场景里发错的提示等于没提示，用户会以为操作没生效。 */
-  z-index: 11000;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: var(--spacing-8);

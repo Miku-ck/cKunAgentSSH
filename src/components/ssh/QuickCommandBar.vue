@@ -352,7 +352,7 @@ function handleDragEnd() {
 
 .qc-ctx-menu {
   position: fixed;
-  z-index: 9999;
+  z-index: var(--z-menu-top);
   min-width: 120px;
   padding: var(--spacing-4) 0;
   /* 浮起层：菜单归 --bg-elevated（variables.css 头部的两级背景约定），

@@ -749,7 +749,7 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
   box-shadow: var(--shadow-lg);
   padding: var(--spacing-4);
   min-width: 120px;
-  z-index: 100;
+  z-index: var(--z-menu);
   animation: ctx-fade-in 0.1s ease-out;
 }
 .drive-dropdown-title {
@@ -938,7 +938,7 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
   background: var(--scrim);
   backdrop-filter: blur(2px);
   display: flex; align-items: center; justify-content: center;
-  z-index: 1001;
+  z-index: var(--z-dialog-pop);
 }
 .mkdir-dialog {
   background: var(--bg-elevated-solid);

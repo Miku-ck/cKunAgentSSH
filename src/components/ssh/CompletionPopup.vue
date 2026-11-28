@@ -139,7 +139,7 @@ defineExpose({
 <style scoped>
 .completion-popup {
   position: fixed;
-  z-index: 2000;
+  z-index: var(--z-modal);
   min-width: 180px;
   max-width: 420px;
   /* 浮起层归 --bg-elevated（variables.css 两级背景约定：菜单/下拉是浮起不是凹陷） */

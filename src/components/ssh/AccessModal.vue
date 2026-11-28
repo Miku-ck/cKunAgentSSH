@@ -174,7 +174,7 @@ async function save(): Promise<void> {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--z-dialog);
 }
 .dialog {
   display: flex;

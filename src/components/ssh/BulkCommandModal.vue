@@ -399,7 +399,7 @@ watch(remoteSessions, (sessions) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1100;
+  z-index: var(--z-dialog-pop);
 }
 .bulk-modal {
   width: 860px;

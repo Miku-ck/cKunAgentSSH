@@ -186,7 +186,7 @@
 .arm-overlay {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: var(--z-dialog);
   background: var(--scrim);
   backdrop-filter: blur(2px);
   display: flex;

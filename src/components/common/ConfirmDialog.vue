@@ -12,10 +12,15 @@
           </div>
 
           <div class="confirm-footer">
-            <button class="confirm-btn cancel" @click="handleCancel">
+            <button type="button" class="btn btn-outline" @click="handleCancel">
               {{ cancelText }}
             </button>
-            <button class="confirm-btn ok" :class="{ danger }" @click="handleConfirm">
+            <button
+              type="button"
+              class="btn btn-outline btn-primary confirm-ok"
+              :class="{ 'btn-danger': danger }"
+              @click="handleConfirm"
+            >
               {{ confirmText }}
             </button>
           </div>
@@ -45,7 +50,7 @@ const cancelText = ref('取消')
 const danger = ref(false)
 const dialogRef = ref<HTMLElement | null>(null)
 // 确认框默认把焦点放在主按钮上（回车即确认）；关闭后焦点自动还给触发器
-const { activate, deactivate } = useModalFocusTrap(dialogRef, { initialFocus: '.confirm-btn.ok' })
+const { activate, deactivate } = useModalFocusTrap(dialogRef, { initialFocus: '.confirm-ok' })
 
 let resolvePromise: ((value: boolean) => void) | null = null
 
@@ -127,7 +132,7 @@ defineExpose({ open, close })
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 3000;
+  z-index: var(--z-confirm);
 }
 
 .confirm-dialog {
@@ -184,61 +189,11 @@ defineExpose({ open, close })
   background: color-mix(in srgb, var(--bg-base) 20%, transparent);
 }
 
-/* 按钮统一走项目规范 7.3 的文字链接风格（无边框/背景，颜色即语义），
-   与 .btn / .btn-danger 同源；实心背景在浅主题下会糊成一块粉，
-   深色主题下又和遮罩抢层次。 */
-.confirm-btn {
-  height: 30px;
+/* 动作按钮走 styles/button.css 的 .btn-outline：中性描边 + 语义色描边，
+   取消/确定/危险三档共用一套形状。这里只留版式尺寸 —— 宽度对齐，
+   让两枚按钮在 380px 的窄框里看起来是一对。 */
+.confirm-footer .btn {
   min-width: 72px;
-  padding: 0 var(--spacing-14);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  font-size: 0.9231rem;
-  font-family: inherit;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  outline: none;
-}
-
-.confirm-btn.cancel {
-  color: var(--text-secondary);
-}
-
-.confirm-btn.cancel:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-/* 确认按钮同样走纯文字（无背景/边框）：与项目 7.3 文字链接风格一致，
-   也不让模态框在深色主题下多一块实心色。手记主题的强调色文字守卫
-   已在 variables.test.ts 里对本文件开了一处文件级豁免（见那里的注释）。 */
-.confirm-btn.ok {
-  color: var(--accent-primary);
-  font-weight: 600;
-}
-
-.confirm-btn.ok:hover {
-  background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
-}
-
-.confirm-btn.ok:focus {
-  outline: none;
-}
-
-/* 危险档改走规范 7.4 的文字链接风格：--color-danger 实色 + 无边框/背景。
-   审批卡的 --danger-bg 浅粉底是为「风险徽章」设计的，当按钮底在白卡上
-   几乎读不出危险，且那套令牌带边框，与项目按钮规范不一致。 */
-.confirm-btn.ok.danger {
-  color: var(--color-danger);
-}
-
-.confirm-btn.ok.danger:hover {
-  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
-}
-
-.confirm-btn.ok.danger:focus {
-  outline: none;
 }
 
 /* 过渡动画 */
