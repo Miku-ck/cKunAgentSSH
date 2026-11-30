@@ -24,13 +24,13 @@
         </button>
       </template>
       <button v-else type="button" class="qc-empty-action" @click="openAdd">
-        添加快捷命令
+        新增快捷命令
       </button>
     </div>
 
     <!-- 加号描边固定 1.8，与首页输入卡 ＋ 菜单那组图标同档（同为 viewBox 24 缩到
          14px，写 2.5 会渲染成 ~1.46px，比那组的 ~1.05px 明显更粗、看起来也更亮）。 -->
-    <button v-if="store.sortedCommands.length > 0" class="qc-add-btn" title="添加快捷命令" @click="openAdd">
+    <button v-if="store.sortedCommands.length > 0" class="qc-add-btn" title="新增快捷命令" @click="openAdd">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14">
         <line x1="12" y1="5" x2="12" y2="19"/>
         <line x1="5" y1="12" x2="19" y2="12"/>
@@ -307,7 +307,7 @@ function handleDragEnd() {
   align-items: center;
   border: 1px dashed var(--border-default);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-input);
   color: var(--text-secondary);
   font-size: 0.9231rem;
   font-family: var(--font-sans);
@@ -317,14 +317,14 @@ function handleDragEnd() {
 }
 
 .qc-empty-action:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
   border-color: var(--text-tertiary);
   color: var(--text-primary);
 }
 
 .qc-add-btn {
   width: 24px;
-  height: 24px;
+  height: var(--control-h-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;

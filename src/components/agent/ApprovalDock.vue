@@ -146,14 +146,14 @@ async function batch(kind: 'approve' | 'deny') {
   padding: 0 var(--spacing-10);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-input);
   color: var(--text-primary);
   font-size: 0.8846rem;
   white-space: nowrap;
   cursor: pointer;
   transition: background var(--transition-fast);
 }
-.ad-b:hover:not(:disabled) { background: var(--bg-hover) }
+.ad-b:hover:not(:disabled) { background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)) }
 .ad-b:disabled { opacity: 0.5; cursor: default }
 
 /* 多张卡时只让卡区滚动：头部计数与批量按钮必须一直看得见。

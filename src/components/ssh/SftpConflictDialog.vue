@@ -55,8 +55,8 @@
         </div>
 
         <div class="conflict-actions">
-          <button class="conflict-btn" @click="cancel">取消</button>
-          <button class="conflict-btn conflict-btn-primary" @click="confirm">开始传输</button>
+          <button class="btn btn-sm btn-outline" @click="cancel">取消</button>
+          <button class="btn btn-sm btn-new" @click="confirm">开始传输</button>
         </div>
       </div>
     </div>
@@ -219,7 +219,8 @@ watch(
   border-right: 1px solid var(--border-default);
 }
 .cf-seg-btn:last-child { border-right: none; }
-.cf-seg-btn.on { background: var(--accent-primary); color: var(--accent-on); }
+/* 选中态不再给实色底（实色是 .btn-new 的专属语义）：与全站分段控件一致，用抬起的卡面 + 强调文字 */
+.cf-seg-btn.on { background: var(--bg-elevated); color: var(--accent-text); }
 .cf-rename-input {
   width: 100%; height: 24px; padding: 0 var(--spacing-8);
   border: 1px solid var(--border-default); border-radius: var(--radius-sm);
@@ -231,16 +232,5 @@ watch(
 .conflict-actions {
   display: flex; justify-content: flex-end; gap: var(--spacing-8);
   margin-top: var(--spacing-16);
-}
-.conflict-btn {
-  font-size: 1rem; padding: var(--spacing-6) var(--spacing-14);
-  border: 1px solid var(--border-default); border-radius: var(--radius-sm);
-  background: var(--bg-input); color: var(--text-primary);
-  cursor: pointer;
-}
-.conflict-btn-primary {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
-  color: var(--accent-on);
 }
 </style>

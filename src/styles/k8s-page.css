@@ -40,16 +40,6 @@
 /* 信息列：事件 message / 条件 message 是真答案，允许换行而不是省略掉 */
 .k8s-view .ev-msg, .k8s-dt .wrap { white-space: normal; word-break: break-word; line-height: 1.45; }
 
-/* ── 行内操作图标按钮 ── */
-.k8s-view .icon-btn {
-  width: 24px; height: 24px; border: none; background: transparent; border-radius: var(--radius-sm); color: var(--text-secondary);
-  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-.k8s-view .icon-btn svg { width: 14px; height: 14px; }
-.k8s-view .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
-.k8s-view .icon-btn:disabled { opacity: .4; cursor: default; }
-.k8s-view .icon-btn:disabled:hover { background: transparent; color: var(--text-secondary); }
 .k8s-view .c-acts { display: flex; align-items: center; gap: var(--spacing-2); }
 /* 动作的 hover 语义色全走随主题 token：重启=accent-cyan、缩放=accent、删除=error */
 .k8s-view .c-acts .act-restart:hover { color: var(--accent-cyan); }

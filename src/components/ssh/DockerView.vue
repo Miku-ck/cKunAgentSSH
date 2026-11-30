@@ -17,7 +17,7 @@
       <span class="head-spacer"></span>
       <div class="conn-right">
         <button v-if="targetSession" class="btn btn-danger" @click="disconnectTarget">断开远程</button>
-        <button v-else class="btn btn-primary" @click="showConnPicker = true">连接远程</button>
+        <button v-else class="btn btn-new" @click="showConnPicker = true">连接远程</button>
       </div>
     </div>
 
@@ -1003,13 +1003,6 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 .seg { display: inline-flex; background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--spacing-2); gap: var(--spacing-2); }
-.seg-btn {
-  border: none; background: transparent; color: var(--text-secondary); font-size: 0.9231rem;
-  padding: var(--spacing-4) var(--spacing-14); border-radius: var(--radius-sm);
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-.seg-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
-.seg-btn.on { background: var(--bg-elevated); color: var(--accent-text); }
 .search {
   display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 var(--spacing-10); width: 210px;
   background: var(--bg-input); border: 1px solid var(--border-input); border-radius: var(--radius-md); color: var(--text-tertiary);
@@ -1023,9 +1016,9 @@ onUnmounted(() => {
 .list-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
 .btn:disabled { opacity: .45; cursor: default; }
-/* 危险 ghost：prune 按钮 —— 基线透明 + 危险色描边，hover 不反白而是淡入危险底色 */
+/* 危险 ghost：prune 按钮 —— 底座继承 .btn 的控件底（--bg-input）+ 危险色描边，hover 在底座上叠危险浅染 */
 .btn-danger-ghost { color: var(--status-error-text); border: 1px solid color-mix(in srgb, var(--status-error-text) 35%, transparent); }
-.btn-danger-ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--status-error-text) 10%, transparent); color: var(--status-error-text); }
+.btn-danger-ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--status-error-text) 12%, var(--bg-input)); color: var(--status-error-text); }
 /* .spin 与 @keyframes dk-rot 统一由 docker-page.css 提供（四个页签共用同一枚转圈） */
 
 /* 取数错误带：docker 未装 / 无权限 / 会话异常，集中一处如实上浮（对齐仪表盘错误态） */

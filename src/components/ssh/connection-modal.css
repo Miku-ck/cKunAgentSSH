@@ -234,11 +234,11 @@
 
 .browse-btn,
 .toggle-btn {
-  height: 32px;
+  height: var(--control-h);
   padding: 0 var(--spacing-10);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-input);
   color: var(--text-secondary);
   cursor: pointer;
   font-size: 0.9231rem;
@@ -251,7 +251,7 @@
 
 .browse-btn:hover,
 .toggle-btn:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
   color: var(--text-primary);
 }
 

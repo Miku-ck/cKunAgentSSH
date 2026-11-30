@@ -408,13 +408,8 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
 }
 .tc-foot b { color: var(--text-secondary); font-weight: 600; }
 .conc { display: flex; align-items: center; gap: var(--spacing-6); }
-.conc-btn {
-  width: 18px; height: 18px; padding: 0; line-height: 1;
-  border: 1px solid var(--border-default); background: transparent;
-  color: var(--text-secondary); border-radius: var(--radius-sm);
-  cursor: pointer; font-size: 0.8462rem; font-family: inherit;
-}
-.conc-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--accent-text); border-color: var(--accent-primary); }
+.conc-btn { width: 18px; height: 18px; padding: 0; line-height: 1; border: 1px solid var(--border-default); background: var(--bg-input); color: var(--text-secondary); border-radius: var(--radius-sm); cursor: pointer; font-size: 0.8462rem; font-family: inherit; }
+.conc-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-input)); color: var(--accent-text); border-color: var(--accent-primary); }
 .conc-btn:disabled { opacity: .45; cursor: not-allowed; }
 .conc-val { color: var(--text-primary); min-width: 10px; text-align: center; }
 

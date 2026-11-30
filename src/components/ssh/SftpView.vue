@@ -31,7 +31,7 @@
         <button v-else class="btn transfer" @click="showTransferList = true">
           传输任务
         </button>
-        <button v-if="!store.online" class="btn btn-primary" @click="showConnPicker = true">
+        <button v-if="!store.online" class="btn btn-new" @click="showConnPicker = true">
           连接远程
         </button>
         <template v-else>
@@ -79,7 +79,7 @@
         <div class="conn-list">
           <div v-if="sshStore.connections.length === 0" class="conn-empty">
             <p>暂无 SSH 连接配置</p>
-            <button class="btn btn-primary" type="button" @click="showConnPicker = false; emit('remote-mgr')">新增连接</button>
+            <button class="btn btn-new" type="button" @click="showConnPicker = false; emit('remote-mgr')">新增连接</button>
           </div>
           <div
             v-for="conn in sshStore.connections"
@@ -163,8 +163,8 @@
           @keydown.enter="confirmRename"
         />
         <div class="rename-actions">
-          <button class="rename-btn cancel" @click="renameDialog.visible = false">取消</button>
-          <button class="rename-btn confirm" @click="confirmRename">确定</button>
+          <button class="btn btn-sm btn-ghost" @click="renameDialog.visible = false">取消</button>
+          <button class="btn btn-sm btn-new" @click="confirmRename">确定</button>
         </div>
       </div>
     </div>
@@ -182,8 +182,8 @@
           @keydown.enter="confirmZip"
         />
         <div class="rename-actions">
-          <button class="rename-btn cancel" @click="zipDialog.visible = false">取消</button>
-          <button class="rename-btn confirm" @click="confirmZip">确定</button>
+          <button class="btn btn-sm btn-ghost" @click="zipDialog.visible = false">取消</button>
+          <button class="btn btn-sm btn-new" @click="confirmZip">确定</button>
         </div>
       </div>
     </div>
@@ -1065,16 +1065,4 @@ async function onChmodApply(mode: number): Promise<void> {
   display: flex; justify-content: flex-end;
   gap: var(--spacing-8); margin-top: var(--spacing-16);
 }
-.rename-btn {
-  height: 30px; padding: 0 var(--spacing-14);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  font-size: 0.9231rem; cursor: pointer;
-  font-family: var(--font-sans);
-}
-.rename-btn.cancel { background: transparent; color: var(--text-secondary); }
-.rename-btn.cancel:hover { background: var(--bg-hover); }
-.rename-btn.confirm { background: var(--accent-primary); color: var(--accent-on); border-color: var(--accent-primary); }
-.rename-btn.confirm:hover { opacity: 0.9; }
-
 </style>

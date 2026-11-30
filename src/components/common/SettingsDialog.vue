@@ -280,7 +280,7 @@ defineExpose({ open, close })
 .close-btn {
   -webkit-app-region: no-drag;
   width: 28px;
-  height: 28px;
+  height: var(--control-h-sm);
   border: none;
   background: transparent;
   color: var(--text-secondary);

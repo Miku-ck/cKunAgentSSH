@@ -247,22 +247,6 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
 }
-.icon-btn {
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 0.9231rem;
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-.icon-btn svg { width: 14px; height: 14px; }
-.icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 .icon-btn.confirming {
   width: auto;
   padding: 0 9px;
@@ -271,8 +255,6 @@ onUnmounted(() => {
   color: var(--danger-text);
 }
 .icon-btn.confirming:hover { background: var(--danger-border); }
-.icon-btn:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
-
 .tunnel-list {
   flex: 1;
   display: flex;

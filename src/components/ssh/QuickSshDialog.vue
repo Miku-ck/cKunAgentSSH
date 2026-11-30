@@ -264,14 +264,14 @@ onUnmounted(() => {
   padding: 0 9px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-input);
   color: var(--text-secondary);
   font-size: 0.8462rem;
   cursor: pointer;
 }
 
 .qs-row-go:hover:not(:disabled) {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
   color: var(--text-primary);
 }
 
@@ -293,7 +293,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   border: none;
-  background: none;
+  background: var(--bg-input);
   color: var(--text-tertiary);
   font-size: 0.9231rem;
   padding: 4px 6px;
@@ -303,7 +303,7 @@ onUnmounted(() => {
 }
 
 .qs-config:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
   color: var(--text-secondary);
 }
 </style>

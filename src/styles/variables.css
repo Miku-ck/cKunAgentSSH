@@ -329,8 +329,16 @@
     radial-gradient(ellipse 70% 60% at 58% 100%, #f9dce9 0%, transparent 58%),
     var(--bg-base);
 
-  /* 受控折射强度：仅由 global.css 的静态卡面磨砂消费（弹窗卡面已改为不透明） */
-  --liquid-card-blur: 8px;    /* 静态卡面：常驻且面积大，轻量磨砂避免掉帧 */
+  /* 受控折射强度：静态卡面与弹窗遮罩由 global.css 消费这两枚 */
+  --liquid-card-blur: 8px;    /* 静态卡面 / 弹窗遮罩：面积大，轻量磨砂避免掉帧 */
+  /* 浮层材质（Composer 四张菜单、二级面板、模态弹窗）：
+     blur 比卡面重 —— 浮层正下方就是文字，轻磨砂仍会透字。
+     alpha 是压在光斑上的白雾：低于六成回到"全透明"，高于八成成了实心白卡，就不是玻璃。
+     取 78% 是因为弹窗会压在纯黑终端（--bg-terminal）上：那时底色约 #c7c7c7，
+     正文 ≈ 9.5:1、次要文字 ≈ 4.4:1，再往下降次要文字就掉出 4.5:1。 */
+  --liquid-float-blur: 20px;
+  --liquid-float-alpha: 78%;
+  --liquid-float-surface: color-mix(in srgb, var(--bg-elevated-solid) var(--liquid-float-alpha), transparent);
   --liquid-saturate: 140%;
   /* 动态机制：高光中心 / 弹性激发时的内部发光 / 阴影按背景增减 */
   --liquid-sheen: rgba(255, 255, 255, 0.95);

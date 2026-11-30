@@ -10,7 +10,7 @@
       :tabindex="embedded ? undefined : '-1'"
     >
       <div v-if="!embedded" class="modal-header">
-        <h3>{{ isEdit ? '编辑连接' : '添加远程连接' }}</h3>
+        <h3>{{ isEdit ? '编辑连接' : '新增远程连接' }}</h3>
         <button class="modal-close" title="关闭" aria-label="关闭" @click="handleOverlayClose">×</button>
       </div>
 
@@ -165,7 +165,7 @@
           {{ testing ? '测试中...' : '测试连接' }}
         </button>
         <button class="btn btn-primary" :disabled="saving || testing" @click="handleSave">
-          {{ saving ? '保存中...' : (isEdit ? '保存' : '添加') }}
+          {{ saving ? '保存中...' : (isEdit ? '保存' : '新增') }}
         </button>
       </div>
     </div>

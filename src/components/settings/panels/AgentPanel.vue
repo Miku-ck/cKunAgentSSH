@@ -129,7 +129,7 @@
           </div>
 
           <div class="ops-toggle-row">
-            <span class="runtime-label">新增连接默认环境 <InfoTip text="只决定「添加连接」表单的初值，仍可逐条改；编辑已有连接时保留它原本的标记，不会被这里重写。" /></span>
+            <span class="runtime-label">新增连接默认环境 <InfoTip text="只决定「新增连接」表单的初值，仍可逐条改；编辑已有连接时保留它原本的标记，不会被这里重写。" /></span>
             <select v-model="agentCfg.defaultEnvironment" class="setting-select">
               <option value="test">测试 (test)</option>
               <option value="prod">生产 (prod)</option>

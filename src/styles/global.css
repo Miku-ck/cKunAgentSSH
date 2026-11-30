@@ -59,20 +59,67 @@ body {
   box-shadow: var(--shadow-lg) !important;
 }
 
-/* ── 液态玻璃：折射只作用于静态卡面 ──
-   弹窗卡面已统一为不透明 --bg-base（见上），磨砂盖在实心底上没有任何视觉效果，
-   只多一层合成开销与"半透边缘透字"的隐患，故不再给弹窗挂 backdrop-filter。
+/* ── 液态玻璃：折射作用于静态卡面、浮层菜单与弹窗 ──
+   弹窗在 liquid 下与卡片同一材质（白雾 + 磨砂，见下方规则；其余主题仍是不透明卡面）。
    终端/表格/命令卡等实时刷新区同样零 blur：旧版 blur(30) saturate(200%)
    铺到这些区域时既掉帧，又让滚动内容从 sticky 表头透上来。
    强度走主题令牌，这里不放字面数值 —— 调整材质只改令牌，不改规则。 */
 
-/* 静态卡面磨砂：首页命令卡 / 审批卡 / 设置面板卡。强度低于弹窗令牌，
-   终端/表格/滚动表头等实时刷新区不在名单内（旧版铺满 blur 掉帧 + 透字）。 */
+/* 静态卡面磨砂：首页命令卡 / 审批卡。强度低于浮层令牌，
+   终端/表格/滚动表头等实时刷新区不在名单内（旧版铺满 blur 掉帧 + 透字）。
+   blur 挂在 ::before 上，不挂在卡面本体：带 backdrop-filter 的元素是 Backdrop Root，
+   卡内的浮层菜单自己的 blur 会整个失效 —— 2026-11-29 实测＋菜单底下的输入框占位
+   一字不糊地透上来。伪元素层叠到底（z-index:-1），卡面自己的底色照常盖在磨砂之上，
+   观感与挂在本体上一致；position 只为给伪元素一个定位盒。
+   .panel 刻意不在名单里：它没有自己的底色，是布局容器；放在半透弹窗里它的
+   backdrop-filter 会把弹窗那层白雾再叠一次 —— 2026-11-30 实测设置窗右栏 #fbfbfc、
+   左栏/页眉 #ebecee，正好在 .panel 左边界出现硬色差。 */
 [data-theme="liquid"] .hcc,
-[data-theme="liquid"] .ap-card,
-[data-theme="liquid"] .panel {
+[data-theme="liquid"] .ap-card { position: relative; }
+[data-theme="liquid"] .hcc::before,
+[data-theme="liquid"] .ap-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
   -webkit-backdrop-filter: blur(var(--liquid-card-blur)) saturate(var(--liquid-saturate));
   backdrop-filter: blur(var(--liquid-card-blur)) saturate(var(--liquid-saturate));
+}
+
+/* 浮层菜单磨砂：首页 Composer 的四张菜单（＋ / 权限 / 落点 / 模型）与二级面板。
+   它们不带 role="dialog"，吃不到弹窗卡面规则，底色是 --bg-elevated 的 30% 白基底；
+   不挂 blur 就是一层"全透明"——输入框占位与 chip 直接从菜单底下透上来（用户 2026-11-29 反馈）。
+   在菜单根上就地改写 --bg-elevated，而不另写 background：组件自己的卡面底色与目录面
+   粘顶搜索行（同一令牌）一并对齐成白雾，不必进组件写主题分支。
+   这条 blur 能生效的前提是卡面本体不带 backdrop-filter（见上）。 */
+[data-theme="liquid"] .hcc-menu,
+[data-theme="liquid"] .hcc-cascade-right {
+  --bg-elevated: var(--liquid-float-surface);
+  -webkit-backdrop-filter: blur(var(--liquid-float-blur)) saturate(var(--liquid-saturate));
+  backdrop-filter: blur(var(--liquid-float-blur)) saturate(var(--liquid-saturate));
+}
+
+/* 弹窗与卡片同一材质（用户 2026-11-29 指定，反转 11-28 的不透明卡面）：
+   白雾底 + 磨砂 + 墨线 + 投影，上面的 !important 卡面规则只在这里让位。
+   弹窗自己的 backdrop-filter 只管得住"没有遮罩托着"的弹窗；坐在遮罩里的那些，
+   磨砂落在遮罩上（见下）。不就地改写 --bg-elevated：弹窗里用它的内嵌小卡要和弹窗底分得开。 */
+[data-theme="liquid"] [role="dialog"]:not(.chat-lightbox-dialog),
+[data-theme="liquid"] [role="alertdialog"] {
+  background: var(--liquid-float-surface) !important;
+  -webkit-backdrop-filter: blur(var(--liquid-float-blur)) saturate(var(--liquid-saturate));
+  backdrop-filter: blur(var(--liquid-float-blur)) saturate(var(--liquid-saturate));
+}
+/* 遮罩磨砂：弹窗坐在自带 backdrop-filter 的遮罩里，遮罩就是一个 Backdrop Root ——
+   弹窗自己的 backdrop-filter 只磨得到遮罩这一片纯色，窗口里真正在后面的内容磨不到。
+   11-28 的"磨砂弹窗背后内容透上来成两层阅读对象"根因在此，而不是磨砂本身。
+   所以把 blur 提到遮罩上：整窗先磨砂（与卡面同档 8px，整窗大面积不能更重）再压 scrim。
+   只命中托着 role 弹窗的遮罩：app-overlay-layer / pane-empty-overlay 这类同名类不受影响。 */
+[data-theme="liquid"] [class*="-overlay"]:has([role="dialog"], [role="alertdialog"]),
+[data-theme="liquid"] .bulk-modal-mask {
+  -webkit-backdrop-filter: blur(var(--liquid-card-blur)) saturate(var(--liquid-saturate)) !important;
+  backdrop-filter: blur(var(--liquid-card-blur)) saturate(var(--liquid-saturate)) !important;
 }
 
 /* ── 液态玻璃动态机制（仅浮层，实时刷新区不参与）──
@@ -134,6 +181,11 @@ button {
   font-family: var(--font-sans);
   border: 0;
   background: transparent;
+}
+/* 禁用态光标兜底：组件自带 :disabled 的（.btn/.pane-btn/.icon-btn/.row-btn…）各有
+   cursor:not-allowed，这条只接住漏写 :disabled 规则的私有钮，避免它们仍显示手型 */
+button:disabled {
+  cursor: not-allowed;
 }
 a { color: var(--accent-text); text-decoration: none; }
 a:hover { text-decoration: underline; }

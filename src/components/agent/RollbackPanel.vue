@@ -254,11 +254,11 @@ function waitAndRegister(preRunId: string) {
   font-size: 0.8846rem;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
-  background: var(--bg-hover, transparent);
+  background: var(--bg-input);
   color: var(--text-secondary);
   cursor: pointer;
 }
-.rb-btn:hover:not(:disabled) { color: var(--accent-text); border-color: var(--accent-text); }
+.rb-btn:hover:not(:disabled) { color: var(--accent-text); border-color: var(--accent-text); background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-input)); }
 .rb-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .rb-hint { margin: var(--spacing-4) 0 0; font-size: 0.8462rem; }
 .rb-hint.warn { color: var(--status-warn-text); }

@@ -65,7 +65,7 @@ cKunAgentSSH 前端（`src/`）的视觉 / 布局 / 交互 / 组件约定。**�
 强调色 `Accent`：`blue/purple/green/orange/white/forest/mint/bee/coral/verm`，hex 表 = `ACCENT_MAP`。
 
 - 玻璃族只保留 `liquid` 一档。2026-10 删除「玻璃/晶白」（glass / glass-light）两档；2026-11 短暂登记的深空玻璃 `glass` 亦已删除。`glass` / `glass-light` 都是退役旧键，持久化的该值由 `asEnum` 闸门回落 `dark`（由 settings.test.ts 钉住）。旧版历史设计文档已随 docs/ 退役。
-- 2026-11 `liquid`（液态玻璃·浅色仿真）：浅底三色光斑 + 半透白面板（白基底 α≤0.35，再高就把光斑洗成白卡）+ 墨线描边；`backdrop-filter` 强度走 `--liquid-blur` / `--liquid-saturate`，**仅作用于 `global.css` 的模态浮层白名单**（终端/表格/命令卡等实时刷新区零 blur）。动态机制（指针高光 / 弹性激发 / 明暗翻转 / 阴影增减 / Scroll Edge 溶解）由 `useLiquidGlass` 以事件委托驱动，不改任何组件模板，只标记浮层类 `.liquid-glass`；切走主题即卸监听。这是 CSS/JS 行为近似，**不含 lensing 真折射**（Web 无对应 API，本项目 GPU 全禁），不要当作 Apple Liquid Glass 还原。
+- 2026-11 `liquid`（液态玻璃·浅色仿真）：浅底三色光斑 + 半透白面板（白基底 α≤0.35，再高就把光斑洗成白卡）+ 墨线描边；`backdrop-filter` 强度走 `--liquid-card-blur`（卡面与弹窗遮罩 8px）/ `--liquid-float-blur`（浮层 20px）+ `--liquid-saturate`，**仅作用于 `global.css` 的白名单：静态卡面、浮层菜单、弹窗及其遮罩**（终端/表格/命令卡等实时刷新区零 blur）。卡面的 blur 挂在 `::before` 上而不是卡面本体：带 backdrop-filter 的元素是 Backdrop Root，卡内的浮层菜单自己的 blur 会整个失效（2026-11-29 实测＋菜单底下透字）。磨砂名单只有 `.hcc` / `.ap-card`：`.panel` 没有自己的底色，是布局容器；在半透弹窗里再叠一层 backdrop-filter 会把弹窗白雾叠第二次，右栏与左栏出现硬色差（2026-11-30）。动态机制（指针高光 / 弹性激发 / 明暗翻转 / 阴影增减 / Scroll Edge 溶解）由 `useLiquidGlass` 以事件委托驱动，不改任何组件模板，只标记浮层类 `.liquid-glass`；切走主题即卸监听。这是 CSS/JS 行为近似，**不含 lensing 真折射**（Web 无对应 API，本项目 GPU 全禁），不要当作 Apple Liquid Glass 还原。
 
 - 应用：根元素 `data-theme="<theme>"`；强调色由 `applyAccent()` 内联写 `--accent-primary/-rgb/--accent-on`。
 - `--accent-on` 由 `contrastOnAccent()` 按 WCAG 相对亮度算（<3:1 换深字）。
@@ -93,7 +93,8 @@ App.vue (flex column, 100vh)
 - 设置弹窗：overlay 同上 `--scrim` + `blur(2px)`，`z-index: var(--z-modal)`；`dialog` `clamp(960px,90vw,1280px) × clamp(640px,88vh,860px)`，左导航 200px。确认框：宽 380px，`z-index: var(--z-confirm)`。过渡 `opacity .15s` + 内容 `scale(.96~.97)`。
 - 历史记录弹窗：`width: min(560px, 100vw - 48px)`、`max-height: min(640px, 100vh - 96px)`，居中；overlay 读 `--scrim`（随主题染色）+ `blur(2px)`，`z-index: var(--z-modal)`。
 - 浮层投影：一律 `var(--shadow-lg)`；控件级微投影用 `--shadow-sm`，组件里不另写 px 阴影。同一个弹窗家族里投影深浅不一，比“投影略轻”更难解释。
-- 弹窗卡面（2026-11-28）：所有模态弹窗统一用不透明画布底（`--bg-base`）+ 清晰描边（`--border-default`），与 `.dt-dialog` 样板一致；液态玻璃主题下也**不再**让背景光斑从卡面透上来：弹窗的 `backdrop-filter` 白名单与 `--liquid-blur` 令牌一并删除（磨砂盖在实心底上无视觉效果，只留边缘重影与合成开销），磨砂只保留给静态卡面（`--liquid-card-blur`）。理由是磨砂半透明卡压在终端/表格上时，背后内容会透上来形成两层阅读对象。灯箱例外：图片查看器不套卡面。
+- 弹窗卡面（2026-11-28）：所有模态弹窗统一用不透明画布底（`--bg-base`）+ 清晰描边（`--border-default`），与 `.dt-dialog` 样板一致；磨砂半透明卡压在终端/表格上时，背后内容会透上来形成两层阅读对象。灯箱例外：图片查看器不套卡面。
+- liquid 例外（2026-11-29 用户指定「弹窗跟卡片一致」）：该主题下弹窗改为白雾底 `--liquid-float-surface`（78% 白）+ 浮层磨砂，菜单（`.hcc-menu` / `.hcc-cascade-right`，不带 role）同材质。弹窗坐在自带 `backdrop-filter` 的遮罩里，遮罩就是 Backdrop Root，弹窗自己的 blur 磨不到窗口里真正在后面的内容 —— 11-28 那条「透上来」的根因在此。所以整窗磨砂落在托着 `role` 弹窗的遮罩上（`[class*="-overlay"]:has([role="dialog"])`，与卡面同档 8px），弹窗只负责白雾；其余主题遮罩仍是 `blur(2px)`。
 - 圆角：一根刻度走到底 —— `--radius-xs/sm/md/lg/xl` = 2/4/6/8/10px（手记 1/2/3/4/5px），完全圆头用 `--radius-pill`。圆形（头像/指示灯）直接写 `50%`：它表达形状而非档位，不算溢出令牌。档位少一档才叫系统：旧代码里的 1/2/3/5/7/9/10/12px 已按最近一档收口（默认主题下每处变化 ≤1px，唯一例外是 12px 收到 xl）。守卫 `styles/radius.guards.test.ts` 现在拦任何 `border-radius: <n>px`；要新档先加令牌再改，别在组件里就地发明数值。
 - 执行落点浮层（首页 Composer 两枚 chip 的 select）：无边框（与卡面同色浮起 + `--shadow-lg`），不带动效。kind 面 224px / 行高 28；目录面按「项目选择器」密度 288px / 行高 32，搜索行与列表行共用同一条左网格（左对齐），行首图标 + 一行字 + 右侧勾选/箭头（见 `HomeComposer.vue`）。第二枚 chip 在本地已绑定目录时行首是一枚 ×（解绑回主目录，接替已撤掉的「不在项目中工作」行），与目录名、caret 贴成一颗 chip；不铺底（图 2 的灰底是 hover 态）。目录面（含工作树模式的仓库面）挂**第二枚 chip 的左缘**，不再从整排 chip 的左缘起开（2026-11-24）。
 - 键盘焦点：全局 `:focus-visible` 给 2px 主色描边。滑块 `input[type="range"]` 与 `role="switch"` 另有一条 `!important` 底线 —— 它们的 `outline: none` 权重高于全局伪类，底线只为保证 Tab 到时看得见焦点。文本输入框不套这条：`:focus-visible` 对文本输入在鼠标点击时同样命中（IME/键盘输入），描边会盖掉组件自己的边框 + 淡泛光焦点。弹窗的 Tab 环形与「关闭后焦点还给触发器」走 [useModalFocusTrap.ts](src/composables/useModalFocusTrap.ts)（`activate()` / `deactivate()`）：容器带 `tabindex="-1"`，初始焦点位置靠 `initialFocus` 选择器。Esc 不在这份共享件里 —— 各弹窗的 Esc 优先级不同（编辑器要先问「未保存的更改」），自己管。弹窗叠层（编辑器上再压一个确认框）时，下层用 `suspend()` 让位、上层关掉后 `resume()`：两层都挂 window 监听的话，一次 Tab 会被两份环形各拦一次，焦点互相踢。
@@ -102,10 +103,11 @@ App.vue (flex column, 100vh)
 
 ## 组件约定
 
-**按钮** [button.css](src/styles/button.css)：底座 `.btn`（24px / `0 10px` / 4px / 400 字重 / 透明底）。
-`.btn-outline` 描边底座（白底 + `--border-default` 墨线 + `--text-primary`）—— **弹窗动作按钮统一用它**，取消/关闭裸用，主操作叠 `.btn-primary`、危险操作叠 `.btn-danger` 只换描边与字色，形状永远一致；不要给弹窗另写一套按钮类。
-`.btn-primary` 业务主操作（强调色字）· `.btn-danger` 不可逆（`--danger-text`）· `.btn-ghost` 更弱（次要色无描边）· `.btn-new` 实色主操作 · `.btn-sm` 紧凑（20px）。
-状态：hover `--bg-hover` / active `--bg-active` / disabled `opacity:.45`。**语义只用字色 + 描边，禁止实心 CTA（`.btn-new` 是唯一例外）。**
+**按钮** [button.css](src/styles/button.css)：底座 `.btn`（24px / `0 10px` / 4px / 400 字重）。
+**凡带文字标签的操作按钮一律有底**：底座材质 `--bg-input`（控件皮肤），悬停抬到 `color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input))`、按下 70%（两不透明令牌混合，跨表面方向恒定）；语义只用字色与描边表达。**豁免档**保持透明底、靠 hover 显现：纯图标控件（`.icon-btn`/`.pane-btn`/`.act`/关闭 ×）、chip（`.hcc-*`/`.bulk-quick-btn`）、文字链接（`.link-btn`/`.mem-lnk`/`.ft-retry` 等）、菜单项、平台 chrome（标题栏/窗口键）、色板、折叠开关。新写组件按钮不得再出现透明底。
+`.btn-outline` 描边底座（`--bg-elevated` 卡面 + `--border-default` 墨线 + `--text-primary`）—— **弹窗动作按钮统一用它**，取消/关闭裸用，主操作叠 `.btn-primary`、危险操作叠 `.btn-danger` 只换描边与字色，形状永远一致；不要给弹窗另写一套按钮类。
+`.btn-primary` 业务主操作（主色文字 + 主色描边）· `.btn-danger` 不可逆（`--danger-bg` 危险底 + 危险文字 + 危险描边）· `.btn-ghost` 更弱（与底座同为控件底，仅字色弱一档）· `.btn-new` 实色主操作 · `.btn-sm` 紧凑（20px）。
+状态：hover 抬档（见上）/ active 70% / disabled `opacity:.45`。**实心 CTA 只用于入口级主操作：新增类动作（`.btn-new`）与远程状态条的「连接远程」；同一条内的「断开远程」用 `.btn-danger` 危险实底与之对偶。其余按钮的强调反馈走「字色 + 描边」或「底座上叠同色浅染」。**
 
 **设置面板** [settings-panel-base.css](src/components/settings/panels/settings-panel-base.css)（`<style scoped src>` 引入）：`.panel` / `.panel-header`(h3 14/600 + `.panel-desc` 12 次要) / `.panel-body`(右 padding 4px) · `.setting-select`(28px) · `.retry-btn`。
 **折叠分组** [settings-groups.css](src/components/settings/panels/settings-groups.css)（AgentPanel 专用）：`.grp` / `.grp-head` / `.grp-caret`(展开转 90°) / `.grp-body` · `.hint`(`.err`/`.muted`) · `.link-btn` · `.flag`(`.ok`/`.vio`)。

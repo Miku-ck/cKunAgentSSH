@@ -7,8 +7,8 @@
     <div class="panel-body">
       <!-- 工具栏 -->
       <div class="toolbar">
-        <button class="btn btn-primary btn-sm" @click="openCreateDialog">
-          添加模型
+        <button class="btn btn-new btn-sm" @click="openCreateDialog">
+          新增模型
         </button>
         <button class="btn btn-ghost btn-sm" @click="store.fetchModelConfigs()" :disabled="store.modelsLoading">
           刷新
@@ -143,7 +143,7 @@
           <div ref="dialogRef" class="modal-container" role="dialog" aria-modal="true" aria-labelledby="model-dialog-title" tabindex="-1">
             <!-- Header -->
             <div class="modal-header">
-              <h4 id="model-dialog-title">{{ isEditing ? '编辑模型' : '添加模型' }}</h4>
+              <h4 id="model-dialog-title">{{ isEditing ? '编辑模型' : '新增模型' }}</h4>
               <button class="modal-close" title="关闭" aria-label="关闭" @click="closeDialog">×</button>
             </div>
 
@@ -365,7 +365,7 @@
             <div class="modal-footer">
               <button class="btn btn-ghost" @click="closeDialog">取消</button>
               <button class="btn btn-primary" :disabled="!canSave || saving" @click="handleSave">
-                {{ isEditing ? '保存' : '添加' }}
+                {{ isEditing ? '保存' : '新增' }}
               </button>
             </div>
           </div>

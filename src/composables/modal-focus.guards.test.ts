@@ -145,7 +145,7 @@ describe('弹窗焦点管理', () => {
     expect(editor).toMatch(/useModalFocusTrap\(\s*unsavedRef/)
     expect(editor).toContain('.suspend()')
     expect(editor).toContain('.resume()')
-    expect(editor).toMatch(/initialFocus:\s*'\.unsaved-btn\.save'/)
+    expect(editor).toMatch(/initialFocus:\s*'\.unsaved-save'/)
   })
 
   it('SFTP 主视图的三个弹窗接上，连接列表可用键盘选中', () => {

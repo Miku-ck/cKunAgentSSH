@@ -423,7 +423,7 @@ defineExpose({
   padding: var(--spacing-2) var(--spacing-14);
   border: 1px solid var(--accent-primary);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-input);
   color: var(--accent-text);
   font-size: 0.9231rem;
   cursor: pointer;
@@ -431,8 +431,7 @@ defineExpose({
 }
 
 .reconnect-btn:hover:not(:disabled) {
-  background: var(--accent-primary);
-  color: var(--accent-on);
+  background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-input));
 }
 
 .reconnect-btn:disabled {

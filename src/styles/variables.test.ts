@@ -577,26 +577,60 @@ describe('液态玻璃主题（liquid）：浅色材质 + 受控折射 + 动态�
 
   it('卡面磨砂只覆盖静态卡片，实时刷新区零 blur', () => {
     const rules = [...globalCss.matchAll(/\[data-theme="liquid"\]([^{]+)\{([^}]*backdrop-filter[^}]*)\}/g)]
-    const cardRules = rules.filter(([, , body]) => body.includes('--liquid-card-blur'))
+    // 托着弹窗的遮罩与卡面同档 8px（整窗大面积），单独在弹窗材质用例里钉；这里只管卡面名单
+    const cardRules = rules.filter(([, selector, body]) => body.includes('--liquid-card-blur') && !selector.includes('-overlay'))
     expect(cardRules.length).toBeGreaterThan(0)
     for (const [, selector] of cardRules) {
-      for (const s of ['.hcc', '.ap-card', '.panel']) expect(selector).toContain(s)
-      for (const forbidden of ['.terminal', 'table', 'nvtop', '.hcc-menu', '.hcc-suggest']) {
+      for (const s of ['.hcc', '.ap-card']) expect(selector).toContain(s)
+      for (const forbidden of ['.terminal', 'table', 'nvtop', '.hcc-menu', '.hcc-suggest', '.panel']) {
         expect(selector, `${forbidden} 不得有卡面 blur`).not.toContain(forbidden)
       }
+      // blur 只能挂在 ::before 上：卡面本体带 backdrop-filter 就成为 Backdrop Root，
+      // 卡内浮层菜单自己的 blur 整个失效（2026-11-29 实测：＋菜单底下输入框占位一字不糊地透上来）
+      expect(selector).toContain('::before')
     }
+    for (const card of ['.hcc', '.ap-card']) {
+      expect(globalCss, `${card} 本体不得带 backdrop-filter`)
+        .not.toMatch(new RegExp(`\\[data-theme="liquid"\\] ${card.replace('.', '\\.')} \\{[^}]*backdrop-filter`))
+    }
+    // .panel 是布局容器、没有自己的底色；在半透弹窗里再叠一层 backdrop-filter 会把
+    // 弹窗白雾叠第二次，设置窗右栏 #fbfbfc / 左栏 #ebecee 硬色差（2026-11-30 用户反馈）
+    expect(globalCss).not.toMatch(/\[data-theme="liquid"\] \.panel(?:::before)?[^{]*\{[^}]*backdrop-filter/)
   })
 
-  it('弹窗零磨砂：不透明卡面下 backdrop-filter 只会透出边缘重影', () => {
-    // 弹窗卡面统一为 --bg-base 不透明底后，磨砂盖在实心底上没有视觉效果，
-    // 只在圆角边缘留下半透重影、还多一层合成开销。模糊只留给静态卡面。
-    for (const role of ['dialog', 'alertdialog']) {
-      expect(globalCss).not.toMatch(new RegExp(`\\[data-theme="liquid"\\][^{]*\\[role="${role}"\\][^{]*\\{[^}]*backdrop-filter`))
-    }
-    expect(globalCss).not.toMatch(/\[data-theme="liquid"\]\s*\.settings-dialog[^{]*\{[^}]*backdrop-filter/)
-    expect(globalCss).not.toMatch(/\[data-theme="liquid"\]\s*\.confirm-dialog[^{]*\{[^}]*backdrop-filter/)
-    // 弹窗用的 --liquid-blur 定义已随之删除（无消费方的令牌等于失效设置项）
+  it('弹窗与卡片同一材质：白雾 + 磨砂，磨砂落在遮罩上（用户 2026-11-29 反转 11-28 不透明卡面）', () => {
+    const dialogRule = globalCss.match(/\[data-theme="liquid"\] \[role="dialog"\]:not\(\.chat-lightbox-dialog\),\s*\[data-theme="liquid"\] \[role="alertdialog"\] \{([^}]*)\}/)
+    expect(dialogRule, '弹窗材质规则缺失').toBeTruthy()
+    // 灯箱例外保留：图片查看器不套卡面
+    expect(dialogRule![1]).toContain('background: var(--liquid-float-surface) !important')
+    expect(dialogRule![1]).toContain('backdrop-filter: blur(var(--liquid-float-blur))')
+    // 弹窗坐在自带 backdrop-filter 的遮罩里时，自己的 blur 被遮罩这个 Backdrop Root 挡住，
+    // 必须把磨砂提到遮罩上；只用卡面那档（整窗大面积不能更重），且不吞掉 --scrim
+    const maskRule = globalCss.match(/\[class\*="-overlay"\]:has\(\[role="dialog"\], \[role="alertdialog"\]\),\s*\[data-theme="liquid"\] \.bulk-modal-mask \{([^}]*)\}/)
+    expect(maskRule, '遮罩磨砂规则缺失').toBeTruthy()
+    expect(maskRule![1]).toContain('backdrop-filter: blur(var(--liquid-card-blur))')
+    expect(maskRule![1]).not.toContain('background')
+    // 旧的全局面板令牌 --liquid-blur 不复活（菜单与弹窗共用 --liquid-float-*）
     expect(tokensOf(liquid)).not.toContain('--liquid-blur')
+  })
+
+  it('浮层菜单磨砂：白雾 + blur，不是全透明（用户 2026-11-29 反馈菜单底下透字）', () => {
+    for (const token of ['--liquid-float-blur', '--liquid-float-alpha', '--liquid-float-surface']) {
+      expect(valueOf(liquid, token), `${token} 缺失`).toBeTruthy()
+    }
+    // 白雾面必须从 --bg-elevated-solid 派生（不写字面量白，跟随主题基底）
+    expect(valueOf(liquid, '--liquid-float-surface')).toContain('var(--bg-elevated-solid) var(--liquid-float-alpha)')
+    const rule = globalCss.match(/\[data-theme="liquid"\] \.hcc-menu,\s*\[data-theme="liquid"\] \.hcc-cascade-right \{([^}]*)\}/)
+    expect(rule, '菜单磨砂规则缺失').toBeTruthy()
+    expect(rule![1]).toContain('backdrop-filter: blur(var(--liquid-float-blur))')
+    // 底色必须在菜单根上就地改写 --bg-elevated：组件的卡面底色与目录面粘顶搜索行才会一并对齐
+    expect(rule![1]).toContain('--bg-elevated: var(--liquid-float-surface)')
+    // 是玻璃不是白卡：白雾必须留透
+    const alpha = parseFloat(valueOf(liquid, '--liquid-float-alpha')!)
+    expect(alpha).toBeGreaterThanOrEqual(60)
+    expect(alpha).toBeLessThan(90)
+    // 浮层不走卡面那档轻磨砂（8px 挡不住正下方的文字）
+    expect(parseFloat(valueOf(liquid, '--liquid-float-blur')!)).toBeGreaterThan(parseFloat(valueOf(liquid, '--liquid-card-blur')!))
   })
 
   it('动态规则只挂在浮层类上，不扩散到实时刷新区', () => {

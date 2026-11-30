@@ -15,7 +15,7 @@
           <span v-if="monitor.lastError.retryable" class="conn-stopped-hint">（连接恢复后自动重连）</span>
         </span>
         <button v-if="hasRemoteSession" class="btn btn-danger" @click="handleDisconnect">断开远程</button>
-        <button v-else class="btn btn-primary" @click="showConnPicker = true">连接远程</button>
+        <button v-else class="btn btn-new" @click="showConnPicker = true">连接远程</button>
       </div>
     </div>
 
@@ -241,7 +241,7 @@
           <div class="dc-list">
             <div v-if="sshStore.connections.length === 0" class="dc-empty">
               <p>暂无 SSH 连接配置</p>
-              <button class="btn btn-primary" type="button" @click="showConnPicker = false; emit('remote-mgr')">新增连接</button>
+              <button class="btn btn-new" type="button" @click="showConnPicker = false; emit('remote-mgr')">新增连接</button>
             </div>
             <div
               v-for="conn in sshStore.connections"
@@ -280,12 +280,12 @@
             <p class="dc-kill-hint">SIGTERM 通知进程优雅退出；若进程未响应可使用 SIGKILL 强制终止。此操作不可撤销。</p>
           </div>
           <div class="dc-kill-actions">
-            <button class="dc-btn" @click="killDialog.visible = false">取消</button>
-            <button class="dc-btn dc-btn-danger" :disabled="killing" @click="handleKill(15)">
+            <button class="btn btn-sm btn-outline" @click="killDialog.visible = false">取消</button>
+            <button class="btn btn-sm btn-danger" :disabled="killing" @click="handleKill(15)">
               <svg v-if="killing && killDialog.signal === 15" class="dc-btn-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/></svg>
               终止（SIGTERM）
             </button>
-            <button class="dc-btn dc-btn-warn" :disabled="killing" @click="handleKill(9)">
+            <button class="btn btn-sm btn-outline dc-btn-warn" :disabled="killing" @click="handleKill(9)">
               <svg v-if="killing && killDialog.signal === 9" class="dc-btn-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/></svg>
               强制（SIGKILL）
             </button>

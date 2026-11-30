@@ -60,8 +60,8 @@
         </div>
 
         <div class="chmod-actions">
-          <button class="chmod-btn" @click="cancel">取消</button>
-          <button class="chmod-btn chmod-btn-primary" :disabled="octalError !== ''" @click="confirm">应用</button>
+          <button class="btn btn-sm btn-outline" @click="cancel">取消</button>
+          <button class="btn btn-sm btn-new" :disabled="octalError !== ''" @click="confirm">应用</button>
         </div>
       </div>
     </div>
@@ -271,17 +271,5 @@ watch(
 .chmod-actions {
   display: flex; justify-content: flex-end; gap: var(--spacing-8);
   margin-top: var(--spacing-8);
-}
-.chmod-btn {
-  font-size: 1rem; padding: var(--spacing-6) var(--spacing-14);
-  border: 1px solid var(--border-default); border-radius: var(--radius-sm);
-  background: var(--bg-input); color: var(--text-primary);
-  cursor: pointer;
-}
-.chmod-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.chmod-btn-primary {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
-  color: var(--accent-on);
 }
 </style>

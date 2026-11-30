@@ -1,11 +1,11 @@
 <template>
   <div class="git-repos">
-    <!-- 工具条：过滤 / 添加 / 刷新 / 私人令牌（全部只属于仓库子页），内容整体居左 -->
+    <!-- 工具条：过滤 / 新增 / 刷新 / 私人令牌（全部只属于仓库子页），内容整体居左 -->
     <div class="toolbar">
       <label class="search">
         <input v-model="query" placeholder="过滤仓库…" aria-label="过滤仓库" />
       </label>
-      <button class="btn btn-primary" type="button" :disabled="!!busy" @click="onAdd">添加仓库</button>
+      <button class="btn btn-new" type="button" :disabled="!!busy" @click="onAdd">新增仓库</button>
       <button class="btn" type="button" :disabled="loading || !!busy" title="刷新：重新读取各仓库状态" @click="refresh()">刷新</button>
       <button class="btn" type="button" title="私人令牌（PAT）：HTTPS 推拉私有仓库的鉴权凭据，按平台/域名保存" @click="openTokens">私人令牌</button>
     </div>
@@ -137,7 +137,7 @@
             <div class="arm-title">私人令牌（PAT） <InfoTip text="按平台/域名保存，HTTPS 推拉私有仓库时自动注入鉴权；仅存本地 github-accel.json，切勿把 PAT 发给公共代理。" /></div>
             <span v-if="accelStore.privateTokens.length" class="token-count" title="已配置的令牌数">{{ accelStore.privateTokens.length }}</span>
             <span class="grow"></span>
-            <button v-if="!showTokenForm" class="btn btn-primary btn-sm" type="button" @click="toggleTokenForm">添加令牌</button>
+            <button v-if="!showTokenForm" class="btn btn-sm btn-new" type="button" @click="toggleTokenForm">新增令牌</button>
           </div>
 
           <!-- 现有令牌列表（空 token 显示「未配置」而非真实内容；label 默认取平台名，与平台重复时不重复展示） -->
@@ -162,7 +162,7 @@
             <div class="token-empty-title">尚未配置任何令牌</div>
           </div>
 
-          <!-- 添加/编辑表单（同一表单双向复用：tokenEditingId 非空为编辑，否则为新增） -->
+          <!-- 新增/编辑表单（同一表单双向复用：tokenEditingId 非空为编辑，否则为新增） -->
           <div v-if="showTokenForm" class="token-form">
             <div class="form-row">
               <label class="form-label">平台</label>
@@ -209,7 +209,7 @@
             </div>
             <div v-if="tokenError" class="token-error">{{ tokenError }}</div>
             <div class="form-actions">
-              <button class="btn btn-primary btn-sm" type="button" :disabled="!canSubmitToken" @click="submitToken">{{ tokenEditingId ? '保存修改' : '添加令牌' }}</button>
+              <button class="btn btn-sm btn-new" type="button" :disabled="!canSubmitToken" @click="submitToken">{{ tokenEditingId ? '保存修改' : '新增令牌' }}</button>
               <button class="btn btn-sm btn-ghost" type="button" @click="cancelTokenEdit">取消</button>
             </div>
           </div>

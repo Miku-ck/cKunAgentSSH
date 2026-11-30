@@ -8,7 +8,7 @@
       <div class="dk-list">
         <div v-if="!connections.length" class="dk-empty">
           <p>暂无 SSH 连接配置</p>
-          <button class="btn btn-primary" type="button" @click="emit('remote-mgr')">新增连接</button>
+          <button class="btn btn-new" type="button" @click="emit('remote-mgr')">新增连接</button>
         </div>
         <div
           v-for="conn in connections"

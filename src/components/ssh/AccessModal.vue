@@ -11,7 +11,7 @@
       :aria-labelledby="embedded ? undefined : 'acc-dialog-title'"
     >
       <div v-if="!embedded" class="dlg-head">
-        <h2 id="acc-dialog-title">{{ isNew ? '添加连接' : '修改连接' }}</h2>
+        <h2 id="acc-dialog-title">{{ isNew ? '新增连接' : '修改连接' }}</h2>
         <button class="dlg-x" aria-label="关闭" :disabled="saving" @click="tryClose">×</button>
       </div>
       <div class="dlg-body">
@@ -68,7 +68,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-ghost" :disabled="saving" @click="tryClose">取消</button>
-        <button class="btn btn-primary" :disabled="!canSave || saving" @click="save">{{ isNew ? '添加' : '保存' }}</button>
+        <button class="btn btn-new" :disabled="!canSave || saving" @click="save">{{ isNew ? '新增' : '保存' }}</button>
       </div>
     </div>
   </div>

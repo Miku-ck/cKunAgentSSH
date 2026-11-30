@@ -341,7 +341,7 @@ async function save(): Promise<void> {
 }
 .seg button {
   flex: 1;
-  height: 30px;
+  height: var(--control-h-sm);
   background: transparent;
   border: none;
   color: var(--text-secondary);

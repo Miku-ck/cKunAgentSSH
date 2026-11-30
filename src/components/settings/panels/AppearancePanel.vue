@@ -401,7 +401,7 @@ const terminalBgModeLabels: Record<TerminalBgMode, string> = {
 }
 .swatch-btn {
   width: 24px;
-  height: 24px;
+  height: var(--control-h-xs);
   border-radius: 50%;
   border: 2px solid transparent;
   cursor: pointer;
@@ -491,7 +491,7 @@ const terminalBgModeLabels: Record<TerminalBgMode, string> = {
 }
 
 .bg-btn {
-  height: 28px;
+  height: var(--control-h-sm);
   padding: 0 var(--spacing-12);
   background: var(--bg-input);
   border: 1px solid var(--border-input);

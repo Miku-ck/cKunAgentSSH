@@ -17,7 +17,7 @@
       <!-- 按钮单枚随态切换，与 Docker / 监控仪表盘同一口径 -->
       <div class="conn-right">
         <button v-if="targetSession" class="btn btn-danger" @click="disconnectTarget">断开远程</button>
-        <button v-else class="btn btn-primary" @click="showConnPicker = true">连接远程</button>
+        <button v-else class="btn btn-new" @click="showConnPicker = true">连接远程</button>
       </div>
     </div>
 
@@ -536,13 +536,6 @@ watch(() => props.active, (a) => {
   border-bottom: 1px solid var(--divider-primary); flex-shrink: 0;
 }
 .seg { display: inline-flex; background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--spacing-2); gap: var(--spacing-2); }
-.seg-btn {
-  border: none; background: transparent; color: var(--text-secondary); font-size: 0.9231rem;
-  padding: var(--spacing-4) var(--spacing-14); border-radius: var(--radius-sm);
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-.seg-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
-.seg-btn.on { background: var(--bg-elevated); color: var(--accent-text); }
 /* 分段控件是纯按钮：键盘焦点用内嵌柔光，不画硬描边 */
 .seg-btn:focus-visible { outline: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 55%, transparent); }
 .search {

@@ -56,7 +56,9 @@
   transition: border-color 0.15s;
 }
 .model-card:hover { border-color: var(--border-default); }
-.model-card.is-default { border-color: color-mix(in srgb, var(--accent-primary) 20%, transparent); background: color-mix(in srgb, var(--accent-primary) 3%, transparent); }
+/* 默认项只用描边标记：底色继续读 --bg-input，与其他卡片同一材质。
+   先前再叠 3% 强调色，在半透弹窗里就多出一张"绿底卡"——语义靠描边已经够。 */
+.model-card.is-default { border-color: color-mix(in srgb, var(--accent-primary) 20%, transparent); }
 
 .model-card-header {
   display: flex;
@@ -153,18 +155,6 @@
 
 /* 按钮 */
 
-.icon-btn {
-  width: 28px; height: 28px;
-  display: flex; align-items: center; justify-content: center;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
-.icon-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .icon-btn-danger:hover { background: color-mix(in srgb, var(--status-error-text) 10%, transparent); color: var(--status-error-text); }
 .icon-btn-default-active { color: var(--accent-yellow); opacity: 1 !important; }
 .icon-btn-default-active:disabled { opacity: 0.75 !important; cursor: default; }
@@ -269,7 +259,7 @@
   top: 50%;
   transform: translateY(-50%);
   width: 28px;
-  height: 28px;
+  height: var(--control-h-sm);
   display: flex;
   align-items: center;
   justify-content: center;

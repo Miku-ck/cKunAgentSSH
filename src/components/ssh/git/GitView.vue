@@ -115,20 +115,6 @@ watch(sub, (s) => { visited.value[s] = true }, { immediate: true })
 
 /* 分段控件与 DockerView 同款 */
 .seg { display: inline-flex; background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--spacing-2); gap: var(--spacing-2); }
-.seg-btn {
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.9231rem;
-  font-family: var(--font-sans);
-  padding: var(--spacing-4) var(--spacing-14);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-.seg-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
-.seg-btn.on { background: var(--bg-elevated); color: var(--accent-text); }
-
 .git-body {
   flex: 1;
   min-height: 0;

@@ -130,30 +130,32 @@
    层级靠语义色分担：绿=本次放行（唯一推荐动作），青=会话内免问，
    中性=永久（写清单是不可逆的，不给它绿）；拒绝靠右单独占位，
    不再用「最灰的那一枚」表达它是次要动作 —— 它是用户行使否决权的出口。
-   所有变体一律文本色 + alpha 描边，去掉实心填充（与全局按钮语言一致）。 */
+   带文字标签，属统一带底对象：底座 = 控件底（--bg-input），
+   语义只用字色与描边；hover 在控件底上叠同色浅染。 */
 .ap-actions { display: flex; gap: var(--spacing-8); flex-wrap: wrap; align-items: center; padding: 0 13px 11px; flex: none; }
 .ap-btn {
   display: inline-flex; align-items: center; gap: var(--spacing-4);
   font-family: inherit;
   font-size: 0.9231rem;
   font-weight: 400;
-  height: 24px;
+  height: var(--control-h-xs);
   padding: 0 var(--spacing-10);
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
+  background: var(--bg-input);
   cursor: pointer;
   transition: background var(--transition-fast);
 }
 .ap-btn:active { transform: translateY(1px); }
 .ap-btn:disabled { opacity: 0.45; cursor: default; }
 .ap-btn-grant { color: var(--status-success-text); border-color: color-mix(in srgb, var(--status-success-text) 50%, transparent); }
-.ap-btn-grant:hover:not(:disabled) { background: color-mix(in srgb, var(--status-success-text) 8%, transparent); }
+.ap-btn-grant:hover:not(:disabled) { background: color-mix(in srgb, var(--status-success-text) 16%, var(--bg-input)); }
 .ap-btn-always { color: var(--text-secondary); border-color: var(--border-default); }
-.ap-btn-always:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+.ap-btn-always:hover:not(:disabled) { background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)); color: var(--text-primary); }
 .ap-btn-session { color: var(--accent-cyan); border-color: color-mix(in srgb, var(--accent-cyan) 50%, transparent); }
-.ap-btn-session:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-cyan) 12%, transparent); }
+.ap-btn-session:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-cyan) 18%, var(--bg-input)); }
 .ap-btn-deny { margin-left: auto; color: var(--text-primary); border-color: var(--border-default); }
-.ap-btn-deny:hover:not(:disabled) { border-color: var(--danger-text); color: var(--danger-text); background: color-mix(in srgb, var(--danger-text) 8%, transparent); }
+.ap-btn-deny:hover:not(:disabled) { border-color: var(--danger-text); color: var(--danger-text); background: color-mix(in srgb, var(--danger-text) 14%, var(--bg-input)); }
 
 /* ── 图标按钮（忽略 / 上一项 / 下一项） ── */
 .ap-icon-btn {
@@ -161,7 +163,7 @@
   border: none;
   color: var(--text-tertiary);
   width: 26px;
-  height: 26px;
+  height: var(--control-h-sm);
   border-radius: var(--radius-md);
   cursor: pointer;
   font-size: 1.2308rem;

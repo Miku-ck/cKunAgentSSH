@@ -10,7 +10,7 @@
           <span class="list-count">{{ store.loading && !store.experts.length ? '加载中…' : `共 ${store.experts.length} 个` }}</span>
           <div class="list-acts">
             <button type="button" class="btn btn-sm btn-ghost" :disabled="store.loading" @click="load">刷新</button>
-            <button type="button" class="btn btn-sm btn-new" @click="openEditor(null)">新建专家</button>
+            <button type="button" class="btn btn-sm btn-new" @click="openEditor(null)">新增专家</button>
           </div>
         </div>
         <p v-if="store.error" class="list-msg err">{{ store.error }}</p>

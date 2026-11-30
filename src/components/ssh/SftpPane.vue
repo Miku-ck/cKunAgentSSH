@@ -203,8 +203,8 @@
           @keydown.esc="cancelMkdir"
         />
         <div class="mkdir-actions">
-          <button class="mkdir-btn cancel" :disabled="mkdirBusy" @click="cancelMkdir">取消</button>
-          <button class="mkdir-btn confirm" :disabled="mkdirBusy || !mkdirName.trim()" @click="confirmMkdir">
+          <button class="btn btn-sm btn-ghost" :disabled="mkdirBusy" @click="cancelMkdir">取消</button>
+          <button class="btn btn-sm btn-new" :disabled="mkdirBusy || !mkdirName.trim()" @click="confirmMkdir">
             {{ mkdirBusy ? '创建中…' : '确定' }}
           </button>
         </div>
@@ -706,18 +706,6 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
 .badge.offline { color: var(--text-tertiary); background: var(--bg-hover); }
 
 .pane-actions { display: flex; gap: 1px; }
-.pane-btn {
-  width: 22px; height: 22px;
-  display: flex; align-items: center; justify-content: center;
-  background: transparent; border: none; color: var(--text-tertiary);
-  cursor: pointer; border-radius: var(--radius-sm);
-}
-.pane-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-secondary); }
-.pane-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-/* S5-30：筛选有内容时图标常亮 —— 输入框收起后仍要看得出这一栏正在筛 */
-.pane-btn.active { color: var(--accent-cyan); background: color-mix(in srgb, var(--accent-primary) 10%, transparent); }
-.pane-btn svg { width: 12px; height: 12px; }
-
 .breadcrumb-bar {
   display: flex;
   align-items: center;
@@ -966,19 +954,6 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
   display: flex; justify-content: flex-end;
   gap: var(--spacing-8); margin-top: var(--spacing-16);
 }
-.mkdir-btn {
-  height: 30px; padding: 0 var(--spacing-14);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  font-size: 0.9231rem; cursor: pointer;
-  font-family: var(--font-sans);
-}
-.mkdir-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.mkdir-btn.cancel { background: transparent; color: var(--text-secondary); }
-.mkdir-btn.cancel:hover:not(:disabled) { background: var(--bg-hover); }
-.mkdir-btn.confirm { background: var(--accent-primary); color: var(--accent-on); border-color: var(--accent-primary); }
-.mkdir-btn.confirm:hover:not(:disabled) { opacity: 0.9; }
-
 /* 拖拽目标视觉反馈 */
 .sftp-pane.drag-target::after {
   content: '';

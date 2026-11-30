@@ -185,52 +185,16 @@
   border-top: 1px solid var(--border-subtle);
 }
 
-.dc-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-6);
-  padding: var(--spacing-6) var(--spacing-14);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.9231rem;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.dc-btn:hover:not(:disabled) {
-  border-color: var(--accent-indigo);
-  color: var(--accent-indigo);
-}
-
-.dc-btn-danger {
-  background: var(--accent-red);
-  border-color: var(--accent-red);
-  /* 实色底 + 对比前景，与兄弟 .dc-btn-warn 同惯例：深色主题 --bg-base 为黑，
-     红底黑字避开白字落在浅鲑红上的对比不足；不写字面量，守色板令牌纪律 */
-  color: var(--bg-base);
-}
-
-.dc-btn-danger:hover:not(:disabled) {
-  filter: brightness(1.1);
-  color: var(--bg-base);
-}
-
+/* 杀进程确认框的三枚动作键已并入 button.css：取消=btn-outline、SIGTERM=btn-danger、
+   SIGKILL=btn-outline + 下面这层暖色修饰。这里只留「形状之外的颜色语义」——
+   实色红/橙底原先各写一套 hover brightness，统一后交给 .btn 的 hover 语言。 */
 .dc-btn-warn {
-  background: var(--metric-warm);
   border-color: var(--metric-warm);
-  color: var(--bg-base);
+  color: var(--metric-warm);
 }
 
 .dc-btn-warn:hover:not(:disabled) {
-  filter: brightness(1.1);
-  color: var(--bg-base);
-}
-
-.dc-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  background: color-mix(in srgb, var(--metric-warm) 12%, transparent);
 }
 
 .dc-btn-spin {

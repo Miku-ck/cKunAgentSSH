@@ -162,11 +162,14 @@ describe('＋ 菜单左栏四项', () => {
     // 粗体（2026-11-23 用户指定）：无底色设计下粗体是唯一重量来源
     expect(chipCss).toContain('font-weight: 700')
     // ＋ 浮层按鼠标光标位置放置（2026-11-23 用户指定）：卡片左下角贴光标上方，
-    // 二级面板只随 bottom（left 恒贴卡右侧）；无事件（键盘开）回退默认锚点
+    // 二级面板贴卡片右侧、随卡片一起平移；无事件（键盘开）回退默认锚点。
+    // 面板 left 必须带上卡片的 left（卡宽 204 + 间隙 6）：只随 bottom 时卡片被光标
+    // 右移，面板原地不动，压住卡片右缘（2026-11-29 用户截图：重叠 5px）
     expect(composer).toContain('@click.stop="togglePlusMenu($event)"')
     expect(composer).toContain('function anchorFromCursor(')
     expect(composer).toContain(':style="menuCardStyle"')
     expect(composer).toContain(':style="menuPanelStyle"')
+    expect(composer).toContain('left: `${menuPos.value.left + 204 + 6}px`')
     expect(composer).toContain('menuPos.value = null')
     // placeholder 恒定（真 placeholder 落在 chips 右侧，无需动态置空）
     expect(composer).toContain('placeholder="输入你的任务。"')
@@ -504,6 +507,14 @@ describe('落点：一枚位置 + 一枚目录，工作树多一枚分支，共�
       composer.indexOf('.casc-search:focus-within'),
     )
     expect(cascSearchCss).toContain('gap: var(--spacing-8)')
+    // 搜索行底线与列表分隔线（.hcc-rule）同色：聚焦也不变成强调色的绿线
+    // （2026-11-29 用户截图「中间的绿线不要，改成和下面一样的淡色」）
+    const focusCss = composer.slice(
+      composer.indexOf('.casc-search:focus-within'),
+      composer.indexOf('.casc-search input'),
+    )
+    expect(focusCss).toContain('border-bottom-color: var(--border-subtle)')
+    expect(focusCss).not.toContain('accent-primary-rgb')
   })
 
   it('目录面只列自己的目录记录：不预读文件夹，记录可删', () => {
@@ -570,10 +581,10 @@ describe('落点：一枚位置 + 一枚目录，工作树多一枚分支，共�
     expect(composer).toContain("landingMenu === 'dir' && landing.kind !== 'ssh'")
     expect(composer).toContain('chooseDirChip(r.path)')
     expect(composer).toContain('pickDirChip')
-    // 「打开文件夹…」已改为「＋ 新建工作区」（用户 2026-11-15 指定，图 1 样式）
+    // 「打开文件夹…」已改为「＋ 新增工作区」（用户 2026-11-15 指定，图 1 样式）
     expect(composer).not.toContain('打开文件夹…')
-    expect(composer).toContain('<span class="ol">新建工作区</span>')
-    const entryAt = composer.indexOf('<span class="ol">新建工作区</span>')
+    expect(composer).toContain('<span class="ol">新增工作区</span>')
+    const entryAt = composer.indexOf('<span class="ol">新增工作区</span>')
     const entryBtn = composer.slice(
       composer.lastIndexOf('<button', entryAt), composer.indexOf('</button>', entryAt))
     expect(entryBtn).toContain('@click="pickDirChip"')

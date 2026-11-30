@@ -149,7 +149,7 @@ const iconMap: Record<ToastType, string> = {
   padding: 5px var(--spacing-10);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-input);
   color: var(--text-primary);
   font-size: 0.9231rem;
   cursor: pointer;
@@ -157,7 +157,7 @@ const iconMap: Record<ToastType, string> = {
 }
 
 .toast-action-btn:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
 }
 
 .toast-action-btn.dismiss {

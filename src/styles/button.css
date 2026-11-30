@@ -4,28 +4,28 @@
  * 本文件收敛全站 210+ 处 .btn 使用，直接实现「24 栅格规则」7.1-7.4 规范。
  * 所有面板/页面无需逐个改模板，即获得规范按钮外观。
  *
- * 规范对齐：
- *   7.1 主色按钮：主色文字，无背景
- *   7.2 功能按钮：白底 + 主题色边框
- *   7.3 文字链接：主题色/危险色/禁用色，悬停加粗
- *   7.4 状态：常规/悬停/危险 #C71A1A/禁用
+ * 规范对齐（2026-11-29 统一带底）：
+ *   凡带文字标签的操作按钮一律有底 —— 底座材质 --bg-input（控件皮肤），
+ *   悬停抬到 --bg-elevated 混合档；语义只用字色与描边表达。
+ *   豁免档：纯图标控件（.icon-btn/.pane-btn/.act/关闭 ×）、chip、文字链接、
+ *   菜单项、平台 chrome（标题栏/窗口键）—— 见 DESIGN.md「按钮」。
  *
  * 令牌来源：spec-tokens.css（圆角/间距/控件高度）+ 现有主题令牌（颜色）
  * 消费方：全站所有 .btn* 使用处（210+ 处）
  *
  * 语义：
- *   .btn         次级/中性操作（文字链接风格，悬停浮起）
- *   .btn-primary 业务主操作（主色文字，无背景）
- *   .btn-new     新增类操作（实色主色背景 + 白字，唯一保留背景色的按钮）
- *   .btn-danger  不可逆操作（危险色文字，无背景）
- *   .btn-ghost   比次级更弱的按钮（取消/跳过/非模态辅助）
+ *   .btn         次级/中性操作（控件底 + 主题色文字）
+ *   .btn-primary 业务主操作（控件底 + 主色文字 + 主色描边）
+ *   .btn-new     新增类操作（实色主色背景 + 白字）
+ *   .btn-danger  不可逆操作（危险底 + 危险文字 + 危险描边）
+ *   .btn-ghost   比次级更弱的按钮（取消/跳过/非模态辅助，次级文字）
  *   .btn-sm      紧凑场景（表格内、折叠条、记忆抽屉）
  *   .btn-xs      超紧凑场景（步骤排序、行内操作）
  */
 
-/* ── 底座：规范 7.3 文字链接风格 ──
-   默认 .btn 是文字链接风格（透明底 + 主题色文字），悬停加粗。
-   这是项目中数量最多的一类按钮，保持轻量以适配紧凑布局。 */
+/* ── 底座：控件皮肤底（--bg-input），全站操作按钮的统一材质 ──
+   悬停/按下用 --bg-elevated-solid 与底座按比例混合：不透明、跨表面一致，
+   且八个主题的 elevated 恒比 input 亮一档，方向不会反。 */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -34,7 +34,7 @@
   height: var(--control-h);
   padding: 0 var(--padding);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-input);
   border: 1px solid transparent;
   color: var(--accent-text);
   font-size: 14px;
@@ -47,11 +47,11 @@
   white-space: nowrap;
 }
 .btn:hover:not(:disabled) {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
   font-weight: 600;
 }
 .btn:active:not(:disabled) {
-  background: var(--bg-active);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 70%, var(--bg-input));
 }
 .btn:disabled {
   opacity: 0.45;
@@ -62,27 +62,25 @@
   outline-offset: 2px;
 }
 
-/* ── 7.1 主色按钮：主色文字，无背景 ── */
+/* ── 主色按钮：控件底 + 主色文字 + 主色描边 ── */
 .btn-primary {
-  background: transparent;
+  background: var(--bg-input);
   color: var(--accent-text);
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--accent-primary) 45%, transparent);
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
   color: var(--accent-text);
-  filter: none;
-  border-color: transparent;
+  border-color: var(--accent-primary);
   font-weight: 600;
 }
 .btn-primary:active:not(:disabled) {
-  background: var(--bg-active);
-  filter: none;
+  background: color-mix(in srgb, var(--bg-elevated-solid) 70%, var(--bg-input));
 }
 
-/* ── 新增类按钮：唯一保留实色背景的按钮 ──
+/* ── 新增类按钮：实色主操作 ──
    用于「新增 XX」操作，以实色背景突出其主操作地位。
-   尺寸与字体跟随 .btn 底座（含断点档），悬停加粗与底座一致。 */
+   尺寸与字体跟随 .btn 底座（含断点档），悬停加亮与主色语义一致。 */
 .btn-new {
   background: var(--accent-primary);
   color: var(--accent-on);
@@ -99,8 +97,8 @@
   filter: brightness(0.9);
 }
 
-/* ── 7.2 描边按钮（弹窗动作按钮的统一底座）──
-   白底 + 墨线 + 前景色，即弹窗卡片参考图里那枚「关闭」的材质。
+/* ── 描边按钮（弹窗动作按钮的统一底座）──
+   卡面底（--bg-elevated）+ 墨线 + 前景色，即弹窗卡片参考图里那枚「关闭」的材质。
    语义色由叠加的 .btn-primary / .btn-danger 给出，形状永远不变：
    中性操作用默认描边，主操作/危险操作只换边框与字色。 */
 .btn-outline {
@@ -109,9 +107,10 @@
   border-color: var(--border-default);
 }
 .btn-outline:hover:not(:disabled) {
-  background: var(--bg-hover);
+  /* 底座已是抬起的卡面层，悬停不再换半透明叠底（会压暗），用亮度档抬一档 */
   border-color: var(--border-default);
   font-weight: 400;
+  filter: brightness(1.08);
 }
 .btn-outline.btn-primary {
   border-color: var(--accent-primary);
@@ -122,20 +121,18 @@
   color: var(--color-danger);
 }
 
-/* ── 7.4 危险按钮：危险色文字，无背景 ── */
+/* ── 危险按钮：危险底 + 危险文字 + 危险描边 ── */
 .btn-danger {
-  background: transparent;
+  background: var(--danger-bg);
   color: var(--color-danger);
-  border-color: transparent;
+  border-color: var(--danger-border);
 }
 .btn-danger:hover:not(:disabled) {
-  background: var(--bg-hover);
-  filter: none;
+  background: color-mix(in srgb, var(--color-danger) 12%, var(--danger-bg));
   font-weight: 600;
 }
 .btn-danger:active:not(:disabled) {
-  background: var(--bg-active);
-  filter: none;
+  background: color-mix(in srgb, var(--color-danger) 22%, var(--danger-bg));
 }
 .btn-danger:focus-visible {
   outline: 2px solid var(--color-danger);
@@ -143,12 +140,13 @@
 }
 
 /* ── Ghost：次级文字，无描边 ──
-   比中性 .btn 再弱一档，用在取消/跳过/非模态辅助格。 */
+   比中性 .btn 再弱一档，用在取消/跳过/非模态辅助格；
+   与底座同为控件底，仅字色弱一档。 */
 .btn-ghost {
   color: var(--text-secondary);
 }
 .btn-ghost:hover:not(:disabled) {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
   color: var(--text-primary);
 }
 
@@ -164,7 +162,7 @@
 /* ── 超紧凑尺寸：24px ──
    用于步骤排序、行内操作等极紧凑场景。 */
 .btn-xs {
-  height: 24px;
+  height: var(--control-h-xs);
   padding: 0 var(--spacing-6);
   font-size: 12px;
   border-radius: var(--radius-sm);
@@ -186,3 +184,157 @@
     font-size: 14px;
   }
 }
+
+/* ==========================================================================
+   公共按钮类（跨组件复用，非「组件专属样式」）
+
+   下面三类原先各有一份以上彼此逐字相同的 scoped 副本：seg-btn ×3
+   （DockerView/K8sView/GitView）、icon-btn ×4（docker-page/k8s-page/
+   models-panel/TunnelView）、row-btn ×2（ConnectionRow/GatewayRow）。
+   改一处另几处不会跟着变 —— SftpBookmarkMenu 的注释已把这条隐患写在脸上
+   （「按同一份尺寸/色值复写，改动时两边需同步」）。
+   上提判断标准：**两个以上组件使用、且视觉定义相同**。单组件专属的
+   hover 语义色 / active 常亮 / 二次确认态仍留在各自作用域，不搬进来 ——
+   那是业务语义，进了设计系统就再也退不回去。
+   ========================================================================== */
+
+/* ── 分段控件按钮 ───────────────────────────────────────────────────────
+   三份副本逐字相同（GitView 多一句同值的 font-family 与 cursor）。
+   未选中态走控件底（--bg-input），选中态抬到卡面层 + 强调文字；
+   AuditView 的 .audit-seg-btn 是「连排接边 + 加重字重」的变体，用途不同，不并入。 */
+.seg-btn {
+  border: none;
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font-size: 0.9231rem;
+  padding: var(--spacing-4) var(--spacing-14);
+  border-radius: var(--radius-sm);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+.seg-btn:hover {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
+}
+.seg-btn.on {
+  background: var(--bg-elevated);
+  color: var(--accent-text);
+}
+
+/* ── 行内方形图标工具钮 ─────────────────────────────────────────────────
+   表格行 / 页签条内的纯图标操作。原 docker-view、k8s-view 用 24px，
+   models-panel、TunnelView 用 28px —— 同为「一行里的小图标钮」却差一档，
+   统一到行内紧凑档（--control-h-xs = 24px）。尺寸只此一份；启停/删除等
+   hover 语义色仍是各页自己的 modifier（docker/k8s 的 .start/.stop/.act-del），
+   留在页面作用域。禁用态与 .btn 对齐（opacity .45 / not-allowed）。
+   纯图标控件属「统一带底」的豁免档：保持透明底，靠 hover 显现，不做瓷砖化。 */
+.icon-btn {
+  width: var(--control-h-xs);
+  height: var(--control-h-xs);
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+.icon-btn svg { width: 14px; height: 14px; }
+.icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.icon-btn:disabled,
+.icon-btn:disabled:hover {
+  opacity: .45;
+  cursor: not-allowed;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+/* ── 行内胶囊操作键（连接卡 / 网关卡的操作列）────────────────────────────
+   ConnectionRow 与 GatewayRow 各存一份，除 GatewayRow 多出 danger/warn/
+   禁用态外完全相同 —— 一并上提，两处只留 spinner 动画名这类局部差异。
+   带文字标签，属统一带底对象：底座 = 控件底 + 墨线。 */
+.row-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  height: var(--control-h-sm);
+  padding: 0 var(--spacing-8);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 0.8462rem;
+  font-family: var(--font-sans);
+  transition: all var(--transition-fast);
+}
+/* 主操作：描边与文字染强调色，hover 在控件底上叠同色浅染 */
+.row-btn.connect {
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent-primary) 30%, transparent);
+}
+.row-btn.connect:hover {
+  background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-input));
+}
+/* 纯图标窄键（「···」更多） */
+.row-btn.more { width: var(--control-h-sm); padding: 0; justify-content: center; }
+.row-btn.more:hover { background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)); color: var(--text-primary); }
+/* 危险 / 警告语义：染边框与文字，hover 在控件底上叠同色浅染 */
+.row-btn.danger {
+  color: var(--danger-text);
+  border-color: color-mix(in srgb, var(--danger-text) 40%, transparent);
+}
+.row-btn.danger:hover { background: color-mix(in srgb, var(--danger-text) 14%, var(--bg-input)); }
+.row-btn.warn {
+  color: var(--status-warn-text);
+  border-color: color-mix(in srgb, var(--status-warn-text) 40%, transparent);
+}
+.row-btn.warn:hover { background: color-mix(in srgb, var(--status-warn-text) 16%, var(--bg-input)); }
+/* 禁用：低透明度 + 不响应指针，与 .btn:disabled 同档；连接中单独给一档（见下） */
+.row-btn:disabled {
+  pointer-events: none;
+  opacity: .45;
+  border-color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
+  color: var(--accent-text);
+}
+/* 连接中 loading：保留「弱化成进行中」的处理，只是透明度从 .85 归入禁用档体系 */
+.row-btn.connect.loading {
+  opacity: .85;
+  border-color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
+}
+
+/* ── SFTP 面板工具条图标钮 ─────────────────────────────────────────────
+   原 SftpPane 与 SftpBookmarkMenu 各存一份逐字相同的 22px 小钮（后者类名
+   bm-trigger）。22px 小于 --control-h-xs，属于「与路径栏/输入框同排对齐」
+   的嵌入式超小档 —— 全站仅此一处形态，作为豁免档登记在此，不再向别处扩散；
+   两处统一叫 .pane-btn，.bm-trigger 类名退役。
+   纯图标控件属「统一带底」的豁免档（同 .icon-btn），保持透明底。 */
+.pane-btn {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.pane-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+.pane-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+/* 筛选有内容时图标常亮 —— 输入框收起后仍要看得出这一栏正在筛 */
+.pane-btn.active {
+  color: var(--accent-cyan);
+  background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
+}
+.pane-btn svg { width: 12px; height: 12px; }

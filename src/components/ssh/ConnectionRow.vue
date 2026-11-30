@@ -294,49 +294,6 @@ const fullCreatedTime = computed(() => new Date(props.connection.createdAt).toLo
   opacity: 1;
 }
 
-.row-btn {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-4);
-  height: 26px;
-  padding: 0 var(--spacing-8);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 0.8462rem;
-  font-family: var(--font-sans);
-  transition: all var(--transition-fast);
-}
-
-.row-btn.connect {
-  color: var(--accent-text);
-  border-color: color-mix(in srgb, var(--accent-primary) 30%, transparent);
-}
-
-.row-btn.connect:hover {
-  background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
-}
-
-.row-btn.more {
-  width: 26px;
-  padding: 0;
-  justify-content: center;
-}
-
-.row-btn.more:hover {
-  background: var(--bg-active);
-  color: var(--text-primary);
-}
-
-/* 连接中 spinner 动画 */
-.row-btn.connect.loading {
-  pointer-events: none;
-  opacity: 0.85;
-  border-color: var(--accent-primary);
-  background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
-}
 .row-btn.connect .spinner {
   animation: spin 0.8s linear infinite;
   color: var(--accent-text);

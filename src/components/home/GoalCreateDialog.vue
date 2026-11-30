@@ -25,8 +25,8 @@
     </label>
     <p v-if="error" class="gc-error">{{ error }}</p>
     <template #actions>
-      <button class="gc-btn" @click="emit('close')">取消</button>
-      <button class="gc-btn primary" :disabled="!canSubmit || submitting" @click="submit">
+      <button class="btn btn-sm btn-ghost" @click="emit('close')">取消</button>
+      <button class="btn btn-sm btn-new" :disabled="!canSubmit || submitting" @click="submit">
         {{ submitting ? '建立中…' : '建立目标' }}
       </button>
     </template>
@@ -120,21 +120,4 @@ async function submit(): Promise<void> {
   font-size: 0.8462rem;
 }
 
-.gc-btn {
-  padding: var(--spacing-6) var(--spacing-14);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.8462rem;
-  cursor: pointer;
-}
-
-.gc-btn.primary {
-  border-color: var(--accent-primary);
-  background: var(--accent-primary);
-  color: var(--accent-on);
-}
-
-.gc-btn:disabled { opacity: 0.5; cursor: default; }
 </style>

@@ -160,9 +160,9 @@ function close(): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid transparent;
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-input);
   color: var(--text-tertiary);
   font-size: 0.8462rem;
   font-family: var(--font-sans);
@@ -171,7 +171,7 @@ function close(): void {
 }
 
 .ts-btn:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
   color: var(--text-primary);
 }
 
@@ -179,8 +179,14 @@ function close(): void {
 .ts-btn.on {
   border-color: var(--accent-primary);
   color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-input));
 }
 
+/* 关闭键（✕）属纯图标控件豁免档：保持透明底，仅 hover 显色 */
+.ts-close {
+  background: transparent;
+  border-color: transparent;
+}
 .ts-close:hover {
   color: var(--accent-red);
 }

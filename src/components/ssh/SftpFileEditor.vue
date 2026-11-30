@@ -12,7 +12,7 @@
         </div>
         <div class="header-right">
           <button
-            class="save-btn"
+            class="btn btn-sm btn-new"
             :disabled="!dirty || readOnly || saving || loading || !!error"
             @click="save"
           >
@@ -70,9 +70,9 @@
           <p>「{{ name }}」已修改，是否保存？</p>
         </div>
         <div class="unsaved-footer">
-          <button class="unsaved-btn neutral" @click="dismissUnsavedDialog">取消</button>
-          <button class="unsaved-btn discard" @click="discardAndClose">不保存</button>
-          <button class="unsaved-btn save" :disabled="saving" @click="saveAndClose">
+          <button class="btn btn-sm btn-ghost" @click="dismissUnsavedDialog">取消</button>
+          <button class="btn btn-sm btn-danger" @click="discardAndClose">不保存</button>
+          <button class="btn btn-sm btn-new unsaved-save" :disabled="saving" @click="saveAndClose">
             {{ saving ? '保存中...' : '保存' }}
           </button>
         </div>
@@ -143,7 +143,7 @@ const unsavedDialog = ref({
 const editorRef = ref<HTMLElement | null>(null)
 const unsavedRef = ref<HTMLElement | null>(null)
 const editorTrap = useModalFocusTrap(editorRef)
-const unsavedTrap = useModalFocusTrap(unsavedRef, { initialFocus: '.unsaved-btn.save' })
+const unsavedTrap = useModalFocusTrap(unsavedRef, { initialFocus: '.unsaved-save' })
 watch(
   () => unsavedDialog.value.visible,
   (v) => {
@@ -457,31 +457,9 @@ onUnmounted(() => {
   gap: var(--spacing-6);
   flex-shrink: 0;
 }
-.save-btn {
-  height: 28px;
-  padding: 0 var(--spacing-12);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  background: var(--accent-primary);
-  border: 1px solid var(--accent-primary);
-  color: var(--accent-on);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-size: 0.9231rem;
-  font-family: var(--font-sans);
-  transition: opacity 0.1s;
-}
-.save-btn:hover:not(:disabled) {
-  opacity: 0.9;
-}
-.save-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
 .close-btn {
   width: 28px;
-  height: 28px;
+  height: var(--control-h-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -633,42 +611,5 @@ onUnmounted(() => {
   gap: var(--spacing-8);
   padding: var(--spacing-12) var(--spacing-16);
   border-top: 1px solid var(--border-subtle);
-}
-.unsaved-btn {
-  height: 30px;
-  padding: 0 var(--spacing-14);
-  border-radius: var(--radius-sm);
-  font-size: 0.9231rem;
-  cursor: pointer;
-  font-family: var(--font-sans);
-  border: 1px solid var(--border-default);
-}
-.unsaved-btn.neutral {
-  background: transparent;
-  color: var(--text-secondary);
-}
-.unsaved-btn.neutral:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-.unsaved-btn.discard {
-  background: transparent;
-  color: var(--accent-red);
-  border-color: color-mix(in srgb, var(--accent-red) 40%, transparent);
-}
-.unsaved-btn.discard:hover {
-  background: color-mix(in srgb, var(--accent-red) 12%, transparent);
-}
-.unsaved-btn.save {
-  background: var(--accent-primary);
-  color: var(--accent-on);
-  border-color: var(--accent-primary);
-}
-.unsaved-btn.save:hover:not(:disabled) {
-  opacity: 0.9;
-}
-.unsaved-btn.save:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 </style>

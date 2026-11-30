@@ -119,7 +119,7 @@
             <input v-model="s.note" maxlength="500" placeholder="说明（可选，≤500 字）" />
           </div>
           <button class="btn btn-sm" @click="addStep" :disabled="form.steps.length >= MAX_STEPS">
-            + 添加步骤（{{ form.steps.length }}/{{ MAX_STEPS }}）
+            + 新增步骤（{{ form.steps.length }}/{{ MAX_STEPS }}）
           </button>
         </div>
       </div>

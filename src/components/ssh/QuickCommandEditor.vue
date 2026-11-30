@@ -53,9 +53,9 @@
       </div>
 
       <div class="qc-editor-footer">
-        <button class="qc-btn secondary" @click="handleClose">取消</button>
+        <button class="btn btn-sm btn-outline" @click="handleClose">取消</button>
         <button
-          class="qc-btn primary"
+          class="btn btn-sm btn-new"
           :disabled="!canSave"
           @click="handleSave"
         >
@@ -304,39 +304,4 @@ function handleSave() {
   border-top: 1px solid var(--border-subtle);
 }
 
-.qc-btn {
-  padding: var(--spacing-6) var(--spacing-14);
-  border-radius: var(--radius-md);
-  font-size: 1rem;
-  font-family: var(--font-sans);
-  cursor: pointer;
-  border: none;
-  transition: all 0.15s;
-}
-
-.qc-btn.primary {
-  background: var(--accent-primary);
-  color: var(--text-primary);
-  font-weight: 500;
-}
-
-.qc-btn.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-primary) 85%, black);
-}
-
-.qc-btn.primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.qc-btn.secondary {
-  background: transparent;
-  color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
-}
-
-.qc-btn.secondary:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
 </style>

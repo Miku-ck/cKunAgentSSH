@@ -45,7 +45,7 @@ describe('终端页轻量精修', () => {
     expect(quickCommand).toContain('qc-label')
     expect(quickCommand).toContain('qc-dot')
     expect(quickCommand).toContain('qc-empty-action')
-    expect(quickCommand).toContain('添加快捷命令')
+    expect(quickCommand).toContain('新增快捷命令')
     expect(quickCommand).not.toContain('暂无快捷命令')
   })
 

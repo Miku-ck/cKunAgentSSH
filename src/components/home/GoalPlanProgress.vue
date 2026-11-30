@@ -25,11 +25,11 @@
       <div v-if="!editing" class="gp-actions gp-goal-actions">
         <button
           v-if="goalAdjudicable"
-          class="gp-btn primary"
+          class="btn btn-xs btn-new"
           :disabled="gp.busy"
           @click="onConfirmAchieved"
         >确认达成</button>
-        <button class="gp-btn" :disabled="gp.busy" @click="onBeginRevise">修订标准</button>
+        <button class="btn btn-xs btn-outline" :disabled="gp.busy" @click="onBeginRevise">修订标准</button>
       </div>
       <!-- 修订表单：statement + 逐行标准；提交走乐观锁（expected_version） -->
       <div v-else class="gp-edit">
@@ -42,8 +42,8 @@
           <textarea v-model="editCriteria" class="gp-input" rows="3" />
         </label>
         <div class="gp-actions">
-          <button class="gp-btn primary" :disabled="gp.busy || !canSubmitRevise" @click="onSubmitRevise">保存</button>
-          <button class="gp-btn" :disabled="gp.busy" @click="onCancelRevise">取消</button>
+          <button class="btn btn-xs btn-new" :disabled="gp.busy || !canSubmitRevise" @click="onSubmitRevise">保存</button>
+          <button class="btn btn-xs btn-outline" :disabled="gp.busy" @click="onCancelRevise">取消</button>
         </div>
       </div>
     </div>
@@ -57,13 +57,13 @@
         <div class="gp-actions">
           <button
             v-if="gp.awaitingApproval"
-            class="gp-btn primary"
+            class="btn btn-xs btn-new"
             :disabled="gp.busy"
             @click="onApprove"
           >批准计划</button>
           <template v-if="gp.planActionable && !gp.awaitingApproval">
-            <button class="gp-btn" :disabled="gp.busy" @click="onReplan">重置</button>
-            <button class="gp-btn danger" :disabled="gp.busy" @click="onAbandon">放弃</button>
+            <button class="btn btn-xs btn-outline" :disabled="gp.busy" @click="onReplan">重置</button>
+            <button class="btn btn-xs btn-danger" :disabled="gp.busy" @click="onAbandon">放弃</button>
           </template>
         </div>
       </div>
@@ -368,30 +368,6 @@ async function onAbandon(): Promise<void> {
   display: flex;
   gap: var(--spacing-6);
   flex-shrink: 0;
-}
-
-.gp-btn {
-  padding: 2px var(--spacing-10);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.8462rem;
-  cursor: pointer;
-}
-
-.gp-btn:hover:not(:disabled) { border-color: var(--accent-primary); color: var(--text-primary); }
-.gp-btn:disabled { opacity: 0.5; cursor: default; }
-
-.gp-btn.primary {
-  border-color: var(--accent-primary);
-  background: var(--accent-primary);
-  color: var(--accent-on);
-}
-
-.gp-btn.danger:hover:not(:disabled) {
-  border-color: var(--danger-border);
-  color: var(--danger-text);
 }
 
 .gp-bar {

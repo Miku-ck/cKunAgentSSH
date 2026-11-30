@@ -374,7 +374,7 @@ onMounted(refresh)
 .audit-seg-btn {
   padding: 0 var(--spacing-12);
   border: none;
-  background: transparent;
+  background: var(--bg-input);
   color: var(--text-secondary);
   font-size: 0.9231rem;
   font-family: var(--font-sans);
@@ -382,9 +382,9 @@ onMounted(refresh)
   transition: background var(--transition-fast), color var(--transition-fast);
 }
 .audit-seg-btn + .audit-seg-btn { border-left: 1px solid var(--border-subtle); }
-.audit-seg-btn:hover { color: var(--text-primary); }
+.audit-seg-btn:hover { background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)); color: var(--text-primary); }
 .audit-seg-btn.on {
-  background: var(--bg-active);
+  background: var(--bg-elevated);
   color: var(--text-primary);
   font-weight: 600;
 }

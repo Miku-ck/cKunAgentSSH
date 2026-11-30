@@ -315,7 +315,7 @@ function deleteConversation(id: string) {
 
 .corner-btn {
   width: 28px;
-  height: 28px;
+  height: var(--control-h-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -399,14 +399,14 @@ function deleteConversation(id: string) {
   padding: 5px var(--spacing-14);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-pill);
-  background: transparent;
+  background: var(--bg-input);
   color: var(--text-secondary);
   font-size: 0.9231rem;
   cursor: pointer;
   transition: background var(--transition-fast), color var(--transition-fast);
 }
 .older-messages-btn:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
   color: var(--text-primary);
 }
 

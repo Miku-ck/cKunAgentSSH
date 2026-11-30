@@ -208,7 +208,7 @@ describe('执行归底座，页签只画', () => {
 
 describe('样式归属', () => {
   it('共享原子全部收在 .k8s-view / .k8s-dt / .k8s-scale 之下', () => {
-    expect(cssSrc).toContain('.k8s-view .icon-btn')
+    expect(cssSrc).toMatch(/^\.k8s-view/m)
     expect(cssSrc).toContain('.k8s-view .list-empty')
     // 裸写的通用类名会串到别的页面（.list / .badge 这类在 SftpPane、TunnelView 都有各自版本）
     expect(cssSrc).not.toMatch(/^\.(list|list-empty|icon-btn|mono|muted|badge|ck|spin)\s*[,{]/m)

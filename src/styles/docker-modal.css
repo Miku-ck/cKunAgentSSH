@@ -143,11 +143,11 @@
 .dt-dialog .follow-btn {
   margin-left: auto; display: inline-flex; align-items: center; gap: var(--spacing-4);
   height: 20px; padding: 0 var(--spacing-8); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
-  background: transparent; color: var(--text-secondary); font-size: 0.8462rem; text-transform: none; letter-spacing: 0;
+  background: var(--bg-input); color: var(--text-secondary); font-size: 0.8462rem; text-transform: none; letter-spacing: 0;
   cursor: pointer; transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
 }
-.dt-dialog .follow-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
-.dt-dialog .follow-btn.on { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent-primary) 50%, transparent); }
+.dt-dialog .follow-btn:hover { color: var(--text-primary); background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)); }
+.dt-dialog .follow-btn.on { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent-primary) 50%, transparent); background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-input)); }
 .dt-dialog .logs {
   background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
   font-size: 0.8462rem; line-height: 1.6; padding: var(--spacing-10); flex: 1; min-height: 120px; overflow-y: auto; color: var(--text-secondary);

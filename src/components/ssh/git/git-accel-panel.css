@@ -263,7 +263,7 @@
 /* 卡片内下拉与按钮同高，避免同一行高低错落 */
 .measure-main .text-input.select,
 .measure-main .btn {
-  height: 24px;
+  height: var(--control-h-xs);
 }
 
 /* hosts 自动重选：跟按钮同排的轻量开关 */

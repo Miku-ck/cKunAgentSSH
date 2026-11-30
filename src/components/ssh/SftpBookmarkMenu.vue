@@ -1,8 +1,8 @@
 <template>
   <div class="bm-wrap" @click.stop>
     <button
-      class="bm-trigger"
-      :class="{ on: isCurrentBookmarked, off: disabled }"
+      class="pane-btn"
+      :class="{ on: isCurrentBookmarked }"
       type="button"
       :disabled="disabled"
       :title="isCurrentBookmarked ? '路径收藏（当前路径已收藏）' : '路径收藏'"
@@ -169,19 +169,10 @@ onUnmounted(() => {
 <style scoped>
 .bm-wrap { position: relative; display: inline-flex; }
 
-/* 规格与 SftpPane 的 .pane-btn 一致 —— scoped 样式无法跨组件继承，
-   这里按同一份尺寸/色值复写，改动时两边需同步 */
-.bm-trigger {
-  width: 22px; height: 22px;
-  display: flex; align-items: center; justify-content: center;
-  background: transparent; border: none; color: var(--text-tertiary);
-  cursor: pointer; border-radius: var(--radius-sm);
-}
-.bm-trigger svg { width: 12px; height: 12px; }
-.bm-trigger:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-secondary); }
-.bm-trigger.off { opacity: 0.4; cursor: not-allowed; }
-.bm-trigger.on { color: var(--accent-cyan); }
-.bm-trigger.on svg { fill: color-mix(in srgb, var(--accent-cyan) 22%, transparent); }
+/* 触发钮本体（尺寸/底色/禁用态）已上提到 button.css 的 .pane-btn；
+   这里只留「选中常亮」这一组件语义 —— 与 SftpPane 的筛选常亮同义 */
+.pane-btn.on { color: var(--accent-cyan); }
+.pane-btn.on svg { fill: color-mix(in srgb, var(--accent-cyan) 22%, transparent); }
 
 .bm-dropdown {
   position: absolute;

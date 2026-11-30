@@ -112,7 +112,7 @@
             <template v-else>
               <h2>今天想聊点什么？</h2>
               <button v-if="!store.activePersonaId" class="btn btn-primary" @click="tab = 'personas'">选择人格</button>
-              <button v-else class="btn btn-primary" :disabled="store.streaming" @click="createChat">新增会话</button>
+              <button v-else class="btn btn-new" :disabled="store.streaming" @click="createChat">新增会话</button>
             </template>
           </div>
           <!-- 主区不重复侧栏的空态文案：这里只在读取失败时把错误说出来。 -->
@@ -267,7 +267,7 @@
         <p v-else-if="store.error">{{ store.error }}</p>
         <template v-else>
           <p>还没有人格</p>
-          <button class="btn btn-primary" @click="openPersona()">新增人格</button>
+          <button class="btn btn-new" @click="openPersona()">新增人格</button>
         </template>
       </div>
       <div v-else class="persona-grid">

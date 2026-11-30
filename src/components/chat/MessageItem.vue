@@ -187,7 +187,7 @@ function openTrace() {
   padding: var(--spacing-4) var(--spacing-8);
   border: none;
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-input);
   color: var(--text-secondary);
   font-size: 0.8462rem;
   cursor: pointer;
@@ -195,7 +195,7 @@ function openTrace() {
 }
 
 .action-btn:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
   color: var(--text-primary);
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import modelsRaw from './ModelsPanel.vue?raw'
+import modelsCssRaw from './models-panel.css?raw'
 import appearanceRaw from './AppearancePanel.vue?raw'
 import skillsRaw from './SkillsPanel.vue?raw'
 import expertsRaw from './ExpertsPanel.vue?raw'
@@ -10,18 +11,26 @@ const strip = (s: string) =>
   s.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '')
 
 const models = strip(modelsRaw)
+const modelsCss = strip(modelsCssRaw)
 const appearance = strip(appearanceRaw)
 
 describe('Models 空态与主操作', () => {
-  it('「添加模型」是纯文字按钮，不配 ＋ 装饰图标', () => {
-    const button = models.match(/<button class="btn btn-primary btn-sm"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? ''
-    expect(button).toContain('添加模型')
+  it('「新增模型」是纯文字按钮，不配 ＋ 装饰图标', () => {
+    const button = models.match(/<button class="btn btn-new btn-sm"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? ''
+    expect(button).toContain('新增模型')
     expect(button).not.toContain('<svg')
   })
 
   it('空态只有一行事实，不再写操作说明', () => {
     expect(models).toContain('<p>暂无模型配置</p>')
     expect(models).not.toContain('点击「添加模型」配置第一个 LLM 端点')
+  })
+  it('默认模型卡只换描边，不换底色', () => {
+    // 底色统一由 .model-card 的 --bg-input 提供；默认态再铺 3% 强调色会在
+    // 半透弹窗里多出一张绿底卡（2026-11-30 用户反馈背景色不一致）
+    const rule = modelsCss.match(/\.model-card\.is-default\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toContain('border-color')
+    expect(rule).not.toContain('background')
   })
 })
 

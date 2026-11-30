@@ -239,7 +239,8 @@ function closePlusMenu() {
 }
 
 /** ＋ 浮层按鼠标光标放置（无事件时回退默认锚点）；left/bottom 相对 .hcc-sel，
- *  卡片带 left+bottom、二级面板只带 bottom（left 恒贴卡右）。 */
+ *  卡片与二级面板都带 left+bottom：面板 left = 卡片 left + 卡宽 204 + 间隙 6，卡片随光标平移时
+ *  面板跟着走（2026-11-29 实测：面板只带 bottom 时压住卡片右缘 5px）。 */
 const menuPos = ref<{ left: number; bottom: number } | null>(null)
 const MENU_TOTAL_W = 500  // 卡片 + 二级面板总宽，用于视口夹紧
 function anchorFromCursor(e: MouseEvent): { left: number; bottom: number } | null {
@@ -249,7 +250,7 @@ function anchorFromCursor(e: MouseEvent): { left: number; bottom: number } | nul
   return { left: Math.min(Math.max(e.clientX - sel.left, 4), maxLeft), bottom: Math.max(6, sel.bottom - e.clientY + 6) }
 }
 const menuCardStyle = computed(() => menuPos.value ? { left: `${menuPos.value.left}px`, bottom: `${menuPos.value.bottom}px` } : undefined)
-const menuPanelStyle = computed(() => menuPos.value ? { bottom: `${menuPos.value.bottom}px` } : undefined)
+const menuPanelStyle = computed(() => menuPos.value ? { left: `${menuPos.value.left + 204 + 6}px`, bottom: `${menuPos.value.bottom}px` } : undefined)
 
 function togglePlusMenu(e?: MouseEvent) {
   showPlusMenu.value = !showPlusMenu.value
@@ -869,7 +870,7 @@ onMounted(() => {
           class="hcc-btn plus"
           :disabled="running"
           :aria-expanded="showPlusMenu"
-          title="添加上下文"
+          title="新增上下文"
           @click.stop="togglePlusMenu($event)"
         >＋</button>
         <!-- 双栏级联：左栏五层常驻，技能 / 专家 / 插件带 › 在右栏展开二级面板。
@@ -1311,7 +1312,7 @@ onMounted(() => {
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" width="13" height="13" aria-hidden="true">
                   <path d="M8 3v10M3 8h10" />
                 </svg>
-                <span class="ol">新建工作区</span>
+                <span class="ol">新增工作区</span>
               </button>
             </template>
             <div v-if="landing.error" class="hcc-sep">{{ landing.error }}</div>
@@ -1659,7 +1660,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 5px;
-  height: 24px;
+  height: var(--control-h-xs);
   padding: 0 9px;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
@@ -1964,10 +1965,10 @@ onMounted(() => {
   flex-shrink: 0;
   transition: border-color var(--transition-fast), color var(--transition-fast);
 }
-/* 聚焦提亮底线与图标：border-color 用 accent 的 alpha 描边（不是文字色，
-   variables.test.ts 的对比度守卫只拦 color: var(--accent-primary)）。 */
+/* 聚焦只把图标提亮一级：底线与列表分隔线（.hcc-rule）同色，始终是一条淡线。
+   旧版给底线上了 accent alpha，绿色强调色下就成了"中间的绿线"（用户 2026-11-29 反馈）。 */
 .casc-search:focus-within {
-  border-bottom-color: rgba(var(--accent-primary-rgb), .55);
+  border-bottom-color: var(--border-subtle);
   color: var(--text-secondary);
 }
 .casc-search input {

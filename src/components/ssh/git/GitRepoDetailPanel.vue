@@ -127,7 +127,7 @@
               <summary>平台镜像一次性配置（GitCode 侧）</summary>
               <div class="grdp-guide-b">
                 <ol>
-                  <li>GitCode 仓库 → 项目设置 → 仓库镜像 → Push → 添加镜像</li>
+                  <li>GitCode 仓库 → 项目设置 → 仓库镜像 → Push → 新增镜像</li>
                   <li>目标填 GitHub 仓库 + classic 令牌（repo + admin:repo_hook）</li>
                   <li>再加一条指向 Gitee。此后本地只需推主仓，镜像自动搬运</li>
                 </ol>
