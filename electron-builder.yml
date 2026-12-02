@@ -69,6 +69,14 @@ extraResources:
       # 随包发等于把本地开发数据带进发行物。
       - '!tests/**'
       - '!_tmp/**'
+      # 开发机工具的点目录：.mimosa（AI 工具会话数据，实测 10.1MB/906 文件）会随
+      # '**/*' 通配进发行物；pytest/ruff 缓存与基准目录同理。运行时一个都不读，
+      # 与上面 '!tests/**' 同一取舍 —— 本机开发痕迹不随包分发。
+      - '!.mimosa/**'
+      - '!.pytest_cache/**'
+      - '!.ruff_cache/**'
+      - '!.benchmarks/**'
+      - '!.venv/**'
       # 开发期落在 backend/ 的临时库与日志：*.db 之类的脏文件不该进包
       - '!*.db'
       - '!*.db-shm'
