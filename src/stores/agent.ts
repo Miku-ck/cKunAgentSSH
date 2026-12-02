@@ -13,12 +13,12 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { agentApi, streamAgentRun, type AgentSSEEvent, type AgentCostSnapshot, type AgentTraceSnapshot, type AgentIntentionInfo, type AgentClarificationStep } from '@/api/client'
+import type { StreamAgentOptions } from '@/api/sse'
 import { logError, logWarn } from '@/utils/logger'
 import { StreamingThinkScrubber } from '@/utils/think-scrubber'
 import { useToastStore } from './toast'
 import { useAgentDeliver } from '@/composables/useAgentDeliver'
 import type { GrantScope } from '@/utils/approval-scopes'
-import { type PermissionModeKey } from '@/utils/run-modes'
 import { isRunTerminalState } from '@/utils/agent-run-status'
 
 interface ToolCallEntry {
@@ -277,42 +277,11 @@ export const useAgentStore = defineStore('agent', () => {
     if (reasoningTail) reasoning.value += reasoningTail
   }
 
-  function runAgent(options: {
-    task: string
-    conversationId: string
-    modelId: string
-    systemPrompt?: string
-    sshSessionId?: string
-    environment?: 'test' | 'prod'
-    enableThinking?: boolean
-    enableTools?: boolean
-    maxIterations?: number
-    enableDynamicBudget?: boolean
-    /** E1：意图识别 + 思考预算控制总开关 */
-    enableIntentionGuide?: boolean
-    /** 成本熔断上限（USD）；不传 = 后端默认，显式 0 = 不设上限（与 client.ts 同口径） */
-    maxCostUsd?: number
-    /** token 熔断上限；不传 = 后端默认，显式 0 = 不设上限 */
-    maxTotalTokens?: number
-    skillIds?: string[]
-    /** 专家 id：跟随本次发送，落到 run 归因；不传 = 无专家 */
-    expertId?: string
-    autoSkillMatch?: boolean
-    contextWindow?: number
-    visibleTerminal?: boolean
-    /** 对话姿态（goal/plan）—— 透传后端注入姿态 system prompt */
-    workflowMode?: 'goal' | 'plan'
-    /** 权限模式（normal=手动审批 / auto=模型代判 / plan=只读强制）—— 缺省 normal */
-    permissionMode?: PermissionModeKey
-    /** 长任务结构化（spec 2026-10-24）：透传后端落审计双文本与 auto 回落，见 StreamAgentOptions */
-    enhanced?: boolean
-    sourceRawText?: string
-    enhancedHasAddedWriteSteps?: boolean
-    /** 随消息下发的图片附件引用（见 StreamAgentOptions.images） */
-    images?: { file_id: string; filename: string }[]
-    /** 随消息下发的视频附件引用（见 StreamAgentOptions.videos） */
-    videos?: { file_id: string; filename: string }[]
-  }) {
+  // 载荷契约单一源：字段定义与口径注释都收敛到 api/sse.ts 的 StreamAgentOptions。
+  // 此前这里手抄了一份内联副本，selectedPluginIds 一直靠 spread 绕过超属性检查
+  // 才得以透传（类型上未记载）；workflowMode 是已退役的旧姿态开关残留
+  // （后端无对应字段、全仓零读取者），随本次收编一并删除。
+  function runAgent(options: Omit<StreamAgentOptions, 'onEvent' | 'onError' | 'onDone'>) {
     // C10 修复：并发保护 — 如果有正在运行的流，先中止它，避免多个流并行导致状态混乱
     if (abortFn) {
       abortFn()
