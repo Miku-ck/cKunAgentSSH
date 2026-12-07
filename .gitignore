@@ -106,6 +106,7 @@ pytest-cache-files-*/
 backend/requirements*.lock
 backend/tests/_tmp/
 backend/_tmp/
+.brooks-lint-history.json
 
 # 内嵌 Python 运行时内容（体积大，本地准备，勿提交）
 runtime/
