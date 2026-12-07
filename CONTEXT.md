@@ -26,6 +26,8 @@
 | **剧本**（Runbook，`runbooks` 表） | 结构化的可执行运维剧本：步骤 = 命令 + 说明（≤20 步），经逐步无头 run 执行、标记行确定性判读 | 与 `runbook_save/search` 沉淀在 `memories` 里的「Runbook 经验文本」是两回事——一个可执行、一个可检索；混用会找错存储 |
 | **cKunBot**（`bot/` 包，Bot 页） | 虚拟陪伴角色子系统：人格 / 表达 DNA / 关系 / 状态轴 / 记忆 / 主动性 / 多渠道。与运维 Agent 零打通（不调工具、不执行命令），只共用模型配置与 `memories` 表 | 它和首页任务台是两个东西：任务台是运维 Agent 的唯一对话面，cKunBot 是独立人格的陪聊；混用会把「帮我运维」的话术喂给陪聊人格 |
 | **人格记忆**（`scope=persona:{id}`） | cKunBot 落在 `memories` 表里的事实，`kind=persona_fact`；Agent 侧只读 global / host:*，两者互不可见 | 共表不同 scope：衰减 / 淘汰 / 遗忘的 SQL 必须限定 scope+kind，碰宽了会删到 Agent 的记忆 |
+| **知识库**（`kb_*` 表，知识页） | 独立于 `memories` 的长期文档资产：文档 / 切片 / 实体 / 关系 / 角色 / 用户画像 / 队列 / 审计一律 `kb_` 前缀，与 `memories` **零写入关系**；任务台 Agent 与 cKunBot 都只读同一份，谁也不调谁 | 记忆是「会遗忘的临时经验」，知识是长期资产；`memories` 的衰减 / 池修剪 / 清空 SQL **无 scope 条件**（见 `agent/memory/mstore.py` 的 `trim_pools` / `decay_memories` / `retire_all_unpinned`），知识落进那张表就等于把资产交给一条不认 scope 的回收逻辑 |
+| **知识角色**（`kb_roles` 表） | 知识层的角色（身份 / 语气 / 价值观 / 风格 / `knowledge_scope`），**独立于 `bot_personas`**；`source_persona_id` 只记录「从人格复制」那一次动作的来源，运行时不建立依赖 | 知识层一旦 import `bot.*` 就把 cKunBot 与运维 Agent 的「零打通」破了；`knowledge_scope='none'` 是显式「不读知识」，用 `or` 回落成 `all` 会让隔离悄悄失效 |
 | **群会话记忆隔离** | 群里的召回与主动选题只认 `source_conv_id` 是这条群会话的记忆；私聊与别的群的事实在群里不出口（本地与单聊不设此闸） | 作用域按人格切而不按人切，而群里坐着好几个「人」——不筛就会当着十个人的面说出某人私聊里说的生日 |
 | **关系阶段**（唯一口径 = score） | 陌生/熟悉/亲近/默契，由 relation 的 score（只增 + 读时衰减）按升温档缩放阈值推导；UI 进度条与 prompt 同源 | 曾有第二套 intimacy+trust 双门口径与它打架（同一份 prompt 两个阶段）；已删，阶段只认 relation |
 | **状态轴**（`bot/state.py`） | trust/intimacy/tension/novelty/valence/energy/patience 七轴，「事件→增量」确定性推导，只喂档位词不喂裸数字 | 0 次额外模型调用是它的根基：可重放、可单测；改成让模型自报状态就全丢了 |

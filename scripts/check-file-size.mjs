@@ -25,7 +25,7 @@ const EXTS = new Set(['.py', '.ts', '.vue', '.js', '.mjs', '.cjs']);
 const SKIP_DIR = new Set([
   'node_modules', 'out', 'dist', 'runtime', '.git', '.superpowers',
   '.venv', '__pycache__', 'docs', '.mimosa', '.workbuddy', '.zcode',
-  '.atomcode', '.codebuddy',
+  '.atomcode', '.codebuddy', '.pytest_cache',
 ]);
 
 function countLines(text) {

@@ -92,6 +92,8 @@ const PAGE_ITEMS: Array<{ page: Exclude<NavPage, 'home'>; label: string; sub?: '
   { page: 'git', sub: 'repos', label: '打开：Git 源码管理' },
   { page: 'audit', label: '打开：运维轨迹' },
   { page: 'bot', label: '打开：cKunBot 个人机器人' },
+  { page: 'knowledge', label: '打开：知识库' },
+  { page: 'knowledge-graph', label: '打开：知识图谱' },
 ]
 
 function buildItems(): PaletteItem[] {

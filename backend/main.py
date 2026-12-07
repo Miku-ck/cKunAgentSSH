@@ -51,6 +51,12 @@ from routes.schedules import router as schedules_router
 from routes.goal_plan import router as goal_plan_router
 from routes.rollbacks import router as rollbacks_router
 from routes.runbooks import router as runbooks_router
+from routes.knowledge import router as knowledge_router
+from routes.knowledge_ai import router as knowledge_ai_router
+from routes.knowledge_graph import router as knowledge_graph_router
+from routes.knowledge_org import router as knowledge_org_router
+from routes.knowledge_roles import router as knowledge_roles_router
+from routes.knowledge_jobs import router as knowledge_jobs_router
 from agent.audit import AuditWriteError
 from agent.bridge_relay import BridgeRelay, bridge_ws_endpoint, set_bridge_relay
 import win_asyncio_teardown
@@ -271,14 +277,15 @@ _ROUND1_STEPS = (
 class _Background:
     """就绪后常驻的协作组件句柄：start/stop 共用同一份，避免两处各记一遍。"""
 
-    __slots__ = ("proactive", "restore_task", "schedule_engine", "goal_continuation", "tick")
+    __slots__ = ("proactive", "restore_task", "schedule_engine", "goal_continuation", "tick", "kb_worker")
 
-    def __init__(self, tick, schedule_engine, proactive, goal_continuation, restore_task):
+    def __init__(self, tick, schedule_engine, proactive, goal_continuation, restore_task, kb_worker):
         self.tick = tick
         self.schedule_engine = schedule_engine
         self.proactive = proactive
         self.goal_continuation = goal_continuation
         self.restore_task = restore_task
+        self.kb_worker = kb_worker
 
 
 def _start_background_tasks() -> _Background:
@@ -312,7 +319,18 @@ def _start_background_tasks() -> _Background:
     # 网络差时更久，且失败不影响 Agent/终端主链路。后台任务 + 退出前取消等待，
     # 保证 stop_all 不会与仍在进行的 restore 交叉。
     restore_task = asyncio.create_task(_restore_channels_quietly())
-    return _Background(tick, schedule_engine, proactive, goal_continuation, restore_task)
+
+    # 知识库队列消费者：只取句柄不启动 —— 入库 / 投 job 的路由会 ensure_started()，
+    # 没有知识文档时不该为它付后台查询开销。取句柄是为了退出时能优雅停掉。
+    from knowledge.worker import get_global_kb_worker, register_job_handler
+    kb_worker = get_global_kb_worker()
+
+    # worker 只消费注册过的 kind，不认识的一律跳过并留在队列里；图谱抽取的处理器
+    # 住在 knowledge 域自己那边，这里只做装配（worker 不必反向依赖抽取管线）。
+    from knowledge.graph_extract import JOB_EXTRACT, run_extract_job
+    register_job_handler(JOB_EXTRACT, run_extract_job)
+
+    return _Background(tick, schedule_engine, proactive, goal_continuation, restore_task, kb_worker)
 
 
 async def _stop_background_tasks(bg: _Background) -> None:
@@ -326,9 +344,10 @@ async def _stop_background_tasks(bg: _Background) -> None:
     from bot.channel_runtime import get_channel_runtime
     await get_channel_runtime().stop_all()
 
-    # 四个循环互不依赖：并发停止；单个失败不拖住其余（失败即泄漏，不许静默）
+    # 五个循环互不依赖：并发停止；单个失败不拖住其余（失败即泄漏，不许静默）
     for result in await asyncio.gather(
-        bg.tick.stop(), bg.schedule_engine.stop(), bg.proactive.stop(), bg.goal_continuation.stop(),
+        bg.tick.stop(), bg.schedule_engine.stop(), bg.proactive.stop(),
+        bg.goal_continuation.stop(), bg.kb_worker.stop(),
         return_exceptions=True,
     ):
         if isinstance(result, Exception):
@@ -547,6 +566,12 @@ app.include_router(schedules_router, prefix="/api")
 app.include_router(goal_plan_router, prefix="/api")
 app.include_router(rollbacks_router, prefix="/api")
 app.include_router(runbooks_router, prefix="/api")
+app.include_router(knowledge_router, prefix="/api")
+app.include_router(knowledge_ai_router, prefix="/api")
+app.include_router(knowledge_graph_router, prefix="/api")
+app.include_router(knowledge_org_router, prefix="/api")
+app.include_router(knowledge_roles_router, prefix="/api")
+app.include_router(knowledge_jobs_router, prefix="/api")
 
 # Bridge WS 端点：刻意不挂 /api 前缀 — X-API-Token 中间件不覆盖，
 # 它有自己的 hello token 鉴权（与主进程注入后端的 ELECTRON_BRIDGE_TOKEN 比对）

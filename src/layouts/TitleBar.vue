@@ -25,6 +25,16 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M8 12h.01M16 12h.01M8 16h8"/></svg>
         <span class="tb-label">Bot</span>
       </button>
+      <button class="titlebar-action-btn" :class="{ active: activePage === 'knowledge' }" :title="'知识库' + pageHint('knowledge')" aria-label="知识库" @click="emit('action-knowledge')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v18h5.5a2.5 2.5 0 0 0 2.5-2.5z"/></svg>
+        <span class="tb-label">知识</span>
+      </button>
+      <!-- 知识图谱：与「知识」并列的顶级页签 —— 图谱是跨笔记的全局视图，
+           放在写作页里当二级入口会让「这一页在看什么」变模糊 -->
+      <button class="titlebar-action-btn" :class="{ active: activePage === 'knowledge-graph' }" :title="'知识图谱' + pageHint('knowledge-graph')" aria-label="知识图谱" @click="emit('action-knowledge-graph')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><circle cx="5.5" cy="6.5" r="2.5"/><circle cx="18.5" cy="6.5" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7.6 8.2l3 8M16.4 8.2l-3 8M8 6.5h8"/></svg>
+        <span class="tb-label">图谱</span>
+      </button>
       <button class="titlebar-action-btn" :class="{ active: activePage === 'docker' }" :title="'Docker 管理' + pageHint('docker')" aria-label="Docker 管理" @click="emit('action-docker')">
         <IconDocker :width="14" :height="14" />
         <span class="tb-label">Docker</span>
@@ -138,6 +148,8 @@ defineProps<{
 const emit = defineEmits<{
   'action-ai': []
   'action-bot': []
+  'action-knowledge': []
+  'action-knowledge-graph': []
   'action-terminal': []
   'action-schedules': []
   'action-audit': []

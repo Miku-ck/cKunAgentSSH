@@ -7,6 +7,31 @@ import pytest
 # 让测试可以直接 import backend/ 下的模块（safety.py 等）
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+# 降级落点：沙箱拒绝建目录时，库文件直接落在仓库根。前缀刻意带测试特征，
+# 会话级清扫只认这两种前缀，绝不碰其他文件。
+_ROOT_DB_PREFIXES = ("basedb-", "dbfile-")
+
+
+def _close_pools() -> None:
+    """关掉全部连接池。database 与 db/_conn 是两个独立池，漏一个句柄就
+    释放不掉，Windows 下降级落点的库文件会永久残留。"""
+    import database as db
+    from db import _conn as _conn_mod
+
+    db._close_all_connections()
+    _conn_mod._close_all_connections()
+
+
+def _sweep_root_db_files() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    for child in repo_root.iterdir():
+        if child.name.endswith((".db", ".db-wal", ".db-shm", ".db-journal")) and \
+                child.name.startswith(_ROOT_DB_PREFIXES):
+            try:
+                child.unlink()
+            except OSError:
+                pass
+
 
 @pytest.fixture(scope="session", autouse=True)
 def _sweep_tmp_workspace():
@@ -18,14 +43,21 @@ def _sweep_tmp_workspace():
     静默失败，目录就永久残留。这里每轮测试前后整目录清扫：上一轮进程
     退出后句柄已释放，可全部删掉；仍被占用的（如挂死进程持锁）由
     ignore_errors 兜底跳过，不阻塞测试。
+
+    顺带清扫降级落点（仓库根的 basedb-*.db / dbfile-*.db）：降级是沙箱
+    环境的常态路径，teardown 双池已关时能当场删掉，这里兜底上一轮残留。
     """
     base = Path(__file__).resolve().parent / "_tmp"
 
     def sweep() -> None:
+        # 可能有 lingering 线程在各用例 teardown 之后又从池里摸了连接，先再关
+        # 一次池，让根目录的降级库文件能被当场删掉；删不掉的留给下一轮兜底。
+        _close_pools()
         if not base.is_dir():
             return
         for child in base.iterdir():
             shutil.rmtree(child, ignore_errors=True)
+        _sweep_root_db_files()
 
     sweep()
     yield
@@ -101,19 +133,78 @@ def tmp_workspace():
 
 
 @pytest.fixture
-def base_db(tmp_workspace):
+def base_db():
     """真实 SQLite，返回库文件路径；进出各收一次连接池。
 
-    每个测试拿独立的 tmp_workspace 目录，所以库文件名不需要再按用例区分。
+    正常环境：库落在独立的 `tests/_tmp/wstest-<uuid>/` 目录里（遗留由会话级
+    `_sweep_tmp_workspace` 清扫）。
+
+    降级路径：Windows 沙箱可能对「创建目录」整体拒绝（只放行仓库根），此时不再
+    依赖 tmp_workspace，按 `db_file` 的口径直接在仓库根落一个独立库文件 ——
+    用例间互不串库，teardown 自清理。
     """
     import os
+    import uuid
 
     import database as db
-    db_path = os.path.join(tmp_workspace, "test.db")
+    tests_dir = Path(__file__).resolve().parent
+    try:
+        d = tests_dir / "_tmp" / f"wstest-{uuid.uuid4().hex[:8]}"
+        d.mkdir()
+        db_path = os.path.join(str(d), "test.db")
+        root_level = False
+    except OSError:
+        db_path = str(tests_dir.parents[1] / f"basedb-{uuid.uuid4().hex[:8]}.db")
+        root_level = True
     db._close_all_connections()
     db.init_db(db_path)
     yield db_path
+    _close_pools()
+    if root_level:
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            try:
+                os.remove(db_path + suffix)
+            except OSError:
+                pass
+
+
+@pytest.fixture
+def db_file():
+    """真实 SQLite，返回库文件路径 —— 与 base_db 等价，但不建独立目录。
+
+    `base_db` 依赖先建 `tests/_tmp/wstest-<uuid>/` 子目录；Windows 沙箱可能对
+    「创建目录/文件」整体拒绝（只放行仓库根），那些用例就会全部 error。本 fixture
+    先试 `tests/_tmp/`（正常环境的落点），被拒则回落到仓库根（沙箱唯一放行处）；
+    文件名带 uuid，用例间互不串库，teardown 自清理，不依赖 `_sweep_tmp_workspace`。
+    """
+    import os
+    import uuid
+
+    import database as db
+    here = Path(__file__).resolve().parent
+    # parents: [0]=backend, [1]=仓库根（沙箱唯一放行处）
+    candidates = [here / "_tmp", here.parents[1]]
+    db_path = None
+    for base in candidates:
+        probe = base / f"dbfile-{uuid.uuid4().hex[:8]}.db"
+        try:
+            probe.write_bytes(b"")
+        except OSError:
+            continue
+        probe.unlink(missing_ok=True)
+        db_path = str(probe)
+        break
+    if db_path is None:
+        raise RuntimeError("找不到可写目录：tests/_tmp 与仓库根均拒绝建文件")
     db._close_all_connections()
+    db.init_db(db_path)
+    yield db_path
+    _close_pools()
+    for suffix in ("", "-wal", "-shm", "-journal"):
+        try:
+            os.remove(db_path + suffix)
+        except OSError:
+            pass
 
 
 @pytest.fixture

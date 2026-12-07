@@ -25,6 +25,7 @@ The title bar provides 11 feature entries plus a Settings page, serving as the s
 | Tunnel | SSH tunnels | `Ctrl+Shift+5` | TCP / SOCKS5 / Dynamic forwarding |
 | Traces | Ops traces | `Ctrl+Shift+8` | Change and Agent run records |
 | Bot | cKunBot personal bot | `Ctrl+Shift+9` | Persona chat, persona editing, multi-channel access |
+| Knowledge | Knowledge base | `Ctrl+Shift+K` | Persona-driven knowledge base and knowledge graph: document ingestion, retrieval with provenance, entities and relations, role perspectives |
 | Settings | Settings | `Ctrl+,` | Models, chat, appearance, skills, agent, memory, ops |
 
 ### AI capabilities
@@ -139,6 +140,39 @@ The virtual companion persona subsystem opened by the "Bot" entry (`Ctrl+Shift+9
 - **Proactivity**: desire is derived from state (don't disturb when not familiar, strongest mid-conversation, wanting to share something new), with four suppression gates (minimum interval / quiet window / lull-index cooldown / daily quota); what to say comes from a deterministic topic picker — if the user said they were tired last turn, ask whether they have recovered; share something newly remembered in the last 3 days; with low probability, bring up an old memory.
 - **Multi-channel**: each bot has an independent thread and long connection (up to 8); QQ is implemented, and platform differences converge in a 5-member provider protocol; credentials are encrypted at rest and never echoed by the API; connections are restored on startup, and one failure does not affect the others. Replies are delivered in blank-line-separated parts, and when parts run out the last part is appended to without swallowing text; multi-part messages carry an increasing `msg_seq` so the platform does not deduplicate them away. Proactive "thoughts" that cannot be sent during QQ's passive-reply window are held for 48h and attached with "对了，" when the other party messages. A bot is bound to one persona at a time, but the persona is resolved **when each inbound message arrives**, so switching personas in the config takes effect immediately without disconnecting and reconnecting; afterwards she automatically starts a new conversation in each group, the old ones stay readable, and the previous persona no longer gets to speak through this account on its own.
 
+### Knowledge base
+
+The independent knowledge layer opened by the "Knowledge base" entry (`Ctrl+Shift+K`) in the title bar: document ingestion, retrieval with provenance, knowledge graph, and role perspectives. Both the task-console Agent and cKunBot read the same knowledge and never call each other (terminology is pinned in [CONTEXT.md](CONTEXT.md)). Knowledge lives in separate `kb_*` tables with **zero write relationship to `memories`** — memories decay, get pool-trimmed, and are wiped wholesale by "clear memories", while knowledge is a long-term asset and is not handed to that reclamation logic.
+
+**Ingestion and chunking**
+
+- Four sources: manual Markdown, file upload (text 10MB / binary 20MB), web URL fetching, and extraction from past conversations.
+- Conversation extraction takes only `user` / `assistant` bodies and summaries of successful tool calls; **the thought process (`reasoning`) is never ingested**, and URLs and credentials are redacted.
+- URL fetching carries SSRF protection (protocol allowlist + public-routability check + per-hop redirect validation); the body prefers `trafilatura` and falls back to the built-in extractor when it is missing.
+- When the optional PDF / Word dependencies are missing, ingestion **fails explicitly** with an actionable error message and never silently produces an empty document.
+- Chunking follows Markdown heading levels → paragraphs → sliding window, so the heading path itself becomes a retrieval feature and a provenance anchor; fenced code blocks are kept whole — cutting a command in half is knowledge distortion.
+- When embedding fails, `embedding` stays NULL and only FTS can find the chunk; **no fake vectors are fabricated**.
+
+**Retrieval and provenance**
+
+- Three-way recall: FTS5 BM25, vector KNN, and 1–2 hop graph neighbor expansion; fused with RRF, then truncated by a cosine floor and a relative gap, then trimmed to a token budget.
+- Graph seed matching is two-tier: exact `norm_key` equality on the whole query first, relaxed `LIKE` over name / aliases as fallback — Chinese entities and fragmented identifiers like `nginx.conf` / `kube-system` are matched too; alias queries (words absent from the text) are answerable only through the graph path.
+- Every hit carries `via` (`fts` / `vec` / `graph:1` / `graph:2`) plus `doc_id` / `heading` / character offsets, so "view source" highlights the original range directly — this is the core increment over memories, which only have a source string.
+- Role visibility is filtered in SQL (`visibility` + role allowlist), never post-filtered in Python: post-filtering shrinks `top_k` and distorts RRF ranking.
+
+**Knowledge graph**
+
+- Hybrid extraction: deterministic candidates (term frequency / PMI / left-right neighbor entropy / co-occurrence — zero cost, unit-testable) prune first, then an LLM performs entity normalization and relation adjudication; when the LLM is unavailable the job fails and candidates stay pending, **never force-written**.
+- Disambiguation relies on the `norm_key` (NFKC + lowercase + whitespace/punctuation stripped) unique key for deterministic merging without calling a model; similar entities only get a merge suggestion and are never auto-merged.
+- Merges and rejections always write an audit trail and **never physically delete**; global caps of 5000 entities / 20000 relations raise an explicit error on overflow instead of silently dropping.
+- The graph is a hand-written SVG force-directed layout (zero graph-library dependencies, GPU fully disabled); clicking a node expands its neighbors incrementally; nodes are colored by role and edge thickness follows relation weight.
+
+**Persona perspectives**
+
+- **Knowledge roles** are independent of cKunBot's `bot_personas`; "copy from persona" is a one-shot read-only action that creates no runtime dependency, so the zero-integration boundary stays intact.
+- Knowledge carries persona tags: documents record "who said it", entities record "from what perspective" (role + stance + weight, editable and deletable from the entity panel), and the graph filters and colors by role.
+- The user style profile (lexicon / preference / domain / style) is updated incrementally by deterministic statistics with **zero LLM calls**; a background worker self-schedules on a watermark (5-minute interval by default, no duplicate enqueue while a backoff retry is pending), failures take exponential backoff and never break the consumer loop; `pinned` entries never decay and are never overwritten, and every change leaves an audit row.
+
 ### Terminals and files
 
 - **SSH connection management**: password, private key, and SSH Agent auth; credentials are persisted encrypted via the system safeStorage, and configurations can be imported and exported.
@@ -193,7 +227,7 @@ The virtual companion persona subsystem opened by the "Bot" entry (`Ctrl+Shift+9
 | ASGI | uvicorn | Runs FastAPI |
 | Agent orchestration | In-house Harness | ReAct loop, interceptor chain, approvals, and tool execution |
 | LLM client | openai SDK | OpenAI-compatible protocol (vLLM / Ollama / OpenAI, etc.) |
-| Storage | SQLite | Conversations, memory (FTS5 + vectors), skills, and audit |
+| Storage | SQLite | Conversations, memory (FTS5 + vectors), knowledge base and graph (`kb_*`), skills, and audit |
 
 ### Known issues
 

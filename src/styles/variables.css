@@ -113,6 +113,17 @@
   --danger-border: #6a2d2d;
   --danger-text: #ff6b6b;
 
+  /* 知识库「朱丝栏笺」的身份色（KnowledgeView 那一族）
+     笺纸与抽屉复用两级背景（--bg-elevated / --bg-base）、墨色复用 --text-*，
+     这里只补主题无关的三样：朱丝（竖栏 / 当前卡片脊 / 主操作）、藤紫（AI 参与）、
+     稿纸行高与楷体字族。
+     朱丝与藤紫必须按底色深浅换档：暗底上原色只有 3.0:1，提到 4.5:1 以上才能当文字用，
+     所以浅色三主题（light / atelier / liquid）各覆盖一次深档。 */
+  --kb-zhu: #E86A9E;
+  --kb-teng: #A78BFA;
+  --kb-row: 34px;                /* 稿纸横格行高：正文行高锁死在这条线上 */
+  --kb-font-kai: "LXGW WenKai", "霞鹜文楷", "Kaiti SC", "STKaiti", "KaiTi", "楷体", serif;
+
   /* 圆角：xs→xl 是同一根刻度（2/4/6/8/10），pill 是「完全圆头」的语义档 */
   --radius-xs: 2px;
   --radius-sm: 4px;
@@ -220,6 +231,9 @@
   --border-input: #c3c9d2;
   --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.07);
   --shadow-lg: 0 8px 24px rgba(16, 24, 40, 0.12);
+  /* 知识库笺纸的身份色换深档：浅底上原色才够 4.5:1（见 :root 的说明） */
+  --kb-zhu: #C8326B;
+  --kb-teng: #6E56CF;
   /* 画布：左上白光、右下淡影（消费方统一 background-attachment: fixed 取样） */
   --canvas-bg:
     radial-gradient(circle at 12% 6%, #ffffff 0%, transparent 46%),
@@ -321,6 +335,10 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     inset 0 2px 3px -2px rgba(30, 41, 59, 0.18),
     inset 0 -1px 0 rgba(120, 165, 220, 0.22);
+
+  /* 知识库笺纸的身份色换深档（玻璃浅底上原色才够 4.5:1） */
+  --kb-zhu: #C8326B;
+  --kb-teng: #6E56CF;
 
   /* 三色流动光斑：淡青 → 淡紫 → 淡粉，全部收在不透明底色里 */
   --canvas-bg:
@@ -454,6 +472,10 @@
   --shadow-sm: 0 1px 2px rgba(3, 7, 16, 0.45);
   --shadow-lg: 0 8px 24px rgba(3, 7, 16, 0.55);
 
+  /* 知识库笺纸的身份色：暗底统一用提亮档（见 :root 的说明） */
+  --kb-zhu: #E86A9E;
+  --kb-teng: #A78BFA;
+
   --canvas-bg:
     radial-gradient(circle at 14% -6%, #16233a 0%, transparent 46%),
     radial-gradient(circle at 92% 104%, #05090f 0%, transparent 52%),
@@ -539,6 +561,10 @@
   --shadow-sm: 0 1px 2px rgba(3, 12, 7, 0.45);
   --shadow-lg: 0 8px 24px rgba(3, 12, 7, 0.55);
 
+  /* 知识库笺纸的身份色：暗底统一用提亮档（见 :root 的说明） */
+  --kb-zhu: #E86A9E;
+  --kb-teng: #A78BFA;
+
   /* 画布：左上苔光、右下荫影，对应手记的纸面光斑（消费方统一 fixed 取样） */
   --canvas-bg:
     radial-gradient(circle at 14% -6%, #1a2c20 0%, transparent 46%),
@@ -611,6 +637,10 @@
   --shadow-sm: 0 1px 2px rgba(3, 12, 13, 0.45);
   --shadow-lg: 0 8px 24px rgba(3, 12, 13, 0.55);
 
+  /* 知识库笺纸的身份色：暗底统一用提亮档（见 :root 的说明） */
+  --kb-zhu: #E86A9E;
+  --kb-teng: #A78BFA;
+
   --canvas-bg:
     radial-gradient(circle at 14% -6%, #16302f 0%, transparent 46%),
     radial-gradient(circle at 92% 104%, #040b0c 0%, transparent 52%),
@@ -681,6 +711,10 @@
 
   --shadow-sm: 0 1px 2px rgba(12, 8, 2, 0.50);
   --shadow-lg: 0 8px 24px rgba(12, 8, 2, 0.60);
+
+  /* 知识库笺纸的身份色：暗底统一用提亮档（见 :root 的说明） */
+  --kb-zhu: #E86A9E;
+  --kb-teng: #A78BFA;
 
   --canvas-bg:
     radial-gradient(circle at 14% -6%, #2b2213 0%, transparent 46%),
@@ -753,6 +787,10 @@
   --shadow-sm: 0 1px 2px rgba(14, 5, 4, 0.50);
   --shadow-lg: 0 8px 24px rgba(14, 5, 4, 0.60);
 
+  /* 知识库笺纸的身份色：暗底统一用提亮档（见 :root 的说明） */
+  --kb-zhu: #E86A9E;
+  --kb-teng: #A78BFA;
+
   --canvas-bg:
     radial-gradient(circle at 14% -6%, #2e1d1a 0%, transparent 46%),
     radial-gradient(circle at 92% 104%, #0c0605 0%, transparent 52%),
@@ -796,6 +834,10 @@
   --border-input: #c9bca6;
   --bg-terminal: #000000;
   --scrim: rgba(43, 39, 35, 0.14); /* 暖墨影：纸面上要的是晕开的墨，不是压灰 */
+
+  /* 知识库笺纸的身份色换深档（米纸底上原色才够 4.5:1） */
+  --kb-zhu: #C8326B;
+  --kb-teng: #6E56CF;
 
   /* 手记：隧道徽标（L/R/D）*/
   --tint-l: #2f5b74;

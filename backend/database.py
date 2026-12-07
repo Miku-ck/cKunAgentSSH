@@ -45,7 +45,7 @@ def __getattr__(name: str):
 # 核心表齐全就跳过那 360 行 DDL。迁移与一次性数据修复不在此短路段内（见 init_db）。
 # 铁律：改动下方 init_db 的 DDL 或 _migrate_db 的任何迁移，必须 _SCHEMA_VERSION += 1，
 # 否则老库永远不会执行新结构（backend/tests/test_startup_critical_path.py 有守卫）。
-_SCHEMA_VERSION = 10
+_SCHEMA_VERSION = 11
 
 # 短路前提的核心表。版本号可能被外部工具清零、或迁移脚本自己写错，仅凭
 # user_version 就认定「结构已就绪」，会把缺表的库永久锁在坏状态 —— 再核一遍实表。
@@ -706,6 +706,9 @@ def init_db(db_path: str) -> None:
         )
         # 审查修复（P2 E9）：_seed_models（含同步 httpx.get）已移至独立异步入口
         # seed_models_async，从 lifespan 调用，避免阻塞事件循环
+        # 知识库 kb_* 建表与 experts/plugins 同理，必须在版本守卫之外（局部导入避免循环依赖）。
+        from db.knowledge_schema import init_knowledge_schema
+        init_knowledge_schema(conn)
         # 结构版本最后落盘（与本次 DDL/迁移同一事务）：中途失败则仍为旧版本，
         # 下次启动重新全量初始化，不会出现「版本已升但列没加上」的半迁移态。
         conn.execute(f"PRAGMA user_version = {int(_SCHEMA_VERSION)}")

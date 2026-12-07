@@ -47,6 +47,8 @@ const INTEGRATED = [
   'components/ssh/BulkCommandModal.vue',
   'components/ssh/git/GitRepoDetailPanel.vue',
   'components/ssh/GatewayDialogs.vue',
+  'components/knowledge/KnowledgeEntityPanel.vue',
+  'components/knowledge/KnowledgeImportDialog.vue',
 ]
 
 /** 单独断言过的几个（初始焦点不是容器，或有嵌入让位逻辑），不参与上面那条批量检查。 */

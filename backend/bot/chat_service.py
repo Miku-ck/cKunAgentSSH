@@ -13,6 +13,7 @@ from typing import AsyncGenerator
 
 import database as db
 from agent.memory.budget import cap_text_tokens
+from bot import knowledge_note as knowledge_note_mod
 from bot import memory as memory_mod
 from bot import relation as relation_mod
 from bot import state as state_mod
@@ -363,6 +364,12 @@ class BotChatService:
         )
         if memory_note:
             messages.append({"role": "system", "content": memory_note})
+        # 知识库与记忆是两条独立的注入段：知识只注入不改写，且不占记忆的 token 预算。
+        knowledge_note = await knowledge_note_mod.build(
+            persona_id, content, embed_client=embed_client,
+        )
+        if knowledge_note:
+            messages.append({"role": "system", "content": knowledge_note})
         # 历史时间戳只标 user、且间隔 ≥30min 才标：逐条推进 prev_ts，
         # 让模型知道哪几段对话之间隔了很久（assistant 不会带前缀）。
         prev_ts: datetime | None = None

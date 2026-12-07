@@ -101,6 +101,9 @@ def _migrate_db(conn: sqlite3.Connection) -> None:
         ("dialogue_samples", "TEXT NOT NULL DEFAULT ''"),
         ("advanced_play", "TEXT NOT NULL DEFAULT ''"),
         ("proactive_enabled", "INTEGER NOT NULL DEFAULT 0"),
+        # 知识注入开关：默认关（0）。ALTER 的 DEFAULT 会回填存量行，升级不能悄悄
+        # 给每个人格打开知识注入。
+        ("knowledge_enabled", "INTEGER NOT NULL DEFAULT 0"),
         # 旧库补出来的档位列必须落在最保守档：ALTER 的 DEFAULT 会回填存量行。
         ("group_mode", "TEXT NOT NULL DEFAULT 'mention_only'"),
         # 补出来的 @ 开关必须开：升级不能悄悄把群回复换到主动消息通道上，

@@ -177,6 +177,16 @@ v-show="s.id === store.activeSessionId"
           <CkunBotView v-if="pageMounted('bot')" />
         </div>
 
+        <!-- 知识库：笺纸写作（卡片盒 + 笺纸），只有写作与检索预览，不是对话面 -->
+        <div v-show="activeNavPage === 'knowledge'" class="knowledge-page">
+          <KnowledgeView v-if="pageMounted('knowledge')" />
+        </div>
+
+        <!-- 知识图谱：跨笔记的全局视图，独立顶级页（原先是知识库页内的二级入口） -->
+        <div v-show="activeNavPage === 'knowledge-graph'" class="knowledge-graph-page">
+          <KnowledgeGraphPage v-if="pageMounted('knowledge-graph')" />
+        </div>
+
         <!-- 首页：智能体任务台（消息区 + 常驻输入区，历史走右侧抽屉） -->
         <HomeWorkspace
           v-show="homeTabActive"
@@ -274,6 +284,8 @@ const DockerView = defineAsyncComponent(() => import('@/components/ssh/DockerVie
 const K8sView = defineAsyncComponent(() => import('@/components/ssh/K8sView.vue'))
 const GitView = defineAsyncComponent(() => import('@/components/ssh/git/GitView.vue'))
 const CkunBotView = defineAsyncComponent(() => import('@/components/bot/CkunBotView.vue'))
+const KnowledgeView = defineAsyncComponent(() => import('@/components/knowledge/KnowledgeView.vue'))
+const KnowledgeGraphPage = defineAsyncComponent(() => import('@/components/knowledge/KnowledgeGraphPage.vue'))
 const CommandPalette = defineAsyncComponent(() => import('@/components/common/CommandPalette.vue'))
 import { useSSHStore } from '@/stores/ssh'
 import { useSshAiStore } from '@/stores/ssh-ai'
@@ -351,6 +363,8 @@ const {
   toggleK8s,
   toggleGit,
   toggleBot,
+  toggleKnowledge,
+  toggleKnowledgeGraph,
   openLocalShell,
   handleLocalExit,
   connectRemote,
@@ -397,6 +411,8 @@ const PAGE_TOGGLES: Record<Exclude<NavPage, 'home'>, () => void> = {
   k8s: toggleK8s,
   git: toggleGit,
   bot: toggleBot,
+  knowledge: toggleKnowledge,
+  'knowledge-graph': toggleKnowledgeGraph,
 }
 
 /** 首页 ＋ 菜单 SSH 面板的「连接远程服务器」：只开不关 —— toggle 语义在页面
@@ -586,6 +602,8 @@ defineExpose({
   toggleK8s,
   toggleGit,
   toggleBot,
+  toggleKnowledge,
+  toggleKnowledgeGraph,
   openSettings,
   activeNavPage,
 })

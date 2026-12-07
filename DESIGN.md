@@ -27,9 +27,9 @@ cKunAgentSSH 前端（`src/`）的视觉 / 布局 / 交互 / 组件约定。**�
 - 手写 accent→前景色表（用 `--accent-on`）；手写强调色 hex（用 `ACCENT_MAP`）。
 - 在 `[data-theme]` 里写 `--accent-primary`（内联样式压过主题块，永不生效）。
 - 在主题块里改尺寸令牌（`--titlebar-h` 等属版面）。
-- 抽屉式交互（本项目偏好居中弹窗）。历史记录已改为居中弹窗（`HomeHistoryDialog`），不再保留任何抽屉例外。
+- 抽屉式交互（本项目偏好居中弹窗）。历史记录已改为居中弹窗（`HomeHistoryDialog`），不再保留任何抽屉例外。**唯一例外：知识库页窄屏（≤860px）的笔记列表** —— 它是「左卡片盒 + 右笺纸」这套版式的收窄形态，列表必须能盖在笺上被叫出来；宽屏下它是常驻分栏，不是抽屉。
 - 空状态里重复头部已有的主操作按钮；列表容器与空状态拆成两个同级空壳 div（会平分 `flex:1` 把居中顶偏）。
-- 装饰性图标：标题、卡片头、空态、菜单项、带文字的按钮都不配图标（例外：执行落点菜单 kind 面行首图标、目录面的文件夹/＋ 行首图标，与落点 chip 同源，见 `HomeComposer.vue`）；**图标只留给三种情况** ——
+- 装饰性图标：标题、卡片头、空态、菜单项、带文字的按钮都不配图标（例外：执行落点菜单 kind 面行首图标、目录面的文件夹/＋ 行首图标，与落点 chip 同源，见 `HomeComposer.vue`；知识库头部「＋」菜单四项的类型图标，见 `KnowledgeNewMenu.vue`；笺纸段落悬浮菜单与段落手柄徽章的格式类型图标 —— H1/列表/待办/引用/表格每一项本身就是一个格式类型，手柄徽章直接可读当前块是什么，扫读必须分得清，见 `KnowledgeBlockMenu.vue` 与 `kb-icons.ts`）；**图标只留给三种情况** ——
   ① 纯图标控件（关闭/刷新/删除/密码可见性等，必须带 `title`/`aria-label`）；② 标签页的功能图标
   （终端显示器、Docker 鲸鱼、GitHub Octocat、SFTP 文件夹，窄屏隐藏文字时靠它识别）；
   ③ 状态指示（展开/折叠与下拉的箭头、文件类型、传输方向、命令补全种类）。
@@ -53,6 +53,7 @@ cKunAgentSSH 前端（`src/`）的视觉 / 布局 / 交互 / 组件约定。**�
 **布局**：`--titlebar-h` = 32px · `--tabbar-h` = 34px
 **强调色**：`--accent-primary` / `--accent-primary-rgb` 单一事实源 · `--accent-on` 压强调色底的前景 · `--accent-cyan` 命令行/代码 · `--accent-indigo*` 聊天强调 · `--accent-pink*` 目标 chip
 **语义**：`--status-info/success/warn/error/debug-*`、`--status-tag-*` · `--card-perm-*`/`--card-warn-border` 权限卡 · `--danger-bg/-border/-text` 危险 · `--metric-cool/warm/hot` 监控（<60 绿 / 60–80 黄 / >80 红） · `--tint-l/r/d` 隧道徽标
+**知识库笺纸**（`components/knowledge/` 专用）：`--kb-zhu` 朱丝（当前卡片脊 / 高亮 / 主操作）· `--kb-teng` 藤紫（AI 参与）· `--kb-row` 版式节奏单位（缩进档 / 标题行高的基准；早期稿纸横格与朱丝竖栏装饰已按「干净版」清理，行高仍以它为节奏）· `--kb-font-kai` 楷体字族。笺纸与抽屉复用两级背景与 `--text-*`，这四枚只补主题无关的身份；朱丝/藤紫按底色深浅换档（暗底提亮、浅底用原色），浅色三主题与五个暗色主题各覆盖一次。
 
 **字号两套，别混**：界面基础字号 = `html { font-size }`（组件用 `rem` 跟随；13px 基准下 12px = 0.9231rem）；消息正文 = `--chat-font-size`。
 页面标题另走 `--page-title-size`（同样以 rem 定义，随基准缩放）。
@@ -122,7 +123,7 @@ App.vue (flex column, 100vh)
 
 **标签状态点**：6px 圆点，活动 `--accent-primary` / 重连中 `--status-warn-text` 脉冲 / 断连放弃 `--accent-red`；判据单一来源 `src/utils/tab-status.ts`（标签栏、溢出菜单、MRU 切换器三处共用）。
 
-**目录**：`components/` 按域分 `common|ssh|agent|chat|home|settings|icons`；逻辑 `composables/`；状态 `stores/`（Pinia）。
+**目录**：`components/` 按域分 `common|ssh|agent|chat|home|settings|icons|knowledge`；逻辑 `composables/`；状态 `stores/`（Pinia）。
 
 ---
 

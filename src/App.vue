@@ -15,6 +15,8 @@
       :active-page="activePage"
       @action-ai="sshViewRef?.goHome()"
       @action-bot="sshViewRef?.toggleBot()"
+      @action-knowledge="sshViewRef?.toggleKnowledge()"
+      @action-knowledge-graph="sshViewRef?.toggleKnowledgeGraph()"
       @action-terminal="sshViewRef?.showTerminal()"
       @action-schedules="sshViewRef?.toggleSchedules()"
       @action-audit="sshViewRef?.toggleAudit()"

@@ -2,7 +2,7 @@
  * Markdown 渲染工具 — 统一 marked + highlight.js + DOMPurify 净化
  * 所有 v-html 渲染 AI/用户内容的地方都应使用此模块，防止 XSS。
  */
-import { marked } from 'marked'
+import { marked, type MarkedExtension, type RendererThis, type TokenizerThis, type Tokens } from 'marked'
 import hljs from 'highlight.js/lib/core'
 // 启动性能：只 core + 精选语言，绝不从 highlight.js 根入口全量引入（~190 语言实测
 // 把首屏 useMarkdownDelegation chunk 撑到 1.65MB）。精选集覆盖运维终端高频场景
@@ -42,6 +42,36 @@ marked.setOptions({
   breaks: true,
   gfm: true,
 })
+
+// 笺纸标注扩展：`==文字==` → <mark>。笺纸块编辑器把整块标注持久化成这个记号
+// （kb-blocks.ts），预览侧必须认得它 —— 否则存盘后再打开满屏都是等号。
+// `=` 是标点，FTS 分词把它当噪音，不污染检索。
+const kbMarkExt: MarkedExtension = {
+  extensions: [
+    {
+      name: 'kbMark',
+      level: 'inline',
+      start(src: string): number | undefined {
+        const idx = src.indexOf('==')
+        return idx === -1 ? undefined : idx
+      },
+      tokenizer(this: TokenizerThis, src: string): Tokens.Generic | undefined {
+        // 内容允许出现单个 =，但出现 == 视为记号闭合（整块标注不嵌套）
+        const m = /^==((?:[^=]|=(?!=))+)==/.exec(src)
+        if (!m) return undefined
+        return {
+          type: 'kbMark',
+          raw: m[0],
+          tokens: this.lexer.inlineTokens(m[1]),
+        } as Tokens.Generic
+      },
+      renderer(this: RendererThis, token: Tokens.Generic): string {
+        return `<mark>${this.parser.parseInline(token.tokens ?? [])}</mark>`
+      },
+    },
+  ],
+}
+marked.use(kbMarkExt)
 
 // C40 修复：DOMPurify 放行 target 属性但未强制 rel —
 // target="_blank" 的链接缺 rel 会造成 reverse tabnabbing。

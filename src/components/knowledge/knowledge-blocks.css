@@ -1,0 +1,229 @@
+.kbk {
+  position: relative;
+  min-height: calc(var(--kb-row) * 12);
+}
+
+.kbk-handles {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+}
+
+/* 段落手柄：虚线胶囊 = 当前块类型徽章（T/H1/H3/{}…，粉）。
+ * 默认收起；只亮光标所在块（is-current）+ 悬停块（is-hover）+ 菜单开着的那枚
+ * （has-menu）+ 键盘聚焦 —— 光标在哪，它的手柄一直在。 */
+.handle {
+  position: absolute;
+  left: -1.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px dashed color-mix(in srgb, var(--kb-zhu) 55%, transparent);
+  background: var(--bg-elevated);
+  color: var(--text-tertiary);
+  cursor: grab;
+  border-radius: var(--radius-sm);
+  opacity: 0;
+  transform: translateX(4px);
+  pointer-events: none;
+  transition: color 0.16s, border-color 0.16s, background-color 0.16s,
+    opacity 0.18s ease, transform 0.18s ease;
+}
+.kbk .handle.is-hover,
+.kbk .handle.is-current,
+.handle:focus-visible,
+.handle.has-menu {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.handle .badge-text {
+  min-width: 1rem;
+  color: var(--kb-zhu);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+.handle .bic {
+  min-width: 1rem;
+  color: var(--kb-zhu);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.handle .bic svg { width: 0.75rem; height: 0.75rem; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; }
+.handle:hover,
+.handle:focus-visible,
+.handle.is-current {
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+  border-style: solid;
+  border-color: var(--kb-zhu);
+}
+
+.kbk-ink {
+  display: block;
+  width: 100%;
+  min-height: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  /* 行高仍以 --kb-row 为基准（版式节奏），但不再画稿纸横格 */
+  font: 400 1.0625rem / 1.75 var(--kb-font-kai);
+}
+.kbk-ink:focus-visible { outline: none; }
+.kbk-ink.is-blank::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+
+.kbk-ink :deep(h1) { font-size: 1.625rem; line-height: calc(var(--kb-row) * 2); font-weight: 700; margin: 0; }
+.kbk-ink :deep(h2) { font-size: 1.375rem; line-height: calc(var(--kb-row) * 1.6); font-weight: 700; margin: 0; }
+.kbk-ink :deep(h3) { font-size: 1.125rem; line-height: var(--kb-row); font-weight: 700; margin: 0; }
+.kbk-ink :deep(h1),
+.kbk-ink :deep(h2),
+.kbk-ink :deep(h3),
+.kbk-ink :deep(p),
+.kbk-ink :deep(blockquote),
+.kbk-ink :deep(ul),
+.kbk-ink :deep(ol),
+.kbk-ink :deep(pre) { margin: 0; overflow-wrap: anywhere; }
+.kbk-ink :deep(p) { min-height: var(--kb-row); }
+
+.kbk-ink :deep(blockquote) {
+  padding-left: var(--spacing-12);
+  border-left: 2px solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+.kbk-ink :deep(ul),
+.kbk-ink :deep(ol) { padding-left: 1.75rem; list-style: revert; }
+.kbk-ink :deep(ul.todo) { list-style: none; padding-left: 0; }
+.kbk-ink :deep(ul.todo li) { display: flex; align-items: baseline; gap: var(--spacing-8); }
+.kbk-ink :deep(ul.todo .box) {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xs);
+  background: var(--bg-input);
+  cursor: pointer;
+}
+.kbk-ink :deep(ul.todo li[data-done='1']) { color: var(--text-tertiary); }
+.kbk-ink :deep(ul.todo li[data-done='1'] .box) {
+  background: var(--kb-zhu);
+  border-color: var(--kb-zhu);
+}
+.kbk-ink :deep(ul.todo li[data-done='1'] .txt) { text-decoration: line-through; }
+.kbk-ink :deep(li[data-indent='1']) { margin-left: var(--kb-row); }
+.kbk-ink :deep(li[data-indent='2']) { margin-left: calc(var(--kb-row) * 2); }
+.kbk-ink :deep(li[data-indent='3']) { margin-left: calc(var(--kb-row) * 3); }
+
+.kbk-ink :deep(pre.code) {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.9231rem;
+  line-height: 1.5;
+  padding: var(--spacing-8) var(--spacing-12);
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  white-space: pre-wrap;
+}
+
+/* 公式块：与代码同骨架，记号自己会说话（∑ 徽章在手柄上） */
+.kbk-ink :deep(pre.math) {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.9231rem;
+  line-height: 1.5;
+  padding: var(--spacing-8) var(--spacing-12);
+  background: var(--bg-base);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-sm);
+  white-space: pre-wrap;
+}
+
+/* 表格：细线网格，单元格可编辑 */
+.kbk-ink :deep(table) {
+  border-collapse: collapse;
+  width: 100%;
+  font: inherit;
+}
+.kbk-ink :deep(td) {
+  border: 1px solid var(--border-subtle);
+  padding: var(--spacing-4) var(--spacing-8);
+  min-width: 4rem;
+  vertical-align: top;
+}
+.kbk-ink :deep(tr:first-child td) {
+  background: color-mix(in srgb, var(--kb-zhu) 8%, transparent);
+  font-weight: 600;
+}
+
+/* 分隔线：淡墨细线 */
+.kbk-ink :deep(hr) {
+  border: none;
+  border-top: 1px solid var(--border-default);
+  margin: var(--spacing-4) 0;
+}
+
+/* 日期 / 文件 / 链接：pill 化，行首图标用 CSS content（表情符号，非图标文件） */
+.kbk-ink :deep(p[data-kind]) {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  color: var(--text-secondary);
+}
+.kbk-ink :deep(p[data-kind='date'])::before { content: '📅'; flex: none; font-size: 0.875rem; }
+.kbk-ink :deep(p[data-kind='file'])::before { content: '📎'; flex: none; font-size: 0.875rem; }
+.kbk-ink :deep(p[data-kind='link'])::before { content: '🔗'; flex: none; font-size: 0.875rem; }
+.kbk-ink :deep(p[data-kind='link']) { color: var(--kb-teng); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--kb-teng) 45%, transparent); text-underline-offset: 3px; }
+
+/* 字色 / 背景色：全部由语义令牌派生（会话内视觉，不落盘） */
+.kbk-ink :deep([data-color='zhu']) { color: var(--kb-zhu); }
+.kbk-ink :deep([data-color='teng']) { color: var(--kb-teng); }
+.kbk-ink :deep([data-color='red']) { color: var(--status-error-text); }
+.kbk-ink :deep([data-color='yellow']) { color: var(--status-warn-text); }
+.kbk-ink :deep([data-color='green']) { color: var(--status-success-text); }
+.kbk-ink :deep([data-color='blue']) { color: var(--status-info-text); }
+.kbk-ink :deep([data-color='gray']) { color: var(--text-tertiary); }
+.kbk-ink :deep([data-bg='zhu']) { background: color-mix(in srgb, var(--kb-zhu) 32%, transparent); }
+.kbk-ink :deep([data-bg='teng']) { background: color-mix(in srgb, var(--kb-teng) 32%, transparent); }
+.kbk-ink :deep([data-bg='red']) { background: color-mix(in srgb, var(--status-error-text) 32%, transparent); }
+.kbk-ink :deep([data-bg='yellow']) { background: color-mix(in srgb, var(--status-warn-text) 32%, transparent); }
+.kbk-ink :deep([data-bg='green']) { background: color-mix(in srgb, var(--status-success-text) 32%, transparent); }
+.kbk-ink :deep([data-bg='blue']) { background: color-mix(in srgb, var(--status-info-text) 32%, transparent); }
+.kbk-ink :deep([data-bg='gray']) { background: color-mix(in srgb, var(--text-tertiary) 32%, transparent); }
+.kbk-ink :deep([data-bg='zhu'][data-bg-soft='1']) { background: color-mix(in srgb, var(--kb-zhu) 14%, transparent); }
+.kbk-ink :deep([data-bg='teng'][data-bg-soft='1']) { background: color-mix(in srgb, var(--kb-teng) 14%, transparent); }
+.kbk-ink :deep([data-bg='red'][data-bg-soft='1']) { background: color-mix(in srgb, var(--status-error-text) 14%, transparent); }
+.kbk-ink :deep([data-bg='yellow'][data-bg-soft='1']) { background: color-mix(in srgb, var(--status-warn-text) 14%, transparent); }
+.kbk-ink :deep([data-bg='green'][data-bg-soft='1']) { background: color-mix(in srgb, var(--status-success-text) 14%, transparent); }
+.kbk-ink :deep([data-bg='blue'][data-bg-soft='1']) { background: color-mix(in srgb, var(--status-info-text) 14%, transparent); }
+.kbk-ink :deep([data-bg='gray'][data-bg-soft='1']) { background: color-mix(in srgb, var(--text-tertiary) 14%, transparent); }
+
+/* 标注：整块衬一层朱；颜色档只动字色（会话内视觉，不落盘） */
+.kbk-ink :deep([data-mark='1']) {
+  background: color-mix(in srgb, var(--kb-zhu) 14%, transparent);
+  border-radius: var(--radius-xs);
+}
+.kbk-ink :deep([data-tone='soft']) { color: var(--text-tertiary); }
+.kbk-ink :deep([data-tone='zhu']) { color: var(--kb-zhu); }
+.kbk-ink :deep([data-tone='teng']) { color: var(--kb-teng); }
+.kbk-ink :deep([data-align='center']) { text-align: center; }
+.kbk-ink :deep([data-align='right']) { text-align: right; }
+.kbk-ink :deep([data-indent='1']):not(li) { padding-left: var(--kb-row); }
+.kbk-ink :deep([data-indent='2']):not(li) { padding-left: calc(var(--kb-row) * 2); }
+.kbk-ink :deep([data-indent='3']):not(li) { padding-left: calc(var(--kb-row) * 3); }
+
+/* 命中切片：短暂衬一层紫 */
+.kbk-ink :deep(.is-hl) {
+  background: color-mix(in srgb, var(--kb-teng) 22%, transparent);
+  border-radius: var(--radius-xs);
+}

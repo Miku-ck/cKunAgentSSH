@@ -35,10 +35,28 @@ export const PAGE_SHORTCUTS: ReadonlyArray<{
   { page: 'k8s', num: 0 },
 ]
 
+/**
+ * 独立页 → Ctrl+Shift+字母 的映射：数字档的溢出位。
+ *
+ * `/^Digit([0-9])$/` 只认单数字，十个导航页已把 1–9 与 0 全部占满，第 11 页起只能
+ * 走字母档。W/B/P 已被会话关闭 / AI 首页 / 命令面板占用（见 handler），故知识库取 K、
+ * 知识图谱取 G。
+ * 判据与数字档同源：命令面板守卫按「数字档 ∪ 字母档」的并集与 NavPage 对账。
+ */
+export const LETTER_PAGE_SHORTCUTS: ReadonlyArray<{
+  page: Exclude<NavPage, 'home'>
+  key: string
+}> = [
+  { page: 'knowledge', key: 'K' },
+  { page: 'knowledge-graph', key: 'G' },
+]
+
 /** 「监控仪表盘 (Ctrl+Shift+3)」形式的 title 提示，供 TitleBar 引用 */
 export function pageShortcutHint(page: Exclude<NavPage, 'home'>): string {
-  const hit = PAGE_SHORTCUTS.find(p => p.page === page)
-  return hit ? ` (Ctrl+Shift+${hit.num})` : ''
+  const digit = PAGE_SHORTCUTS.find(p => p.page === page)
+  if (digit) return ` (Ctrl+Shift+${digit.num})`
+  const letter = LETTER_PAGE_SHORTCUTS.find(p => p.page === page)
+  return letter ? ` (Ctrl+Shift+${letter.key})` : ''
 }
 
 /** MRU 浮层的共享状态（快捷键侧写、MruSwitcher.vue 读） */
@@ -160,6 +178,15 @@ export function useGlobalShortcuts(deps: ShortcutDeps): { mruSwitcher: typeof mr
         deps.toggleNavPage(hit.page)
       }
       return
+    }
+    // 字母档：数字键位已满的第 11 页起走这里（Shift+字母的 e.key 恒为大写）
+    if (e.shiftKey) {
+      const letter = LETTER_PAGE_SHORTCUTS.find(p => p.key === e.key.toUpperCase())
+      if (letter) {
+        e.preventDefault()
+        deps.toggleNavPage(letter.page)
+        return
+      }
     }
     if (e.shiftKey && (e.key === 'W' || e.key === 'w')) {
       e.preventDefault()

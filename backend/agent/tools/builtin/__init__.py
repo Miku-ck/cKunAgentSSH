@@ -56,6 +56,11 @@ from agent.tools.builtin.memory_tools import (
 )
 # Runbook 知识库（排障经验沉淀 / 检索，复用 memories 表 kind='runbook'）
 from agent.tools.builtin.runbook_tools import RunbookSaveTool, RunbookSearchTool
+# 知识库只读检索（切片 + 引用 / 按角色视角单次合成回答）
+from agent.tools.builtin.knowledge_tools import (
+    KnowledgeSearchTool,
+    KnowledgeAnswerTool,
+)
 # goal/plan 结构化工作流（SQLite 三表，替代旧 markdown 工件）
 from agent.tools.builtin.goal_plan_tools import (
     GoalProposeTool,
@@ -101,6 +106,9 @@ _ALL_TOOL_CLASSES: list[type[BaseTool]] = [
     # Runbook 知识库（经验沉淀 / 检索）
     RunbookSaveTool,
     RunbookSearchTool,
+    # 知识库只读检索（切片 + 引用 / 单次合成回答）
+    KnowledgeSearchTool,
+    KnowledgeAnswerTool,
     # goal/plan 结构化工作流（目标锚 / 计划批准门 / 步骤状态机）
     GoalProposeTool,
     PlanProposeTool,

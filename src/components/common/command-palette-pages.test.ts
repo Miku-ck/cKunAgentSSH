@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest'
 import paletteRaw from './CommandPalette.vue?raw'
 import navRaw from '@/composables/useSshNavigation.ts?raw'
-import { PAGE_SHORTCUTS } from '@/composables/useGlobalShortcuts'
+import { LETTER_PAGE_SHORTCUTS, PAGE_SHORTCUTS } from '@/composables/useGlobalShortcuts'
 
 const paletteSrc = paletteRaw.replace(/\r\n/g, '\n')
 const navSrc = navRaw.replace(/\r\n/g, '\n')
@@ -35,13 +35,32 @@ function navPages(): string[] {
 }
 
 describe('页面清单同源', () => {
+  // 快捷键分两张表：数字档（1–9 + 0 溢出位）与字母档（第 11 页起）。
+  // 「每页都能用键盘打开」这条判据认的是并集，序号连续性只作用于数字档。
+  const shortcutPages = (): string[] => [
+    ...PAGE_SHORTCUTS.map(p => p.page),
+    ...LETTER_PAGE_SHORTCUTS.map(p => p.page),
+  ]
+
   it('命令面板的页面条目 = 快捷键表的页面集合', () => {
-    expect(new Set(pageKeysInPalette())).toEqual(new Set(PAGE_SHORTCUTS.map(p => p.page)))
+    expect(new Set(pageKeysInPalette())).toEqual(new Set(shortcutPages()))
   })
 
   it('快捷键表覆盖除 home 外的每一个 NavPage', () => {
-    const missing = navPages().filter(p => p !== 'home' && !PAGE_SHORTCUTS.some(s => s.page === p))
+    const missing = navPages().filter(p => p !== 'home' && !shortcutPages().includes(p))
     expect(missing, `新页 ${missing.join(', ')} 有标题条按钮却没有快捷键`).toEqual([])
+  })
+
+  it('字母档与数字档不抢页，且字母不与 W/B/P 冲突', () => {
+    // W/B/P 是会话关闭 / AI 首页 / 命令面板的既有关键字（useGlobalShortcuts 的 handler），
+    // 字母档取它们之一会让两件事绑在同一组合键上。
+    const reserved = ['W', 'B', 'P']
+    const keys = LETTER_PAGE_SHORTCUTS.map(p => p.key)
+    expect(new Set(keys).size, '两页抢了同一个 Ctrl+Shift+字母').toBe(keys.length)
+    expect(keys.filter(k => reserved.includes(k)), '字母档占用了 W/B/P 这三个已有关键字').toEqual([])
+    const overlap = shortcutPages().filter(p => PAGE_SHORTCUTS.some(s => s.page === p)
+      && LETTER_PAGE_SHORTCUTS.some(s => s.page === p))
+    expect(overlap, `页 ${overlap.join(', ')} 同时出现在数字档与字母档`).toEqual([])
   })
 
   it('序号不重复：1–9 连续排，0 只作第十页的溢出位', () => {

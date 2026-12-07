@@ -327,6 +327,19 @@
   overflow: hidden;
 }
 
+/* ─── 知识库 / 知识图谱 Page ───
+   与其余独立页同一套整屏浮层口径。此前 .knowledge-page 一直没写进这份样式表，
+   知识库是静态流里的普通块，撑不满 term-content —— 一并补齐。 */
+.knowledge-page,
+.knowledge-graph-page {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
 /* ─── Tab Context Menu ─── */
 .tab-ctx-menu {
   position: fixed;

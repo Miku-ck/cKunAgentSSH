@@ -14,7 +14,7 @@ import { join, relative } from 'node:path';
 const ROOT = process.cwd();
 const LIMIT = Number(process.env.ANY_LIMIT ?? 2);
 const EXTS = new Set(['.ts', '.vue']);
-const SKIP_DIR = new Set(['node_modules', 'out', 'dist', 'runtime', '.git', '.superpowers']);
+const SKIP_DIR = new Set(['node_modules', 'out', 'dist', 'runtime', '.git', '.superpowers', '.pytest_cache']);
 
 // 显式 any 的常见书写形态（类型位置）
 const PATTERNS = [
