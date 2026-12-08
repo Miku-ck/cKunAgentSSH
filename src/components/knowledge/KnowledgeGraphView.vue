@@ -1,21 +1,12 @@
 <template>
   <div class="kgv">
-    <aside class="kgv-side">
-      <div class="kgv-acts">
+    <div ref="stageRef" class="kgv-stage">
+      <div class="kgv-tools">
         <button type="button" class="btn btn-sm" @click="fitView">适应画布</button>
         <button type="button" class="btn btn-sm" :disabled="loading" @click="load">重新加载</button>
+        <span class="kgv-zoom">{{ zoomPercent }}%</span>
       </div>
 
-      <p class="kgv-hint">点节点看实体详情；拖动可钉住位置；滚轮缩放。</p>
-      <p v-if="selectedId" class="kgv-hint">已选：{{ nameOf(selectedId) }} · 邻居 {{ neighbors.nodes.size }} 个</p>
-      <p class="kgv-hint">缩放 {{ zoomPercent }}%</p>
-
-      <p v-if="overLimit" class="kgv-hint warn">节点或关系超过渲染上限，只画了视口内的部分；可放大查看局部。</p>
-      <p v-else-if="expanding" class="kgv-hint">正在补齐邻居…</p>
-      <p v-else-if="settling" class="kgv-hint">布局迭代中…</p>
-    </aside>
-
-    <div ref="stageRef" class="kgv-stage">
       <svg
         v-if="showGraph"
         ref="svgRef"
@@ -55,6 +46,14 @@
       </svg>
       <div v-else class="kgv-empty">
         <p class="kgv-empty-text">{{ emptyText }}</p>
+      </div>
+
+      <div class="kgv-hints">
+        <p class="kgv-hint">点节点看实体详情；拖动可钉住位置；滚轮缩放。</p>
+        <p v-if="selectedId" class="kgv-hint">已选：{{ nameOf(selectedId) }} · 邻居 {{ neighbors.nodes.size }} 个</p>
+        <p v-if="overLimit" class="kgv-hint warn">节点或关系超过渲染上限，只画了视口内的部分；可放大查看局部。</p>
+        <p v-else-if="expanding" class="kgv-hint">正在补齐邻居…</p>
+        <p v-else-if="settling" class="kgv-hint">布局迭代中…</p>
       </div>
     </div>
   </div>
@@ -338,20 +337,38 @@ onUnmounted(() => {
   background: var(--bg-base);
 }
 
-.kgv-side {
-  flex: 0 0 232px;
-  width: 232px;
+/* 画布控件浮在 stage 上而非独立侧栏：删掉角色筛选/图例后侧栏只剩提示文字，
+   占着 232px 不划算；按钮跟着画布走，提示沉到左下角，中间整块留给图。 */
+.kgv-tools {
+  position: absolute;
+  top: var(--spacing-12);
+  right: var(--spacing-12);
+  z-index: 2;
   display: flex;
-  flex-direction: column;
-  gap: var(--spacing-16);
-  padding: var(--spacing-12);
-  border-right: 1px solid var(--border-subtle);
-  overflow-y: auto;
+  align-items: center;
+  gap: var(--spacing-8);
+  padding: var(--spacing-8);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-base);
 }
 
-.kgv-acts {
+.kgv-zoom {
+  font-size: 0.7692rem;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.kgv-hints {
+  position: absolute;
+  left: var(--spacing-12);
+  bottom: var(--spacing-12);
+  z-index: 2;
+  max-width: 60%;
   display: flex;
-  gap: var(--spacing-8);
+  flex-direction: column;
+  gap: var(--spacing-4);
+  pointer-events: none;
 }
 
 .kgv-hint {

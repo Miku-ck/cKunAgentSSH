@@ -137,4 +137,16 @@ describe('知识图谱渲染层的形状守卫', () => {
     // 缩放与拖拽都走世界坐标换算，不许把节点坐标整体乘缩放
     expect(composable).not.toMatch(/\.x \*=|\.y \*=/)
   })
+
+  it('画布控件浮在右上角，不再留左侧空侧栏', () => {
+    expect(view).toMatch(/class="kgv-tools"/)
+    expect(view).not.toMatch(/class="kgv-side"/)
+    const tools = view.match(/\.kgv-tools\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(tools, '控件须绝对定位到画布右上角').toMatch(/position:\s*absolute/)
+    expect(tools).toMatch(/top:\s*var\(--spacing-/)
+    expect(tools).toMatch(/right:\s*var\(--spacing-/)
+    // 两枚按钮仍由画布层直接调用，跨组件通信不算这里的事
+    expect(view).toMatch(/@click="fitView"/)
+    expect(view).toMatch(/@click="load"/)
+  })
 })
