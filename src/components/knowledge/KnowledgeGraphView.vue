@@ -1,30 +1,12 @@
 <template>
   <div class="kgv">
     <aside class="kgv-side">
-      <section class="kgv-block">
-        <h3 class="kgv-h">角色筛选</h3>
-        <label v-for="r in roles" :key="r.id" class="kgv-role">
-          <input type="checkbox" :checked="selectedRoleIds.includes(r.id)" @change="toggleRole(r.id)">
-          <span class="kgv-swatch" :class="roleClass(r.id)"></span>
-          <span class="kgv-role-name" :title="r.knowledge_scope">{{ r.name }}</span>
-        </label>
-        <p v-if="!roles.length" class="kgv-hint">还没有配置角色</p>
-      </section>
-
-      <section class="kgv-block">
-        <h3 class="kgv-h">图例</h3>
-        <p class="kgv-legend"><span class="kgv-key"></span>实线描边：已确认</p>
-        <p class="kgv-legend"><span class="kgv-key weak"></span>虚线：待确认（置信度低于 0.5）</p>
-        <p class="kgv-legend"><span class="kgv-key gone"></span>变淡：已驳回</p>
-        <p class="kgv-legend">圆越大，提及次数越多</p>
-      </section>
-
       <div class="kgv-acts">
         <button type="button" class="btn btn-sm" @click="fitView">适应画布</button>
         <button type="button" class="btn btn-sm" :disabled="loading" @click="load">重新加载</button>
       </div>
 
-      <p v-if="overLimit" class="kgv-hint warn">节点或关系超过渲染上限，只画了视口内的部分；勾选更少的角色可以看全。</p>
+      <p v-if="overLimit" class="kgv-hint warn">节点或关系超过渲染上限，只画了视口内的部分；可放大查看局部。</p>
       <p v-else-if="expanding" class="kgv-hint">正在补齐邻居…</p>
       <p v-else-if="settling" class="kgv-hint">布局迭代中…</p>
     </aside>
@@ -129,9 +111,9 @@ const DENSE_LABELS = 120
 const DRAG_THRESHOLD = 4
 
 const {
-  render, entityById, relationById, roles, selectedRoleIds, viewBox,
+  render, entityById, relationById, viewBox,
   loading, error, settling, expanding, overLimit, selectedId, neighbors,
-  load, toggleRole, applyEntity, selectNode, clearSelection, pin, zoomAt, panBy, fitView, setViewportSize,
+  load, applyEntity, selectNode, clearSelection, pin, zoomAt, panBy, fitView, setViewportSize,
 } = useKnowledgeGraph()
 
 const stageRef = ref<HTMLElement | null>(null)
@@ -212,8 +194,7 @@ const showGraph = computed(() => !error.value && render.value.nodes.length > 0)
 const emptyText = computed(() => {
   if (error.value) return error.value
   if (loading.value) return '正在加载知识图谱…'
-  if (roles.value.length && !selectedRoleIds.value.length) return '没有勾选任何角色，图上就没有内容'
-  return '当前角色下还没有抽取到实体'
+  return '还没有抽取到实体'
 })
 
 const viewBoxAttr = computed(() => {
@@ -350,63 +331,6 @@ onUnmounted(() => {
   overflow-y: auto;
 }
 
-.kgv-h {
-  margin: 0 0 var(--spacing-6);
-  font-size: 0.9231rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.kgv-role {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-6);
-  padding: var(--spacing-4) 0;
-  font-size: 0.9231rem;
-  color: var(--text-primary);
-  cursor: pointer;
-}
-
-.kgv-role-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kgv-legend {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-6);
-  margin: 0 0 var(--spacing-4);
-  font-size: 0.8462rem;
-  color: var(--text-secondary);
-}
-
-.kgv-swatch,
-.kgv-key {
-  flex: 0 0 auto;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-
-.kgv-swatch {
-  background: var(--kg-role);
-}
-
-.kgv-key {
-  border: 1.5px solid var(--text-secondary);
-}
-
-.kgv-key.weak {
-  border-style: dashed;
-}
-
-.kgv-key.gone {
-  opacity: 0.4;
-}
-
 .kgv-acts {
   display: flex;
   gap: var(--spacing-8);
@@ -506,7 +430,7 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-/* 角色着色档：只声明局部令牌，节点与图例色块都读 var(--kg-role) */
+/* 角色着色档：只声明局部令牌，节点读 var(--kg-role) */
 .kg-c0 { --kg-role: var(--accent-primary); }
 .kg-c1 { --kg-role: var(--accent-purple); }
 .kg-c2 { --kg-role: var(--accent-green); }

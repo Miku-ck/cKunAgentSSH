@@ -51,11 +51,10 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(RGB.test('  background: color-mix(in srgb, var(--bg-base) 20%, transparent);')).toBe(false)
   })
 
-  it('圆角只走令牌或 50%（圆形节点），不许就地发明 px 档位', () => {
+  it('圆角只走令牌，不许就地发明 px 档位', () => {
     for (const [file, src] of Object.entries(SOURCES)) {
       expect(src, `${file} 里有裸 px 圆角`).not.toMatch(LITERAL_RADIUS)
     }
-    expect(view).toMatch(/border-radius:\s*50%/)
     expect(LITERAL_RADIUS.test('  border-radius: 6px;')).toBe(true)
     expect(LITERAL_RADIUS.test('  border-radius: var(--radius-md);')).toBe(false)
     expect(LITERAL_RADIUS.test('  border-radius: 50%;')).toBe(false)
