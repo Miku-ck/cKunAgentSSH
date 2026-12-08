@@ -74,8 +74,9 @@
 // 知识图谱渲染层：<svg> 手写节点与连线（项目零图可视化依赖，且 GPU 全禁）。
 // 坐标/半径/裁剪全在 shared/knowledge-graph-layout 与 useKnowledgeGraph 里，
 // 这里只做「业务字段 → 形状与样式」的映射和指针交互。
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useKnowledgeGraph } from '../../composables/useKnowledgeGraph'
+import { useKnowledgeGraphFocusStore } from '@/stores/knowledge-graph-focus'
 import KnowledgeEntityPanel from './KnowledgeEntityPanel.vue'
 import type { KgNodePos } from '../../../shared/knowledge-graph-layout'
 
@@ -117,8 +118,10 @@ const DRAG_THRESHOLD = 4
 const {
   render, entityById, relationById, viewBox,
   loading, error, settling, expanding, overLimit, selectedId, neighbors,
-  load, applyEntity, selectNode, clearSelection, pin, zoomAt, panBy, fitView, setViewportSize,
+  load, applyEntity, selectNode, focusEntity, clearSelection, pin, zoomAt, panBy, fitView, setViewportSize,
 } = useKnowledgeGraph()
+
+const kbFocus = useKnowledgeGraphFocusStore()
 
 const stageRef = ref<HTMLElement | null>(null)
 const svgRef = ref<SVGSVGElement | null>(null)
@@ -293,8 +296,16 @@ function onPointerUp() {
   if (d && d.kind === 'node' && !d.moved) void selectNode(d.id)
 }
 
+/** 图谱页已挂载时，笺纸 chip 的聚焦请求直接生效；加载中交给 onMounted 处理 */
+watch(() => kbFocus.focusEntityId, (id) => {
+  if (id && !loading.value) void focusEntity(id)
+})
+
 onMounted(() => {
-  void load()
+  void load().then(() => {
+    const id = kbFocus.focusEntityId
+    if (id) void focusEntity(id)
+  })
   const el = stageRef.value
   if (!el || typeof ResizeObserver === 'undefined') return
   let fitted = false

@@ -3,6 +3,7 @@
 端点（全部挂在 `/api` 前缀下，由 main.py 的 `include_router(router, prefix="/api")` 决定）：
 
   GET    /knowledge/graph                      角色可见范围内的图谱子图
+  GET    /knowledge/docs/{doc_id}/entities     本文提到的实体（笺纸内联 chip）
   GET    /knowledge/entities                   实体列表
   GET    /knowledge/entities/{entity_id}       实体详情（提及 / 关系 / 视角 / 审计）
   PATCH  /knowledge/entities/{entity_id}       改 name / type / aliases
@@ -21,7 +22,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from knowledge import acl, graph_store
+from knowledge import acl, doc_entities, graph_store
 
 router = APIRouter()
 
@@ -54,6 +55,13 @@ def get_knowledge_graph(
     """图谱子图：只含该角色可见文档产生的实体与关系（merged / rejected 是墓碑，不进图）。"""
     acl_sql, acl_params = _acl(role_id)
     return graph_store.graph(hops=hops, limit=limit, acl_sql=acl_sql, acl_params=acl_params)
+
+
+@router.get("/knowledge/docs/{doc_id}/entities")
+def get_doc_entities(doc_id: str, limit: int = Query(200, ge=1, le=500)):
+    """本文提到的实体与 surface 写法；merged / rejected 不回。"""
+    rows = doc_entities.doc_entities(doc_id, limit=limit)
+    return {"entities": rows, "count": len(rows)}
 
 
 @router.get("/knowledge/entities")

@@ -89,12 +89,13 @@ import {
   type KbColorName,
 } from '@/utils/kb-blocks'
 import {
-  blockHtml,
   caretAtStart,
   caretOffsetIn,
   readBlockFromEl,
   textOffsetToPosition,
 } from './kb-blocks-dom'
+import { blockHtmlWithEntities } from './kb-entity-chips'
+import type { KgDocEntity } from '@/api/knowledge-graph'
 import { handleBadge, type KbBadgeSpec } from './kb-icons'
 import { logWarn } from '@/utils/logger'
 import KnowledgeBlockMenu, { type KbMenuState } from './KnowledgeBlockMenu.vue'
@@ -105,11 +106,15 @@ const props = defineProps<{
   content: string
   /** 内部链接候选（库内文档标题），透传给「在下方添加 ▸ 内部链接」面板 */
   docs?: { id: string; title: string }[]
+  /** 本文提到的实体：加载后正文中的 surface 会变成可点 chip */
+  entities?: KgDocEntity[]
 }>()
 
 const emit = defineEmits<{
   'update:content': [md: string]
   'ai-continue': [text: string, index: number]
+  /** 点正文里的实体 chip → 跳图谱并选中 */
+  entity: [id: string]
   /** 滚动/编辑时回报当前视口顶部压着的小节序号（heading 列表里的第几个，-1 = 无） */
   'active-heading': [index: number]
   save: []
@@ -198,7 +203,7 @@ function readBlocksFromDom(): KbBlock[] {
 // ── 模型 → DOM ──
 
 function rerender(): void {
-  html.value = blocks.value.map(blockHtml).join('')
+  html.value = blocks.value.map((b) => blockHtmlWithEntities(b, props.entities ?? [])).join('')
   renderKey.value += 1
   nextTick(() => {
     if (pendingCaret) {
@@ -654,6 +659,14 @@ function onPaste(e: ClipboardEvent): void {
 /** 待办复选框是 contenteditable=false 的独立控件，点它切 done 而不是动光标 */
 function onInkClick(e: MouseEvent): void {
   const target = e.target instanceof Element ? e.target : null
+  // 实体 chip 是 contenteditable=false 的原子节点：点它只跳图谱，不动光标
+  const ent = target?.closest<HTMLElement>('.kbk-ent')
+  if (ent) {
+    e.preventDefault()
+    const id = ent.dataset.ent
+    if (id) emit('entity', id)
+    return
+  }
   const box = target?.closest<HTMLElement>('.box')
   if (!box) return
   const li = box.closest('li')
@@ -740,6 +753,9 @@ watch(() => props.docId, (id) => {
   activeHeadingIdx = -2
   rerender()
 }, { immediate: true })
+
+/** 实体列表晚于文档到达时补一次装饰（引用不变，编辑中的输入不会触发） */
+watch(() => props.entities, () => { rerender() })
 
 onMounted(() => {
   observer = new MutationObserver(scheduleHandles)

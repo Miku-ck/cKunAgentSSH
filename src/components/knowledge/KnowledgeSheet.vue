@@ -59,6 +59,8 @@
           :doc-id="props.docId"
           :content="contentSeed"
           :docs="docOptions"
+          :entities="entities"
+          @entity="onEntity"
           @update:content="onEdit"
           @ai-continue="onAiContinue"
           @active-heading="outlineActive = $event"
@@ -116,8 +118,11 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import type { KnowledgeVisibility } from '@/api/knowledge'
 import { knowledgeApi } from '@/api/knowledge'
+import { knowledgeGraphApi, type KgDocEntity } from '@/api/knowledge-graph'
 import { useKnowledgeStore } from '@/stores/knowledge'
+import { useKnowledgeGraphFocusStore } from '@/stores/knowledge-graph-focus'
 import { useConfirm } from '@/composables/useConfirm'
+import { logWarn } from '@/utils/logger'
 import KnowledgeBlocks from './KnowledgeBlocks.vue'
 
 const props = defineProps<{
@@ -131,6 +136,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useKnowledgeStore()
+const focus = useKnowledgeGraphFocusStore()
 const { confirm } = useConfirm()
 
 const editorRef = ref<InstanceType<typeof KnowledgeBlocks> | null>(null)
@@ -140,6 +146,8 @@ const content = ref('')
 const contentSeed = ref('')
 const visibility = ref<KnowledgeVisibility>('global')
 const authorRoleId = ref('')
+/** 本文提到的实体：异步加载，正文里的 surface 会变成可点 chip */
+const entities = ref<KgDocEntity[]>([])
 const statusText = ref('')
 const busy = ref(false)
 const dirty = ref(false)
@@ -336,6 +344,21 @@ function onEdit(md: string): void {
   markDirty()
 }
 
+async function loadEntities(id: string): Promise<void> {
+  try {
+    entities.value = (await knowledgeGraphApi.docEntities(id)).entities
+  } catch (e) {
+    // chip 只是写作页的增强：图谱接口挂了也不该挡住正文
+    entities.value = []
+    logWarn('kb.sheet', '本文实体加载失败', e)
+  }
+}
+
+/** 点正文里的实体 chip：聚焦请求交给全局 store，切页由 SshView 处理 */
+function onEntity(id: string): void {
+  focus.focus(id)
+}
+
 function markDirty(): void {
   dirty.value = true
   statusText.value = '正在保存…'
@@ -433,7 +456,7 @@ watch(() => props.docId, async (id, oldId) => {
   folded.value = new Set()
   closeMore()
   if (!id) return
-  await store.loadDoc(id)
+  await Promise.all([store.loadDoc(id), loadEntities(id)])
   syncFromDoc()
   await highlight()
 }, { immediate: true })

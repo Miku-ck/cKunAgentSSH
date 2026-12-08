@@ -227,3 +227,20 @@
   background: color-mix(in srgb, var(--kb-teng) 22%, transparent);
   border-radius: var(--radius-xs);
 }
+
+/* 实体 chip：正文里的名词可点跳图谱；contenteditable=false 保持原子 */
+.kbk-ink :deep(.kbk-ent) {
+  display: inline;
+  padding: 0 4px;
+  border: 1px dashed color-mix(in srgb, var(--kb-teng) 45%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--kb-teng) 10%, transparent);
+  color: var(--kb-teng);
+  font-family: var(--font-sans);
+  font-size: 0.8462rem;
+  cursor: pointer;
+}
+.kbk-ink :deep(.kbk-ent:hover) {
+  background: color-mix(in srgb, var(--kb-teng) 20%, transparent);
+  border-style: solid;
+}

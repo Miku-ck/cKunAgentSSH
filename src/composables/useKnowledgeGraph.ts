@@ -324,6 +324,20 @@ export function useKnowledgeGraph() {
     }
   }
 
+  /** 跨页聚焦（笺纸正文 chip）：实体不在当前子图时先补数据，再按正常点击路径选中 */
+  async function focusEntity(id: string) {
+    if (!entityById.value.has(id)) {
+      try {
+        const part = await fetchRoles(hops.value)
+        appendGraph(part.entities, part.relations, id)
+      } catch (e) {
+        logWarn('knowledge-graph', '跨页聚焦的实体拉取失败', e)
+        return
+      }
+    }
+    if (entityById.value.has(id)) await selectNode(id)
+  }
+
   async function load() {
     loading.value = true
     error.value = ''
@@ -362,6 +376,7 @@ export function useKnowledgeGraph() {
     toggleRole,
     applyEntity,
     selectNode,
+    focusEntity,
     clearSelection,
     pin,
     zoomAt,

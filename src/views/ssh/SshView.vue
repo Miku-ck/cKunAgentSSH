@@ -293,6 +293,7 @@ import { useAgentStore } from '@/stores/agent'
 import { useToastStore } from '@/stores/toast'
 import { useTunnelStore } from '@/stores/tunnel'
 import { useAccessStore } from '@/stores/access'
+import { useKnowledgeGraphFocusStore } from '@/stores/knowledge-graph-focus'
 import { useSettings } from '@/composables/useSettings'
 import { useCommandDelivery } from '@/composables/useCommandDelivery'
 import { useSshNavigation } from '@/composables/useSshNavigation'
@@ -420,6 +421,12 @@ const PAGE_TOGGLES: Record<Exclude<NavPage, 'home'>, () => void> = {
 function openRemoteManager() {
   if (activeNavPage.value !== 'remote-mgr') toggleRemoteManager()
 }
+
+/** 笺纸正文点实体 → 只开图谱页（已开着时 toggle 会关掉，所以先判状态） */
+const kbFocus = useKnowledgeGraphFocusStore()
+watch(() => kbFocus.navSeq, () => {
+  if (activeNavPage.value !== 'knowledge-graph') toggleKnowledgeGraph()
+})
 
 const paletteOpen = ref(false)
 

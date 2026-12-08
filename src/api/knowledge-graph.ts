@@ -74,6 +74,20 @@ export interface KgEntityDetail {
   audit: KgAuditEntry[]
 }
 
+/** 某篇笔记里提到的实体；surfaces 是正文里实际出现过的写法（长的排前面） */
+export interface KgDocEntity {
+  id: string
+  name: string
+  type: string
+  status: KgStatus
+  surfaces: string[]
+}
+
+export interface KgDocEntitiesResult {
+  entities: KgDocEntity[]
+  count: number
+}
+
 export interface KgRole {
   id: string
   name: string
@@ -109,6 +123,10 @@ export const knowledgeGraphApi = {
   /** 实体列表（limit 默认 50，1–500） */
   entities: (params: { role_id?: string; q?: string; status?: KgStatus; limit?: number } = {}) =>
     request<KgEntityListResult>(`/knowledge/entities${qs(params)}`),
+
+  /** 本文提到的实体（笺纸内联 chip 的数据源；墓碑实体不回） */
+  docEntities: (docId: string) =>
+    request<KgDocEntitiesResult>(`/knowledge/docs/${seg(docId)}/entities`),
 
   /** 实体详情：证据 / 关系 / 各角色视角 / 审计 */
   entity: (id: string) => request<KgEntityDetail>(`/knowledge/entities/${seg(id)}`),
