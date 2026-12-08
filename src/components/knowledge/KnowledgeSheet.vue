@@ -552,15 +552,15 @@ onUnmounted(() => {
   color: var(--text-tertiary);
 }
 
-/* 悬浮预览药丸：完整标题 + 首段预览。字色取 --bg-base 与主题互补
-   （浅主题近白压深粉、暗主题深字压亮粉），不引 hex、不配新令牌。
+/* 悬浮预览卡：完整标题 + 首段预览。朱红只作标题色与左边框点缀，
+   卡面用浮起层令牌，避免满底朱红被误读成错误提示。
    位置由内联 fixed 定位（挂 body），滚动即关闭 */
 .outline-tip {
   position: fixed;
   max-width: 16rem;
-  padding: var(--spacing-4) var(--spacing-10);
-  background: var(--kb-zhu);
-  color: var(--bg-base);
+  padding: var(--spacing-6) var(--spacing-10);
+  background: var(--bg-elevated);
+  border-left: 2px solid var(--kb-zhu);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-sm);
   pointer-events: none;
@@ -572,11 +572,12 @@ onUnmounted(() => {
   font-size: 0.7692rem;
   line-height: 1.6;
   font-weight: 600;
+  color: var(--kb-zhu);
 }
 .tip-preview {
   font-size: 0.7308rem;
   line-height: 1.5;
-  color: color-mix(in srgb, var(--bg-base) 80%, var(--kb-zhu));
+  color: var(--text-secondary);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;

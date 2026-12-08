@@ -746,13 +746,11 @@ function scheduleHeading(): void {
 
 // ── 生命周期 ──
 
-watch(() => props.docId, (id) => {
-  if (!id) return
-  closeMenu()
-  blocks.value = parseKbMarkdown(props.content)
-  activeHeadingIdx = -2
-  rerender()
-}, { immediate: true })
+/** 外部数据重建块；编辑 emit 只改父组件 content（非 contentSeed），不成环。
+ *  正文异步加载：挂载时 docId 就绪但 content 为空，加载完成后才到达。 */
+function rebuildFromProps(): void { closeMenu(); blocks.value = parseKbMarkdown(props.content); activeHeadingIdx = -2; rerender() }
+
+watch(() => [props.docId, props.content] as const, ([id]) => { if (id) rebuildFromProps() }, { immediate: true })
 
 /** 实体列表晚于文档到达时补一次装饰（引用不变，编辑中的输入不会触发） */
 watch(() => props.entities, () => { rerender() })

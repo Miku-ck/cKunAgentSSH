@@ -9,6 +9,8 @@
 import { describe, expect, it } from 'vitest'
 import rawView from './KnowledgeGraphView.vue?raw'
 import rawPanel from './KnowledgeEntityPanel.vue?raw'
+import rawBlocks from './KnowledgeBlocks.vue?raw'
+import rawSheet from './KnowledgeSheet.vue?raw'
 import rawComposable from '../../composables/useKnowledgeGraph.ts?raw'
 import rawApi from '../../api/knowledge-graph.ts?raw'
 
@@ -136,6 +138,18 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(composable).toContain('function zoomAt')
     // 缩放与拖拽都走世界坐标换算，不许把节点坐标整体乘缩放
     expect(composable).not.toMatch(/\.x \*=|\.y \*=/)
+  })
+
+  it('正文异步加载：编辑器同时监听 docId 与 content，内容到达时重建块', () => {
+    const blocks = strip(rawBlocks)
+    // 只监听 docId 会在 contentSeed 异步到达时停在空态（曾导致笔记正文空白）
+    expect(blocks).toMatch(/watch\(\(\) => \[props\.docId, props\.content\]/)
+    expect(blocks).toMatch(/parseKbMarkdown\(props\.content\)/)
+    // 预览卡走浮起层令牌，朱红只作点缀，不许满底朱红误读成错误提示
+    const sheet = strip(rawSheet)
+    const tip = sheet.match(/\.outline-tip\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(tip, '预览卡底色须走浮起层令牌').toMatch(/background:\s*var\(--bg-elevated\)/)
+    expect(tip).not.toMatch(/background:\s*var\(--kb-zhu\)/)
   })
 
   it('画布控件浮在右上角，不再留左侧空侧栏', () => {
