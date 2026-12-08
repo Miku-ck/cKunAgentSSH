@@ -6,6 +6,10 @@
         <button type="button" class="btn btn-sm" :disabled="loading" @click="load">重新加载</button>
       </div>
 
+      <p class="kgv-hint">点节点看实体详情；拖动可钉住位置；滚轮缩放。</p>
+      <p v-if="selectedId" class="kgv-hint">已选：{{ nameOf(selectedId) }} · 邻居 {{ neighbors.nodes.size }} 个</p>
+      <p class="kgv-hint">缩放 {{ zoomPercent }}%</p>
+
       <p v-if="overLimit" class="kgv-hint warn">节点或关系超过渲染上限，只画了视口内的部分；可放大查看局部。</p>
       <p v-else-if="expanding" class="kgv-hint">正在补齐邻居…</p>
       <p v-else-if="settling" class="kgv-hint">布局迭代中…</p>
@@ -206,6 +210,9 @@ const viewBoxAttr = computed(() => {
 const zoomRatio = computed(() => (stageWidth.value > 0 ? viewBox.value.width / stageWidth.value : 1))
 
 const nameOf = (id: string) => entityById.value.get(id)?.name ?? id
+
+/** 以 1000 世界单位为基准的缩放百分比，给滚轮/适应画布一个可读反馈 */
+const zoomPercent = computed(() => Math.round(1000 / Math.max(1, viewBox.value.width) * 100))
 
 const onNavigate = (id: string) => { void selectNode(id) }
 

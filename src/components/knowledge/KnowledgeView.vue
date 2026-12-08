@@ -17,6 +17,8 @@
         <span class="kb-stats">{{ statsText }}</span>
       </div>
 
+      <div class="kb-topbar">{{ statsText }}</div>
+
       <p v-if="store.error || org.error" class="kb-error">
         <span>{{ store.error || org.error }}</span>
         <button type="button" class="btn btn-sm" @click="clearErrors">知道了</button>
@@ -195,6 +197,19 @@ onMounted(async () => {
 
 .kb-stats { margin-left: auto; font-size: 0.7692rem; color: var(--text-tertiary); }
 
+/* 桌面端的文档/切片/实体概览；窄屏改在 .kb-mobile-bar 里显示 */
+.kb-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: 0 0 auto;
+  padding: var(--spacing-6) var(--spacing-20);
+  background: var(--bg-base);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.7692rem;
+  color: var(--text-tertiary);
+}
+
 .kb-error {
   display: flex;
   align-items: center;
@@ -222,6 +237,7 @@ onMounted(async () => {
 
 @media (max-width: 860px) {
   .kb { grid-template-columns: minmax(0, 1fr); }
+  .kb-topbar { display: none; }
   .kb :deep(.kbd) {
     position: absolute;
     inset: 0 auto 0 0;
