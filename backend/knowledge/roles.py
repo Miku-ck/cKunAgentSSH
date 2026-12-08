@@ -1,5 +1,8 @@
 """知识角色 CRUD / 可见性 / 实体视角（kb_roles 域）。
 
+角色是知识层的**视角标注主体**，不是人格：库里一条事实、多条视角，标注只用于
+可见性裁剪与检索排序，不改变事实本身。
+
 kb_roles 刻意不 import bot 域：知识层一旦 import `bot.*`，就把 cKunBot 与运维
 Agent 的「零打通」破了。「从人格复制」是一次性动作 —— 裸 SQL 只读 bot_personas
 写 kb_roles 并记 source_persona_id，**运行时不建立任何依赖**（人格改了也不会

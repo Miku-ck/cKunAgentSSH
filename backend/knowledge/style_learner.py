@@ -1,4 +1,4 @@
-"""用户风格画像 —— 确定性增量更新（**全程 0 次 LLM**）。
+"""用户风格画像（检索/表达加权信号，非人格）—— 确定性增量更新（**全程 0 次 LLM**）。
 
 为什么不复用 `agent/memory/blocks.py`：`blocks.allowed_key` 是固定键空间白名单
 （user-preferences / agent-rules / host-profile:{id}），风格画像的 key 是开放集；

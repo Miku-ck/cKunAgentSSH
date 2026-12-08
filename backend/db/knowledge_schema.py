@@ -1,4 +1,4 @@
-"""人格化 AI 知识库 + 知识图谱 —— Phase 1 存储层建表（kb_* 全域）。
+"""AI 知识库 + 知识图谱 —— Phase 1 存储层建表（kb_* 全域）。
 
 调用点：database.init_db 在 experts/plugins 段之后、`PRAGMA user_version` 之前。
 刻意放在版本守卫**之外**：结构版本命中时 init_db 会整段跳过 executescript，

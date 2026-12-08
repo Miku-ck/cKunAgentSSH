@@ -1,7 +1,7 @@
-"""知识库问答的人格 prompt 装配（自包含）。
+"""知识库问答的角色视角 prompt 装配（自包含）。
 
 刻意不 import `bot.character` / `bot.chat_service`：CONTEXT.md 钉死「cKunBot 与运维
-Agent 零打通」，知识库问答是跨人格的中立能力，把 bot 的人设装配拖进来等于把陪聊的
+Agent 零打通」，知识库问答是跨线的中立能力，把 bot 的陪聊人设装配拖进来等于把陪聊的
 话术与安全宪章一起灌进运维回答。这里只沿用同一套**分节原则**自己重写一遍：
 身份最前、硬约束压尾 —— 首尾是模型记得最牢的两处，放最不能被忽略的内容
 （原则出处见 `bot/chat_service.py` 的 `_system_prompt` 注释）。

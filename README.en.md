@@ -25,7 +25,7 @@ The title bar provides 11 feature entries plus a Settings page, serving as the s
 | Tunnel | SSH tunnels | `Ctrl+Shift+5` | TCP / SOCKS5 / Dynamic forwarding |
 | Traces | Ops traces | `Ctrl+Shift+8` | Change and Agent run records |
 | Bot | cKunBot personal bot | `Ctrl+Shift+9` | Persona chat, persona editing, multi-channel access |
-| Knowledge | Knowledge base | `Ctrl+Shift+K` | Persona-driven knowledge base and knowledge graph: document ingestion, retrieval with provenance, entities and relations, role perspectives |
+| Knowledge | Knowledge base | `Ctrl+Shift+K` | Knowledge base and knowledge graph: document ingestion, retrieval with provenance, entities and relations, multi-perspective annotations |
 | Settings | Settings | `Ctrl+,` | Models, chat, appearance, skills, agent, memory, ops |
 
 ### AI capabilities
@@ -167,11 +167,11 @@ The independent knowledge layer opened by the "Knowledge base" entry (`Ctrl+Shif
 - Merges and rejections always write an audit trail and **never physically delete**; global caps of 5000 entities / 20000 relations raise an explicit error on overflow instead of silently dropping.
 - The graph is a hand-written SVG force-directed layout (zero graph-library dependencies, GPU fully disabled); clicking a node expands its neighbors incrementally; nodes are colored by role and edge thickness follows relation weight.
 
-**Persona perspectives**
+**Role perspectives and profile (retrieval signals only — the knowledge base itself is not personified)**
 
-- **Knowledge roles** are independent of cKunBot's `bot_personas`; "copy from persona" is a one-shot read-only action that creates no runtime dependency, so the zero-integration boundary stays intact.
-- Knowledge carries persona tags: documents record "who said it", entities record "from what perspective" (role + stance + weight, editable and deletable from the entity panel), and the graph filters and colors by role.
-- The user style profile (lexicon / preference / domain / style) is updated incrementally by deterministic statistics with **zero LLM calls**; a background worker self-schedules on a watermark (5-minute interval by default, no duplicate enqueue while a backoff retry is pending), failures take exponential backoff and never break the consumer loop; `pinned` entries never decay and are never overwritten, and every change leaves an audit row.
+- **Knowledge roles** are the perspective-annotation subjects of the knowledge layer, independent of cKunBot's `bot_personas`; "copy from persona" is a one-shot read-only action that creates no runtime dependency, so the zero-integration boundary stays intact.
+- Perspective annotations never alter the underlying facts: documents record "who said it", entities record "from what perspective" (role + stance + weight, editable and deletable from the entity panel), and the graph filters and colors by role — one fact, many perspectives.
+- The user style profile (lexicon / preference / domain / style) is only a weighting signal for retrieval and the expression layer, updated incrementally by deterministic statistics with **zero LLM calls**; a background worker self-schedules on a watermark (5-minute interval by default, no duplicate enqueue while a backoff retry is pending), failures take exponential backoff and never break the consumer loop; `pinned` entries never decay and are never overwritten, and every change leaves an audit row.
 
 ### Terminals and files
 
