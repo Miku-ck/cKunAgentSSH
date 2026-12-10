@@ -1,4 +1,4 @@
-// 清理 1) electron-builder 打包产物（dist / dist-*）与中间配置
+// 清理 1) electron-vite 构建产物（out）与 electron-builder 打包产物（dist / dist-*）、中间配置
 //       2) 解释器/工具在本机攒下的测试与 lint 缓存、临时校验目录
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,7 +10,7 @@ const root = process.cwd()
 // dist-final / dist-verify 这些试错残留。写死清单等于每换一次名字就漏下一个
 // 300 MB 量级的目录（每个都含完整 electron 运行时）。
 const isArtifactDir = (name) =>
-  name === 'dist' || name === 'dist-electron' || /^dist(?:-[a-z0-9-]+|\d+)?$/.test(name)
+  name === 'out' || name === 'dist' || name === 'dist-electron' || /^dist(?:-[a-z0-9-]+|\d+)?$/.test(name)
 
 const isDir = (fp) => {
   try {
