@@ -41,6 +41,7 @@ import {
   type SyncProbeResult,
   type SyncPushItem,
 } from '../../shared/git-repos-core'
+import { resolveGitExecutable } from '../utils/git-exe'
 
 export type { GitRawResult, GitReposRegistry }
 
@@ -67,9 +68,13 @@ function defaultRegistry(): GitReposRegistry {
   return { version: 2, local: [], remote: {}, sync: {} }
 }
 
-function execGit(args: string[], timeoutMs = GIT_TIMEOUT_MS): Promise<GitRawResult> {
+async function execGit(args: string[], timeoutMs = GIT_TIMEOUT_MS): Promise<GitRawResult> {
+  // 打包后从资源管理器启动时 PATH 可能不含 Git for Windows；复用与 github-accel
+  // 同一份解析（PATH → 常见安装目录 → 进程内缓存），解析不到才退回裸名 'git'，
+  // 让原有的 git-not-found 提示继续生效。
+  const exe = (await resolveGitExecutable()) ?? 'git'
   return new Promise((resolvePromise) => {
-    execFile('git', args, { timeout: timeoutMs, windowsHide: true, maxBuffer: GIT_MAX_BUFFER }, (err, stdout, stderr) => {
+    execFile(exe, args, { timeout: timeoutMs, windowsHide: true, maxBuffer: GIT_MAX_BUFFER }, (err, stdout, stderr) => {
       if (err && (err as NodeJS.ErrnoException).code === 'ENOENT') {
         resolvePromise({ code: -1, stdout: '', stderr: 'git-not-found' })
         return
