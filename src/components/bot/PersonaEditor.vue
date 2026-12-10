@@ -378,14 +378,15 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* 顶栏 padding 与 bot-header 同源（同一组令牌）：编辑态顶替的就是同一行，
+/* 顶栏与 bot-header 同源（同一行同高：--page-head-h）：编辑态顶替的就是同一行，
    各抄一份字面量迟早漂移。 */
 .editor-head {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: var(--spacing-8);
-  padding: var(--spacing-20) var(--padding) var(--spacing-12);
+  height: var(--page-head-h);
+  padding: 0 var(--spacing-16);
   border-bottom: 1px solid var(--divider-primary);
 }
 .head-spacer { flex: 1; }

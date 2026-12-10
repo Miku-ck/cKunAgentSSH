@@ -1,23 +1,19 @@
 <template>
   <div class="schedules-view">
-    <!-- 入口分段 tab：定时任务 | 运维剧本（C v1 收敛为本页内 tab，零共享导航文件改动） -->
+    <!-- 入口分段 tab + 子页「新增」入口：同一行右端，随激活页切换。
+         两个列表的操作后刷新由各自的 load/激活轮询兜底，不再设手动「刷新」钮；
+         页标题与入口 tab 同名属冗余，子页不再自带头部（对齐 GitView 壳层形态）。 -->
     <div class="entry-tabs">
-      <button :class="{ on: entryTab === 'schedules' }" @click="entryTab = 'schedules'">定时任务</button>
-      <button :class="{ on: entryTab === 'runbooks' }" @click="entryTab = 'runbooks'">运维剧本</button>
+      <div class="seg" role="tablist" aria-label="定时入口">
+        <button type="button" class="seg-btn" role="tab" :aria-selected="entryTab === 'schedules'" :class="{ on: entryTab === 'schedules' }" @click="entryTab = 'schedules'">定时任务</button>
+        <button type="button" class="seg-btn" role="tab" :aria-selected="entryTab === 'runbooks'" :class="{ on: entryTab === 'runbooks' }" @click="entryTab = 'runbooks'">运维剧本</button>
+      </div>
+      <div class="entry-actions">
+        <button v-if="entryTab === 'schedules'" class="btn btn-new" @click="openCreate">新增任务</button>
+        <button v-if="entryTab === 'runbooks'" class="btn btn-new" @click="runbookRef?.openCreate()">新增剧本</button>
+      </div>
     </div>
     <div v-show="entryTab !== 'runbooks'" class="schedules-pane">
-    <!-- 头部 -->
-    <div class="schedules-header">
-      <div class="schedules-title">
-        <span>定时任务</span>
-        <span class="schedules-sub" v-if="items.length">共 {{ items.length }} 个任务</span>
-      </div>
-      <div class="schedules-actions">
-        <button class="btn btn-ghost" @click="load()" :disabled="loading">刷新</button>
-        <button class="btn btn-new" @click="openCreate">新增任务</button>
-      </div>
-    </div>
-
     <!-- 任务卡片 -->
     <div v-if="items.length === 0 && !loading" class="empty-state">暂无定时任务</div>
     <div v-if="items.length" class="schedule-list">
@@ -201,7 +197,7 @@
     <div v-if="loading" class="sc-loading">加载中…</div>
     <div v-if="error" class="sc-error">{{ error }}</div>
     </div>
-    <RunbookPanel v-if="entryTab === 'runbooks'" :active="entryTab === 'runbooks'" />
+    <RunbookPanel v-if="entryTab === 'runbooks'" ref="runbookRef" :active="entryTab === 'runbooks'" />
   </div>
 </template>
 
@@ -236,6 +232,8 @@ const props = defineProps<{ active?: boolean }>()
 
 // 入口分段：定时任务 | 运维剧本（运维剧本承载在 RunbookPanel，自身带加载/轮询）
 const entryTab = ref<'schedules' | 'runbooks'>('schedules')
+/** 「新增剧本」按钮在入口分段行触发子页表单（RunbookPanel expose） */
+const runbookRef = ref<InstanceType<typeof RunbookPanel> | null>(null)
 
 const toast = useToastStore()
 const { confirm } = useConfirm()
@@ -829,22 +827,9 @@ onUnmounted(() => {
   /* 整页结构画布：走 --canvas-bg（默认=--bg-base；详见 DashboardView 同注）。 */
   background: var(--canvas-bg);
 }
-/* 入口分段 tab（定时任务 | 运维剧本）：小段控件，选中态走 accent */
-.entry-tabs { display: flex; gap: var(--spacing-4); padding: var(--spacing-8) var(--spacing-16) 0; flex-shrink: 0; }
-.entry-tabs button {
-  padding: 5px var(--spacing-14); font-size: 0.9231rem; border-radius: var(--radius-md) var(--radius-md) 0 0; cursor: pointer;
-  border: 1px solid transparent; border-bottom: none; background: transparent;
-  color: var(--text-secondary);
-}
-.entry-tabs button:hover { color: var(--text-primary); background: var(--bg-hover); }
-.entry-tabs button.on {
-  color: var(--accent-text); background: var(--bg-elevated);
-  border-color: var(--border-subtle);
-}
-/* 分段内容壳：被 v-show 的子树要自己成为 flex 列容器，schedule-list 的 flex:1 才有效 */
-.schedules-pane { display: flex; flex-direction: column; flex: 1; overflow: hidden; min-height: 0; }
-/* 头部统一以 RemoteManager .rm-header 为准：44px 高 + 16px 侧距 + 底部分隔线 */
-.schedules-header {
+/* 入口分段 tab（定时任务 | 运维剧本）：与 GitView 子页分段同款（seg + 全局 seg-btn）；
+   右端是当前子页的「新增」入口（随激活页切换） */
+.entry-tabs {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -853,9 +838,10 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
-.schedules-title { display: flex; align-items: center; gap: var(--spacing-8); font-size: var(--page-title-size); font-weight: 600; color: var(--text-primary); font-family: var(--font-sans); }
-.schedules-sub { font-size: 0.9231rem; color: var(--text-tertiary); font-weight: 400; }
-.schedules-actions { display: flex; gap: var(--spacing-8); }
+.seg { display: inline-flex; background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--spacing-2); gap: var(--spacing-2); }
+.entry-actions { display: flex; gap: var(--spacing-8); }
+/* 分段内容壳：被 v-show 的子树要自己成为 flex 列容器，schedule-list 的 flex:1 才有效 */
+.schedules-pane { display: flex; flex-direction: column; flex: 1; overflow: hidden; min-height: 0; }
 
 
 .schedule-list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: var(--spacing-10); padding: var(--spacing-12) var(--spacing-16) var(--spacing-16); }

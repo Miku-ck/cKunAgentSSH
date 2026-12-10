@@ -3,13 +3,6 @@
     <!-- 页头：只有标题与子页说明。连接类 UI 一律收在仓库子页内 ——
          加速子页不需要连接，壳不能替它做主（设计稿 2026-10-24） -->
 
-    <div class="page-head">
-      <div class="page-title">
-        <span>Git</span>
-      </div>
-      <span class="page-sub">GitHub 加速 · 源码管理（仓库 · 远端一致性）</span>
-    </div>
-
     <!-- 子页分段：整页只有这一排全局控件，仓库子页自带自己的工具条 -->
     <div class="toolbar">
       <div class="seg" role="tablist" aria-label="Git 子页">
@@ -53,8 +46,8 @@ defineProps<{ active?: boolean }>()
 const emit = defineEmits<{ 'exec-terminal': [sessionId: string] }>()
 
 const SUB_TABS = [
-  { key: 'accel', label: '加速' },
-  { key: 'repos', label: '源码管理' },
+  { key: 'accel', label: 'Git加速' },
+  { key: 'repos', label: 'Git管理' },
 ] as const
 
 /** v-model 到模块级单例：切走再回来 / 深链预置，都从这一份状态出发 */
@@ -80,35 +73,12 @@ watch(sub, (s) => { visited.value[s] = true }, { immediate: true })
   font-family: var(--font-sans);
 }
 
-.page-head {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-10);
-  padding: 0 var(--spacing-16);
-  border-bottom: 1px solid var(--divider-primary);
-  flex-shrink: 0;
-  height: var(--page-head-h);
-}
-
-.page-title {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-6);
-  font-size: var(--page-title-size);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.page-sub {
-  font-size: 0.9231rem;
-  color: var(--text-tertiary);
-}
-
 .toolbar {
   display: flex;
   align-items: center;
   gap: var(--spacing-10);
-  padding: var(--spacing-10) var(--spacing-16);
+  height: var(--page-head-h);
+  padding: 0 var(--spacing-16);
   border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }

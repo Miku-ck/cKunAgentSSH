@@ -190,7 +190,7 @@ function pickRemote(conn: SSHConnection) {
 .ntm-search {
   display: flex;
   align-items: center;
-  height: 26px;
+  height: var(--control-h);
   padding: 0 var(--spacing-8);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);

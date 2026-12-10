@@ -355,7 +355,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
 .tc-tab .n.bad { color: var(--accent-red); }
 .tc-tabs-spacer { flex: 1; }
 .tc-search {
-  height: 22px; width: 160px; padding: 0 var(--spacing-8);
+  height: var(--control-h-xs); width: 160px; padding: 0 var(--spacing-8);
   background: var(--bg-input); border: 1px solid var(--border-input);
   border-radius: var(--radius-sm); color: var(--text-primary);
   font-size: 0.8462rem; outline: none; font-family: inherit;
@@ -409,7 +409,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
 }
 .tc-foot b { color: var(--text-secondary); font-weight: 600; }
 .conc { display: flex; align-items: center; gap: var(--spacing-6); }
-.conc-btn { width: 18px; height: 18px; padding: 0; line-height: var(--line-height-none); border: 1px solid var(--border-default); background: var(--bg-input); color: var(--text-secondary); border-radius: var(--radius-sm); cursor: pointer; font-size: 0.8462rem; font-family: inherit; }
+.conc-btn { width: var(--control-h-xs); height: var(--control-h-xs); padding: 0; line-height: var(--line-height-none); border: 1px solid var(--border-default); background: var(--bg-input); color: var(--text-secondary); border-radius: var(--radius-sm); cursor: pointer; font-size: 0.8462rem; font-family: inherit; }
 .conc-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-input)); color: var(--accent-text); border-color: var(--accent-primary); }
 .conc-btn:disabled { opacity: .45; cursor: not-allowed; }
 .conc-val { color: var(--text-primary); min-width: 10px; text-align: center; }

@@ -18,8 +18,6 @@
         <span class="kb-stats">{{ statsText }}</span>
       </div>
 
-      <div class="kb-topbar">{{ statsText }}</div>
-
       <p v-if="store.error || org.error" class="kb-error">
         <span>{{ store.error || org.error }}</span>
         <button type="button" class="btn btn-sm" @click="clearErrors">知道了</button>
@@ -30,9 +28,6 @@
         :doc-id="activeId"
         @deleted="onDeleted"
       />
-      <div v-else class="kb-empty">
-        <p class="kb-empty-text">左边选一条笔记，或者点「知识库」右边的「＋」新建一条。</p>
-      </div>
 
       <div v-if="drawerOpen" class="kb-backdrop" @click="drawerOpen = false"></div>
     </main>
@@ -191,19 +186,6 @@ onMounted(async () => {
 
 .kb-stats { margin-left: auto; font-size: 0.7692rem; color: var(--text-tertiary); }
 
-/* 桌面端的文档/切片/实体概览；窄屏改在 .kb-mobile-bar 里显示 */
-.kb-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  flex: 0 0 auto;
-  padding: var(--spacing-6) var(--spacing-20);
-  background: var(--bg-base);
-  border-bottom: 1px solid var(--divider-primary);
-  font-size: 0.7692rem;
-  color: var(--text-tertiary);
-}
-
 .kb-error {
   display: flex;
   align-items: center;
@@ -214,26 +196,12 @@ onMounted(async () => {
   color: var(--danger-text);
 }
 
-.kb-empty {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--spacing-24);
-}
-.kb-empty-text {
-  margin: 0;
-  font-size: 0.8846rem;
-  color: var(--text-tertiary);
-}
-
 .kb-backdrop { display: none; }
 
 /* 规范明文例外（DESIGN.md「唯一例外：知识库页窄屏 ≤860」）：
    左卡片盒收成盖在笺纸上的浮层列表，不是抽屉。 */
 @media (max-width: 860px) {
   .kb { grid-template-columns: minmax(0, 1fr); }
-  .kb-topbar { display: none; }
   .kb :deep(.kbd) {
     position: absolute;
     inset: 0 auto 0 0;

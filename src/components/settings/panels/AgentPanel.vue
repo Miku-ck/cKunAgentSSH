@@ -936,7 +936,7 @@ onMounted(async () => {
 .budget-field { display: flex; flex-direction: column; gap: var(--spacing-4); }
 .budget-label { font-size: 0.8846rem; color: var(--text-secondary); }
 .num-input, .text-input {
-  height: 26px; padding: 0 var(--spacing-8); border-radius: var(--radius-sm);
+  height: var(--control-h); padding: 0 var(--spacing-8); border-radius: var(--radius-sm);
   background: var(--bg-input); border: 1px solid var(--border-default);
   color: var(--text-primary); font-size: 0.9231rem; font-family: inherit;
 }

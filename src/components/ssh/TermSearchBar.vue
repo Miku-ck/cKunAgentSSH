@@ -154,8 +154,8 @@ function close(): void {
 }
 
 .ts-btn {
-  min-width: 22px;
-  height: 22px;
+  min-width: var(--control-h-xs);
+  height: var(--control-h-xs);
   padding: 0 var(--spacing-4);
   display: flex;
   align-items: center;

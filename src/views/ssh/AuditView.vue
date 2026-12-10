@@ -3,9 +3,6 @@
     <!-- 头部：分段 + 链完整性状态 + 操作 -->
     <div class="audit-header">
       <div class="audit-head-left">
-        <div class="audit-title">
-          <span>运维轨迹</span>
-        </div>
         <!-- 分段：事件流 / 运行列表。两者是同一条追溯链的两个视图 —— 前者按
              命令逐条记（含手动敲的），后者按 run 汇总（步数/耗时/成本）。
              原「运行记录」独立页并入此处，顶栏不再为它单占一栏。 -->
@@ -15,6 +12,68 @@
           <button class="audit-seg-btn" :class="{ on: segment === 'runs' }" role="tab"
             :aria-selected="segment === 'runs'" @click="segment = 'runs'">运行列表</button>
         </div>
+      </div>
+      <!-- 筛选区并入头部行（随激活分段切换，占剩余宽度自适应）；原独立筛选卡片已删 -->
+      <div v-if="segment === 'events'" class="audit-filters">
+        <select v-model="filters.environment" @change="loadFirst">
+          <option value="">全部环境</option>
+          <option value="test">测试 (test)</option>
+          <option value="prod">生产 (prod)</option>
+        </select>
+        <select v-model="filters.conclusion" @change="loadFirst">
+          <option value="">全部结论</option>
+          <option value="executed">执行 (executed)</option>
+          <option value="approved">已批准 (approved)</option>
+          <option value="auto_allowed">自动放行 (auto_allowed)</option>
+          <option value="blocked">已拦截 (blocked)</option>
+          <option value="denied">已拒绝 (denied)</option>
+          <!-- 后端 append_record 的合法结论共 10 种：failed 是「工具执行失败」，
+               每次失败的命令都会写一条，之前既筛不出来的也没有样式；
+               answered/skipped 是澄清向导的终态（用户的决策，不是执行结果） -->
+          <option value="failed">执行失败 (failed)</option>
+          <option value="released">授权已释放 (released)</option>
+          <option value="revoked">授权已撤销 (revoked)</option>
+          <option value="answered">已作答 (answered)</option>
+          <option value="skipped">已跳过 (skipped)</option>
+        </select>
+        <input v-model="filters.target_id" placeholder="目标 ID 过滤" @keyup.enter="loadFirst" />
+        <!-- 后端 run_id 是 `= ?` 精确匹配（audit.py:_build_filters），半个号筛不出东西 ——
+             运行列表分段的 trace 列点一下就是全号。 -->
+        <input
+          v-model="filters.run_id"
+          class="trace-input"
+          placeholder="trace  "
+          title="按 trace 号找回某一条 run 的全部记录。运行列表分段的 trace 列/待放行队列头部点 № 可复制整串号"
+          @keyup.enter="loadFirst"
+        />
+        <button
+          v-if="filters.run_id"
+          class="btn btn-ghost"
+          title="清空 trace 筛选"
+          @click="filters.run_id = ''; loadFirst()"
+        >清 trace</button>
+      </div>
+      <div v-else class="audit-filters">
+        <!-- 运行列表筛选（状态上提自 AgentRunsTable，与其共用一份状态） -->
+        <select v-model="runStatus">
+          <option value="">全部状态</option>
+          <option v-for="(label, key) in RUN_STATE_LABELS" :key="key" :value="key">{{ label }}</option>
+        </select>
+        <input
+          v-model="runTrace"
+          class="trace-input"
+          placeholder="trace  "
+          title="按 trace 号精确找回一条 run。号是 12 位 hex，粘半个筛不出东西"
+          @keyup.enter="runsRef?.reloadFirst()"
+        />
+        <button
+          v-if="runTrace"
+          class="btn btn-ghost"
+          title="清空 trace 筛选"
+          @click="runTrace = ''; runsRef?.reloadFirst()"
+        >清 trace</button>
+        <button class="btn btn-ghost" @click="runsRef?.reloadFirst()">刷新</button>
+        <span class="runs-count">{{ runsTotal }} 条 · 按发起时间倒序</span>
       </div>
       <!-- 链校验/导出/归档清理都作用于审计表本身，切到运行列表时它们没有对象 -->
       <div v-if="segment === 'events'" class="audit-actions">
@@ -46,47 +105,6 @@
       最后失败动作：{{ healthState.last_failed_action || '—' }}）：
       这段时间内的操作可能没被记录，链完整不等于没漏，请先排查磁盘与数据库锁。
     </div>
-    <!-- 过滤器 -->
-    <div class="audit-filters">
-      <select v-model="filters.environment" @change="loadFirst">
-        <option value="">全部环境</option>
-        <option value="test">测试 (test)</option>
-        <option value="prod">生产 (prod)</option>
-      </select>
-      <select v-model="filters.conclusion" @change="loadFirst">
-        <option value="">全部结论</option>
-        <option value="executed">执行 (executed)</option>
-        <option value="approved">已批准 (approved)</option>
-        <option value="auto_allowed">自动放行 (auto_allowed)</option>
-        <option value="blocked">已拦截 (blocked)</option>
-        <option value="denied">已拒绝 (denied)</option>
-        <!-- 后端 append_record 的合法结论共 10 种：failed 是「工具执行失败」，
-             每次失败的命令都会写一条，之前既筛不出来的也没有样式；
-             answered/skipped 是澄清向导的终态（用户的决策，不是执行结果） -->
-        <option value="failed">执行失败 (failed)</option>
-        <option value="released">授权已释放 (released)</option>
-        <option value="revoked">授权已撤销 (revoked)</option>
-        <option value="answered">已作答 (answered)</option>
-        <option value="skipped">已跳过 (skipped)</option>
-      </select>
-      <input v-model="filters.target_id" placeholder="目标 ID 过滤" @keyup.enter="loadFirst" />
-      <!-- 后端 run_id 是 `= ?` 精确匹配（audit.py:_build_filters），半个号筛不出东西 ——
-           运行列表分段的 trace 列点一下就是全号。 -->
-      <input
-        v-model="filters.run_id"
-        class="trace-input"
-        placeholder="trace  "
-        title="按 trace 号找回某一条 run 的全部记录。运行列表分段的 trace 列/待放行队列头部点 № 可复制整串号"
-        @keyup.enter="loadFirst"
-      />
-      <button
-        v-if="filters.run_id"
-        class="btn btn-ghost"
-        title="清空 trace 筛选"
-        @click="filters.run_id = ''; loadFirst()"
-      >清 trace</button>
-    </div>
-
     <!-- 记录表 -->
     <div class="audit-table-wrap">
       <table class="audit-table">
@@ -135,11 +153,16 @@
     <div v-if="error" class="audit-error">{{ error }}</div>
     </template>
 
-    <!-- 运行列表分段：agent_runs 按 run 汇总，点开一行读 DB 权威轨迹 -->
+    <!-- 运行列表分段：agent_runs 按 run 汇总，点开一行读 DB 权威轨迹；
+         筛选状态住在页头（本组件），子组件经 props 感知、emit 回传总数 -->
     <AgentRunsTable
       v-else
+      ref="runsRef"
       :focus-run-id="focusRunId"
       :focus-seq="focusSeq"
+      :status-filter="runStatus"
+      :trace-filter="runTrace"
+      @total="runsTotal = $event"
     />
   </div>
 </template>
@@ -150,6 +173,7 @@ import { auditApi, toFriendlyMessage, type AuditHealth, type AuditRecord, type A
 import { useConfirm } from '@/composables/useConfirm'
 import { useToastStore } from '@/stores/toast'
 import { formatBackendTs } from '@/utils/format'
+import { RUN_STATE_LABELS } from '@/utils/agent-run-status'
 
 // 运行列表只在切到那一段时才挂载（同时才发第一次请求），审计表这一段不背它
 const AgentRunsTable = defineAsyncComponent(() => import('@/components/ssh/AgentRunsTable.vue'))
@@ -163,8 +187,20 @@ const props = defineProps<{
 const segment = ref<'events' | 'runs'>('events')
 // 直达入口优先于默认分段：先切段再让 AgentRunsTable 挂载，
 // 它拿到的 focusRunId 会预填筛选并展开该 run。
+// 运行列表筛选状态上提到页头（与事件流筛选同一行）：focus 变化在这里写筛选，
+// AgentRunsTable 只负责展开行与首屏加载。
+const runStatus = ref('')
+const runTrace = ref('')
+const runsTotal = ref(0)
+const runsRef = ref<InstanceType<typeof AgentRunsTable> | null>(null)
 watch(() => props.focusSeq, () => {
-  if (props.focusRunId) segment.value = 'runs'
+  if (props.focusRunId) {
+    segment.value = 'runs'
+    runStatus.value = ''
+    runTrace.value = props.focusRunId
+  } else {
+    runTrace.value = ''
+  }
 }, { immediate: true })
 
 const { confirm } = useConfirm()
@@ -349,15 +385,6 @@ onMounted(refresh)
   border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
-.audit-title {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-8);
-  font-size: var(--page-title-size);
-  font-weight: 600;
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-}
 .audit-head-left {
   display: flex;
   align-items: center;
@@ -366,7 +393,7 @@ onMounted(refresh)
 /* 分段切换：与远程管理页的「SSH 连接 / TLS 网关」同一形态（同一族约束，不另画一份） */
 .audit-seg {
   display: flex;
-  height: 26px;
+  height: var(--control-h);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -402,38 +429,54 @@ onMounted(refresh)
 .audit-badge.ok { color: var(--accent-green); border-color: var(--accent-green); }
 .audit-badge.broken { color: var(--accent-red); border-color: var(--accent-red); }
 .audit-badge.idle { color: var(--text-tertiary); }
+/* 操作钮与状态徽章同族：同款胶囊形（紧凑、描边、透明底），视觉上是「可点击的徽章」；
+   危险档只换文字/描边色（同 .audit-badge.broken），不再用实底大按钮。 */
+.audit-actions .btn {
+  height: auto;
+  gap: var(--spacing-4);
+  padding: var(--spacing-2) var(--spacing-10);
+  font-size: 0.8462rem;
+  font-family: var(--font-sans);
+  border-radius: var(--radius-xl);
+  background: none;
+  border-color: var(--border-default);
+}
+.audit-actions .btn-danger {
+  background: none;
+  color: var(--accent-red);
+  border-color: var(--accent-red);
+}
+/* 筛选区住在头部行内（不再单占一排卡片）：占剩余宽度自适应，
+   控件走紧凑档（--control-h-sm），窄宽下输入区先收缩 */
 .audit-filters {
+  flex: 1;
+  min-width: 0;
   display: flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: var(--spacing-8);
-  flex-shrink: 0;
-  /* 筛选条同样卡片化，与下方表格卡同边距对齐 */
-  margin: var(--spacing-12) var(--spacing-16) 0;
-  padding: var(--spacing-10) var(--spacing-12);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
 }
 .audit-filters select,
 .audit-filters input {
-  height: var(--control-h);
+  height: var(--control-h-sm);
+  min-width: 0;
   background: var(--bg-input);
   border: 1px solid var(--border-default);
   color: var(--text-primary);
   border-radius: var(--radius-sm);
-  padding: 0 var(--padding);
-  font-size: 1.0769rem;
-  font-family: var(--font-spec);
+  padding: 0 var(--spacing-10);
+  font-size: 0.9231rem;
+  font-family: var(--font-sans);
 }
-.audit-filters input { flex: 1; max-width: 240px; }
-/* 选择器随栅格列流动：xs 铺满 / sm 半屏 / md 三分之一 / lg 与 xl 四分之一 */
-.audit-filters select {
-  flex: 1 1 180px;
-  max-width: 320px;
-}
-@media (max-width: 767.98px) {
-  .audit-filters { flex-wrap: wrap; }
-  .audit-filters select,
-  .audit-filters input { flex: 1 1 100%; max-width: none; }
+.audit-filters select { flex: 0 1 auto; }
+.audit-filters input { flex: 1 1 140px; max-width: 240px; }
+.audit-filters input.trace-input { font-family: var(--font-mono); }
+.runs-count {
+  flex: none;
+  font-size: 0.8462rem;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .audit-table-wrap {
   flex: 1;

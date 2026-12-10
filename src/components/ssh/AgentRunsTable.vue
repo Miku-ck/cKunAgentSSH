@@ -18,7 +18,7 @@ import {
   type AgentRunRow,
 } from '@/api/client'
 import AgentFullTrace from '@/components/agent/AgentFullTrace.vue'
-import { RUN_STATE_LABELS, runStatusLabel } from '@/utils/agent-run-status'
+import { runStatusLabel } from '@/utils/agent-run-status'
 import { formatBackendTs } from '@/utils/format'
 
 const PAGE = 50
@@ -28,15 +28,19 @@ const props = defineProps<{
   focusRunId?: string
   /** 同一个 run 被重复点击时也要重新定位 —— 递增序号驱动 watch */
   focusSeq?: number
+  /** 状态筛选（住在 AuditView 页头，筛选条也渲染在那里） */
+  statusFilter?: string
+  /** trace 筛选（同上；输入/清空都在页头发生） */
+  traceFilter?: string
 }>()
+
+const emit = defineEmits<{ total: [total: number] }>()
 
 const rows = ref<AgentRunRow[]>([])
 const total = ref(0)
 const offset = ref(0)
 const loading = ref(false)
 const error = ref('')
-const statusFilter = ref('')
-const traceFilter = ref('')
 /** 展开详情的行 id；同一时刻只开一条，读起来像表而不是手风琴 */
 const expanded = ref('')
 
@@ -44,7 +48,6 @@ const expanded = ref('')
  *  少列一个就有一类 run 筛不出来；对不上的值这里显示原文，不猜翻译。
  *  表收敛在 src/utils/agent-run-status.ts —— AgentFullTrace 的卡片标签与这里
  *  曾经是两份手抄（S9-13 同族的「各抄一份」形态）。 */
-const STATUS_LABELS = RUN_STATE_LABELS
 const statusLabel = runStatusLabel
 
 const hasMore = computed(() => offset.value + rows.value.length < total.value)
@@ -55,14 +58,16 @@ async function load() {
   error.value = ''
   try {
     const res = await agentAdminApi.listRuns({
-      status: statusFilter.value || undefined,
-      runId: traceFilter.value.trim() || undefined,
+      status: props.statusFilter || undefined,
+      runId: props.traceFilter?.trim() || undefined,
       limit: PAGE,
       offset: offset.value,
     })
     if (seq !== loadSeq) return
     rows.value = res.items
     total.value = res.total
+    // 总数经页头计数条展示（计数条也住在页头）
+    emit('total', res.total)
   } catch (e) {
     if (seq !== loadSeq) return
     error.value = toFriendlyMessage(e, '读取运行记录失败')
@@ -79,6 +84,11 @@ function reloadFirst() {
   expanded.value = ''
   void load()
 }
+
+// 页头筛选变化 → 重新拉第一页（筛选输入/清空都发生在 AuditView 页头）
+watch(() => [props.statusFilter, props.traceFilter], () => {
+  reloadFirst()
+})
 
 function page(delta: number) {
   const next = offset.value + delta * PAGE
@@ -107,52 +117,26 @@ function fmtDuration(ms: number): string {
 }
 
 // 直达：首次挂载没有 focus 时也走这里完成首屏加载。
-// seq 变化即重新定位，状态筛选一并清掉 —— 否则旧筛选会把目标 run 挡在结果外。
-// 从轨迹 tab 进入（seq 变化但没有 run 号）则反向清空：上一次直达留下的 trace
-// 筛选不能把列表一直钉在旧记录上。
+// seq 变化即重新定位并展开该行；筛选状态的写入（清状态、预填/清空 trace）
+// 由宿主页头负责（AuditView 的 focusSeq watch），这里只管展开与加载。
+// 双路 reload（页头筛选 watch + 这里）由 loadSeq 去重，不担心重复请求。
 watch(() => props.focusSeq, () => {
-  if (props.focusRunId) {
-    statusFilter.value = ''
-    traceFilter.value = props.focusRunId
-    expanded.value = props.focusRunId
-  } else {
-    traceFilter.value = ''
-    expanded.value = ''
-  }
+  expanded.value = props.focusRunId ?? ''
   offset.value = 0
   void load()
 }, { immediate: true })
+
+defineExpose({ reloadFirst })
 </script>
 
 <template>
   <div class="art">
-    <!-- 筛选条与表格卡沿用轨迹页那一套外壳：同一个页面里两段不能有两种密度 -->
-    <div class="art-filters">
-      <select v-model="statusFilter" @change="reloadFirst">
-        <option value="">全部状态</option>
-        <option v-for="(label, key) in STATUS_LABELS" :key="key" :value="key">{{ label }}</option>
-      </select>
-      <input
-        v-model="traceFilter"
-        class="trace-input"
-        placeholder="trace  "
-        title="按 trace 号精确找回一条 run。号是 12 位 hex，粘半个筛不出东西"
-        @keyup.enter="reloadFirst"
-      />
-      <button
-        v-if="traceFilter"
-        class="btn btn-ghost"
-        title="清空 trace 筛选"
-        @click="traceFilter = ''; reloadFirst()"
-      >清 trace</button>
-      <button class="btn btn-ghost" :disabled="loading" @click="reloadFirst">刷新</button>
-      <span class="art-count">{{ total }} 条 · 按发起时间倒序</span>
-    </div>
-
+    <!-- 筛选条已上提至 AuditView 页头（与事件流筛选同一行、随激活分段切换）；
+         本组件只剩表格本体，筛选状态经 props 感知 -->
     <p v-if="error" class="art-error">{{ error }}</p>
     <p v-else-if="loading && !rows.length" class="art-hint">读取中…</p>
     <p v-else-if="!rows.length" class="art-hint">
-      {{ traceFilter || statusFilter ? '没有符合条件的运行' : '还没有跑过 Agent 指令' }}
+      {{ props.traceFilter || props.statusFilter ? '没有符合条件的运行' : '还没有跑过 Agent 指令' }}
     </p>
 
     <div v-else class="art-table-wrap">
@@ -223,29 +207,7 @@ watch(() => props.focusSeq, () => {
   min-height: 0;
   overflow: hidden;
 }
-.art-filters {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-8);
-  flex-shrink: 0;
-  margin: var(--spacing-12) var(--spacing-16) 0;
-  padding: var(--spacing-10) var(--spacing-12);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-}
-.art-filters select,
-.art-filters input {
-  background: var(--bg-input);
-  border: 1px solid var(--border-default);
-  color: var(--text-primary);
-  border-radius: var(--radius-sm);
-  padding: var(--spacing-4) var(--spacing-8);
-  font-size: 0.9231rem;
-}
-.art-filters input { flex: 1; max-width: 240px; }
-.art-filters input.trace-input { font-family: var(--font-mono); }
-.art-count { margin-left: auto; font-size: 0.8462rem; color: var(--text-tertiary) }
+/* 筛选条（.art-filters/.art-count）已随上提迁往 AuditView 页头样式 */
 .art-error { font-size: 0.9231rem; color: var(--danger-text); padding: var(--spacing-10) var(--spacing-16) }
 .art-hint { font-size: 0.9231rem; color: var(--text-tertiary); padding: var(--spacing-14) var(--spacing-16) }
 .art-table-wrap {

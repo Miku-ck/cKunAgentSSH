@@ -1,7 +1,6 @@
 <template>
   <div class="kgp">
     <header class="kgp-head">
-      <span class="kgp-mark" aria-hidden="true"></span>
       <h2 class="kgp-name">知识图谱</h2>
       <span class="kgp-count">{{ countLabel }}</span>
       <!-- 画布控件并入页头一行：工具条曾浮在画布右上角，与页头叠成两排；现在归拢到页头右侧 -->
@@ -359,37 +358,10 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: var(--spacing-8);
-  padding: var(--spacing-12) var(--spacing-16);
+  height: var(--page-head-h);
+  padding: 0 var(--spacing-16);
   border-bottom: 1px solid var(--divider-primary);
-}
-
-/* 与知识库抽屉同一枚「朱丝栏缩影」：一根朱线 + 三道横格 —— 两页共用一个身份标记 */
-.kgp-mark {
-  position: relative;
-  flex: none;
-  width: 0.875rem;
-  height: 1.125rem;
-}
-.kgp-mark::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--kb-zhu);
-}
-.kgp-mark::after {
-  content: '';
-  position: absolute;
-  left: 5px;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  background:
-    linear-gradient(var(--border-default), var(--border-default)) 0 20% / 100% 1px no-repeat,
-    linear-gradient(var(--border-default), var(--border-default)) 0 60% / 100% 1px no-repeat,
-    linear-gradient(var(--border-default), var(--border-default)) 0 100% / 100% 1px no-repeat;
+  flex-shrink: 0;
 }
 
 .kgp-name {
@@ -422,7 +394,7 @@ onUnmounted(() => {
 
 .kgp-filter-input {
   width: 180px;
-  height: 26px;
+  height: var(--control-h);
   padding: 0 var(--spacing-8);
   background: var(--bg-input);
   border: 1px solid var(--border-default);
@@ -573,7 +545,7 @@ onUnmounted(() => {
 
 /* 视图模式下拉：控件底与输入框同材质、宽高对齐页头一排；当前模式是信息，用主文字色 */
 .kgp-mode {
-  height: 26px;
+  height: var(--control-h);
   padding: 0 var(--spacing-8);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
@@ -595,8 +567,8 @@ onUnmounted(() => {
 /* 显示设置的图标按钮：与 .btn 同高的方形幽灵钮，开启态描边主色 */
 .kgp-settings-btn {
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: var(--control-h);
+  height: var(--control-h);
   display: flex;
   align-items: center;
   justify-content: center;

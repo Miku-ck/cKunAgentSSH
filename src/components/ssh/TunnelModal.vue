@@ -351,7 +351,7 @@ async function save(): Promise<void> {
 .mini {
   font-family: var(--font-mono);
   font-size: 0.7692rem;
-  font-weight: 700;
+  font-weight: 600;
   padding: 1px 5px;
   border-radius: var(--radius-sm);
 }

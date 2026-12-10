@@ -180,8 +180,8 @@ onUnmounted(() => {
 
 .kgs-close {
   margin-left: auto;
-  width: 22px;
-  height: 22px;
+  width: var(--control-h-xs);
+  height: var(--control-h-xs);
   display: flex;
   align-items: center;
   justify-content: center;

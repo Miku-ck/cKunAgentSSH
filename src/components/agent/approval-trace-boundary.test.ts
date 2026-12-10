@@ -116,15 +116,15 @@ describe('运维轨迹页按 run_id 直达', () => {
     expect(sshView).toContain(':focus-seq="auditEntry?.seq"')
   })
 
-  it('从轨迹 tab 进入时清掉上一次直达的筛选', () => {
+  it('从轨迹 tab 进入时清掉上一次直达的筛选（筛选上提后由页头负责）', () => {
     expect(navSource).toContain("runId: ''")
-    expect(runsTable).toMatch(/else\s*\{\s*traceFilter\.value = ''\s*expanded\.value = ''/)
+    expect(auditView).toMatch(/else\s*\{\s*runTrace\.value = ''/)
   })
 
-  it('轨迹页切到运行列表分段，表格预填筛选并展开该 run', () => {
+  it('轨迹页切到运行列表分段，页头预填筛选、表格展开该 run', () => {
     expect(auditView).toContain("segment.value = 'runs'")
-    expect(runsTable).toContain('traceFilter.value = props.focusRunId')
-    expect(runsTable).toContain('expanded.value = props.focusRunId')
+    expect(auditView).toContain('runTrace.value = props.focusRunId')
+    expect(runsTable).toMatch(/expanded\.value = props\.focusRunId \?\? ''/)
   })
 
   it('展开行回放工具调用时间线，不再写「明细已隐藏」', () => {

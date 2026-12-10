@@ -2,7 +2,7 @@
  * spec-tokens.css —— 24 栅格规范设计令牌层
  *
  * 本文件是「24 栅格规则」UI 规范（用户提供）的令牌实现，只保留**有真实消费方**的
- * 令牌：button.css 的规范按钮配色 / 控件高度，grid.css 的栅格间距。
+ * 令牌：button.css 的规范按钮配色 / 控件高度，间距令牌。
  *
  * 命名空间隔离的原因：variables.css 是深色主题为主的多主题系统，
  * 规范中的 #333333 主文字 / #E4E7ED 边框是为浅色背景设计的。
@@ -14,7 +14,7 @@
  * button.css 的 :focus-visible 用了一次 —— 切强调色时按钮跟着变、焦点描边
  * 扒着 #0078d4 不放，同一屏两套「主色」。同值两套名字迟早漂移，别开这个头。
  *
- * 维护约定：新增令牌必须同时有消费方（button.css / grid.css）。
+ * 维护约定：新增令牌必须同时有消费方（button.css 等）。
  * 本文件曾有一批 --color-text-* / --radius-spec-* / --shadow-spec / --border-* /
  * --color-disabled-* / --breakpoint-* / --grid-cols 令牌，全部随之退役 ——
  * 留着无消费方的令牌，下次改值时不会有任何一处渲染变化，只会让下一个人
@@ -27,13 +27,12 @@
      主色走 --accent-primary（随强调色变），中性色随主题走 --text-* / --border-*。 */
   --color-danger: #c71a1a;
 
-  /* ── 栅格间距（规范原文）──
+  /* ── 间距（规范原文）──
      规范原文：Gutter 12 / Margin 16 / Padding 16 / Spacing 12。
      项目 variables.css 已有同值的 --spacing-12 / --spacing-16 偶数刻度。
      别名接回而不是新写一个同值常量：两套名字并存时，改了一套另一套不知道，
      下一个人看到「规范间距」以为改这里生效，实际只影响一部分消费点。
-     gutter 由 grid.css 栅格骨架读取；padding/spacing 由 button.css 等读取。 */
-  --gutter: var(--spacing-12);
+     gutter 不再立别名 —— 栅格骨架已退役，消费点直接读 --spacing-12。 */
   --padding: var(--spacing-16);
   --spacing: var(--spacing-12);
 

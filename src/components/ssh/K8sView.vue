@@ -517,7 +517,7 @@ watch(() => props.active, (a) => {
 .head-spacer { flex: 1; }
 .conn-right { display: flex; align-items: center; gap: var(--spacing-10); flex-shrink: 0; }
 .host-sel {
-  height: 26px; padding: 0 var(--spacing-8); max-width: 200px;
+  height: var(--control-h); padding: 0 var(--spacing-8); max-width: 200px;
   background: var(--bg-input); border: 1px solid var(--border-input); border-radius: var(--radius-md);
   color: var(--text-primary); font-size: 0.9231rem; font-family: inherit; cursor: pointer;
 }
@@ -532,14 +532,15 @@ watch(() => props.active, (a) => {
 /* 工具条 */
 .toolbar {
   display: flex; align-items: center; gap: var(--spacing-10);
-  padding: var(--spacing-10) var(--spacing-16);
+  height: var(--page-head-h);
+  padding: 0 var(--spacing-16);
   border-bottom: 1px solid var(--divider-primary); flex-shrink: 0;
 }
 .seg { display: inline-flex; background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--spacing-2); gap: var(--spacing-2); }
 /* 分段控件是纯按钮：键盘焦点用内嵌柔光，不画硬描边 */
 .seg-btn:focus-visible { outline: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 55%, transparent); }
 .search {
-  display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 var(--spacing-10); width: 210px;
+  display: inline-flex; align-items: center; gap: 7px; height: var(--control-h); padding: 0 var(--spacing-10); width: 210px;
   background: var(--bg-input); border: 1px solid var(--border-input); border-radius: var(--radius-md); color: var(--text-tertiary);
 }
 .search input { background: transparent; border: none; color: var(--text-primary); font-size: 0.9231rem; flex: 1; }

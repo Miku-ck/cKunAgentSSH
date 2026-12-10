@@ -13,16 +13,6 @@
       </div>
     </div>
 
-    <!-- 工具栏：两类连接共用一条搜索，类型由行内徽标区分。
-         24 栅格：搜索框 xs 铺满 → sm 半屏 → md 8 列 → lg/xl 6 列。 -->
-    <div class="rm-toolbar">
-      <div class="grid-row">
-        <div class="grid-col col-24 col-sm-12 col-md-8 col-lg-6 col-xl-6 rm-search">
-          <input v-model="searchText" placeholder="搜索名称/主机/用户名/备注..." />
-        </div>
-      </div>
-    </div>
-
     <!-- 列表：SSH 连接与 TLS 网关混排成一张表，类型由行内徽标区分 -->
     <div class="rm-list">
       <!-- 表头 (列名可点击排序) -->
@@ -156,7 +146,7 @@ import GatewayRow from './GatewayRow.vue'
 import NewConnectionDialog from './NewConnectionDialog.vue'
 import GatewayDialogs from './GatewayDialogs.vue'
 import BulkCommandModal from './BulkCommandModal.vue'
-import { connNote, useSSHStore } from '@/stores/ssh'
+import { useSSHStore } from '@/stores/ssh'
 import { menuLeft, menuTop } from '@/utils/menu'
 import type { SSHConnection } from '@/stores/ssh'
 import { useAccessStore } from '@/stores/access'
@@ -211,10 +201,6 @@ const { confirm } = useConfirm()
 const showBulkModal = ref(false)
 const remoteSessionCount = computed(() => store.sessions.filter(s => s.type === 'remote').length)
 
-const searchText = ref('')
-const debouncedSearch = ref('')
-let searchTimer: ReturnType<typeof setTimeout> | null = null
-
 // 行内「最近连接」是相对时间，需要一个会动的基准；整张表共用一个定时器
 // （与 SchedulesView 的下次执行倒计时同套路），随卸载清理。
 const nowTick = ref(Date.now())
@@ -226,39 +212,10 @@ function setSort(key: 'recent' | 'name' | 'created') {
   sortKey.value = key
 }
 
-// 搜索防抖
-watch(searchText, () => {
-  if (searchTimer) clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    debouncedSearch.value = searchText.value
-  }, 200)
-})
-
-const hasFilter = computed(() => debouncedSearch.value.trim() !== '')
-
-/** 搜索命中的 SSH 记录：与网关共用一条搜索词，但批量选择只认 SSH */
-function sshMatches(c: SSHConnection, q: string): boolean {
-  if (!q) return true
-  const note = connNote(c)
-  return c.name.toLowerCase().includes(q) ||
-    c.host.toLowerCase().includes(q) ||
-    c.username.toLowerCase().includes(q) ||
-    note.toLowerCase().includes(q)
-}
-
-function gatewayMatches(gw: GatewayRecord, q: string): boolean {
-  if (!q) return true
-  return gw.name.toLowerCase().includes(q) ||
-    gw.host.toLowerCase().includes(q) ||
-    gw.user.toLowerCase().includes(q)
-}
-
 const filteredRows = computed<ConnectionRowItem[]>(() => {
-  const q = debouncedSearch.value.toLowerCase().trim()
   const rows: ConnectionRowItem[] = []
 
   for (const c of store.connections) {
-    if (!sshMatches(c, q)) continue
     rows.push({
       kind: 'ssh',
       key: `ssh-${c.id}`,
@@ -270,7 +227,6 @@ const filteredRows = computed<ConnectionRowItem[]>(() => {
   }
 
   for (const gw of accessStore.gateways) {
-    if (!gatewayMatches(gw, q)) continue
     rows.push({
       kind: 'gateway',
       key: `gw-${gw.id}`,
@@ -304,13 +260,12 @@ const filteredConnections = computed<SSHConnection[]>(() =>
 )
 
 const emptyText = computed(() => {
-  if (hasFilter.value) return '没有匹配的连接'
   // 列表空但网关没读到：说破，别把「没读到」洗成「还没有」
   if (!accessStore.loaded) return '没读到网关列表'
   return '还没有远程连接'
 })
 
-// 列表收窄后剪掉看不见的选中项：搜索/排序变化会让 selectedIds 残留已不在列表里的
+// 排序变化会让 selectedIds 残留已不在列表里的
 // 连接，而「已选 N 项」与批量删除都按 selectedIds 走 —— 用户删的是当前界面根本
 // 看不到的连接。
 watch(filteredConnections, conns => {
@@ -537,11 +492,6 @@ function handleMenuAction(action: string) {
 }
 
 onUnmounted(() => {
-  // C33 修复：卸载时清理搜索防抖定时器（原实现残留，卸载后回调仍会写入 ref）
-  if (searchTimer) {
-    clearTimeout(searchTimer)
-    searchTimer = null
-  }
   clearInterval(relativeTick)
   if (dismissBound) {
     document.removeEventListener('mousedown', handleDocMouseDown)
@@ -587,46 +537,6 @@ onUnmounted(() => {
 }
 
 /* 工具栏 */
-.rm-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing);
-  padding: var(--spacing) var(--padding);
-  border-bottom: 1px solid var(--divider-primary);
-  flex-shrink: 0;
-  flex-wrap: wrap;
-}
-
-.rm-search {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing);
-  height: var(--control-h);
-  padding: 0 var(--padding);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  transition: border-color var(--transition-fast);
-}
-
-.rm-search:focus-within {
-  border-color: var(--accent-primary);
-}
-
-.rm-search input {
-  flex: 1;
-  border: none;
-  background: transparent;
-  color: var(--text-primary);
-  font-size: 0.9231rem;
-  font-family: var(--font-sans);
-  outline: none;
-  min-width: 0;
-}
-
-.rm-search input::placeholder {
-  color: var(--text-tertiary);
-}
-
 /* 列表 */
 .rm-list {
   flex: 1;

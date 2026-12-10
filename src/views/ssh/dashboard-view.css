@@ -118,7 +118,7 @@
 .dash-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--gutter);
+  gap: var(--spacing-12);
 }
 
 .card {

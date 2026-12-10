@@ -104,7 +104,7 @@
 /* ── 权限卡：配色与徽章 ── */
 .ap-perm { background: var(--bg-elevated); border-color: var(--card-perm-border); }
 .ap-perm-ttl { color: var(--card-perm-text); }
-.ap-risk { font-size: 0.8077rem; font-weight: 700; padding: var(--spacing-2) 9px; border-radius: var(--radius-pill); }
+.ap-risk { font-size: 0.8077rem; font-weight: 600; padding: var(--spacing-2) 9px; border-radius: var(--radius-pill); }
 .ap-risk.risk-moderate { background: var(--card-perm-border); color: var(--card-perm-text); }
 .ap-risk.risk-dangerous { background: var(--danger-bg); color: var(--danger-text); }
 /* 后端没说风险（缺字段/脏值）：授权档位已按 dangerous 收口，配色也必须跟着走 ——

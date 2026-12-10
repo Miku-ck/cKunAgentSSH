@@ -289,7 +289,7 @@
 
 .text-input {
   flex: 1;
-  height: 26px;
+  height: var(--control-h-sm);
   padding: 0 var(--spacing-8);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);

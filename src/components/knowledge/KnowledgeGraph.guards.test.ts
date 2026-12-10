@@ -113,7 +113,8 @@ describe('知识图谱渲染层的形状守卫', () => {
 
   it('渲染只有 SVG：GPU 全禁，canvas / WebGL 一个都不许出现', () => {
     for (const [file, src] of Object.entries(SOURCES)) {
-      expect(src.toLowerCase(), `${file} 里出现了 canvas / webgl`).not.toMatch(/canvas|webgl/)
+      // `--canvas-bg` 是背景令牌名，不是 GPU API —— 禁令只拦 canvas / WebGL 渲染调用
+      expect(src.toLowerCase(), `${file} 里出现了 canvas / webgl`).not.toMatch(/canvas(?!-bg)|webgl/)
     }
     expect(view).toMatch(/<svg\b/)
     expect(view).toMatch(/<line\b/)
@@ -395,8 +396,8 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(radial).toMatch(/function focusNode/)
     // 左下角提示小字的口径对第三种视图同样适用：不许带提示区
     expect(radial).not.toMatch(/kgr-hints/)
-    // 径向树只画 SVG：GPU 全禁，canvas / webgl 不许出现
-    expect(radial.toLowerCase()).not.toMatch(/canvas|webgl/)
+    // 径向树只画 SVG：GPU 全禁，canvas / webgl 不许出现（背景令牌名 --canvas-bg 除外）
+    expect(radial.toLowerCase()).not.toMatch(/canvas(?!-bg)|webgl/)
     // 筛选复用 composable 的 matchedIds，不在组件里重写匹配判据
     expect(radial).toMatch(/matchedIds\.value/)
     expect(radial).not.toMatch(/filterText\.trim\(\)/)

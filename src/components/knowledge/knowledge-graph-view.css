@@ -7,14 +7,9 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  /* 画布底：--bg-base 上叠彩色星云，全部由强调色 color-mix 派生（不新增背景层级，主题自动适配） */
-  background:
-    radial-gradient(circle at 16% 84%, color-mix(in srgb, var(--accent-orange) 22%, transparent), transparent 46%),
-    radial-gradient(circle at 82% 10%, color-mix(in srgb, var(--accent-purple) 20%, transparent), transparent 52%),
-    radial-gradient(circle at 58% 62%, color-mix(in srgb, var(--accent-cyan) 16%, transparent), transparent 50%),
-    radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--accent-red) 14%, transparent), transparent 44%),
-    radial-gradient(circle at 90% 72%, color-mix(in srgb, var(--accent-yellow) 14%, transparent), transparent 46%),
-    var(--bg-base);
+  /* 页面背景只读统一画布底令牌，组件不得自绘渐变底
+     （2026-12 收口，见 DESIGN.md 背景条；字面量避开 GPU 禁令词）。 */
+  background: var(--canvas-bg);
 }
 
 .kgv-stage {

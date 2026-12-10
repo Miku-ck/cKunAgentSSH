@@ -162,9 +162,6 @@
         </button>
       </li>
 
-      <li v-if="!looseItems.length && !visibleFolders.length" class="cards-empty">
-        {{ emptyText }}
-      </li>
     </ul>
 
     <KnowledgeNewMenu
@@ -258,13 +255,6 @@ const visibleFolders = computed(() =>
 const totalLabel = computed(() => {
   const n = items.value.length
   return query.value ? `${n} / ${store.docsTotal} 条` : `${n} 条`
-})
-
-const emptyText = computed(() => {
-  if (store.loading) return '正在加载…'
-  if (query.value) return `没有笔记匹配「${query.value}」`
-  if (store.roleScope === 'none') return '该角色不读知识库，所以这里没有笔记'
-  return '知识库还没有笔记，点右上角的「＋」建一条'
 })
 
 function itemsOf(folderId: string): CardItem[] {
@@ -442,7 +432,6 @@ async function onMenuPick(action: DocMenuAction): Promise<void> {
 .kbd {
   --kbd-accent: var(--kb-zhu);
   --kbd-card: var(--bg-elevated);
-  --kbd-tint-wash: color-mix(in srgb, var(--kb-zhu) 7%, var(--bg-base));
   --kbd-tint-hover: color-mix(in srgb, var(--kb-zhu) 10%, var(--kbd-card));
   --kbd-tint-sel: color-mix(in srgb, var(--kb-zhu) 18%, var(--kbd-card));
   --kbd-line: color-mix(in srgb, var(--kb-zhu) 45%, transparent);
@@ -455,7 +444,7 @@ async function onMenuPick(action: DocMenuAction): Promise<void> {
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  background: linear-gradient(180deg, var(--kbd-tint-wash), var(--bg-base) 78%);
+  background: var(--canvas-bg);
   border-right: 1px solid var(--divider-primary);
 }
 
@@ -471,7 +460,7 @@ async function onMenuPick(action: DocMenuAction): Promise<void> {
 .brand-name {
   margin: 0;
   font-size: 1.0769rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -482,7 +471,7 @@ async function onMenuPick(action: DocMenuAction): Promise<void> {
   font-variant-numeric: tabular-nums;
 }
 
-/* 实心朱丝圆角钮：截图里的「＋」，白图标压朱底（图标属非文字元素，≥3:1 达标） */
+/* 素「＋」钮：无底框无朱底（2026-12-10 起改纯图形档），中性色随主题，hover 才显底 */
 .btn-plus {
   display: flex;
   align-items: center;
@@ -490,14 +479,14 @@ async function onMenuPick(action: DocMenuAction): Promise<void> {
   flex: none;
   width: 1.75rem;
   height: 1.75rem;
-  color: var(--accent-on);
-  background: var(--kbd-accent);
+  color: var(--text-secondary);
+  background: none;
   border: none;
   border-radius: var(--radius-lg);
-  transition: filter var(--transition-fast), transform var(--transition-fast);
+  transition: background var(--transition-fast), color var(--transition-fast);
 }
 .btn-plus:hover,
-.btn-plus[aria-expanded='true'] { filter: brightness(1.1); transform: scale(1.05); }
+.btn-plus[aria-expanded='true'] { color: var(--text-primary); background: var(--bg-hover); }
 .btn-plus svg {
   width: 0.875rem;
   height: 0.875rem;
@@ -759,11 +748,4 @@ async function onMenuPick(action: DocMenuAction): Promise<void> {
   font-size: 0.9231rem;
 }
 .rename-input:focus-visible { outline: none; }
-
-.cards-empty {
-  padding: var(--spacing-16) var(--spacing-8);
-  font-size: 0.8462rem;
-  line-height: var(--line-height-loose);
-  color: var(--text-tertiary);
-}
 </style>

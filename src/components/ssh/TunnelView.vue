@@ -308,7 +308,7 @@ onUnmounted(() => {
 .badge {
   font-family: var(--font-mono);
   font-size: 0.8077rem;
-  font-weight: 700;
+  font-weight: 600;
   padding: 1px var(--spacing-6);
   border-radius: var(--radius-sm);
   flex: none;

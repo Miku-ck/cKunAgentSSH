@@ -1,18 +1,6 @@
 <template>
   <div class="runbook-panel">
-    <!-- 头部（结构对齐 SchedulesView .schedules-header） -->
-    <div class="rb-header">
-      <div class="rb-title">
-        <span>运维剧本</span>
-        <span class="rb-sub" v-if="items.length">共 {{ items.length }} 个剧本</span>
-      </div>
-      <div class="rb-actions">
-        <button class="btn btn-ghost" @click="load()" :disabled="loading">刷新</button>
-        <button class="btn btn-new" @click="openCreate">新增剧本</button>
-      </div>
-    </div>
-
-    <!-- 剧本卡片 -->
+    <!-- 剧本卡片（头部与「新增剧本」入口已上收 SchedulesView 入口分段行） -->
     <div v-if="items.length === 0 && !loading" class="empty-state">暂无运维剧本</div>
     <div v-if="items.length" class="rb-list">
       <div v-for="r in items" :key="r.id" class="rb-card">
@@ -503,6 +491,10 @@ onUnmounted(() => {
   for (const t of runPollTimers) clearInterval(t)
   runPollTimers.clear()
 })
+
+// 「新增剧本」入口收进了 SchedulesView 的入口分段行（与「新增任务」同位）：
+// 本面板不再自带头部，经 expose 把开表单的动作交给宿主触发。
+defineExpose({ openCreate })
 </script>
 
 <style scoped>
@@ -513,18 +505,6 @@ onUnmounted(() => {
   overflow: hidden;
   background: var(--canvas-bg);
 }
-.rb-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: var(--page-head-h);
-  padding: 0 var(--spacing-16);
-  border-bottom: 1px solid var(--divider-primary);
-  flex-shrink: 0;
-}
-.rb-title { display: flex; align-items: center; gap: var(--spacing-8); font-size: var(--page-title-size); font-weight: 600; color: var(--text-primary); font-family: var(--font-sans); }
-.rb-sub { font-size: 0.9231rem; color: var(--text-tertiary); font-weight: 400; }
-.rb-actions { display: flex; gap: var(--spacing-8); }
 
 .rb-list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: var(--spacing-10); padding: var(--spacing-12) var(--spacing-16) var(--spacing-16); }
 .rb-card {

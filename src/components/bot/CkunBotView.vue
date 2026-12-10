@@ -711,7 +711,8 @@ onUnmounted(() => { stopRemotePolling(); store.stopGenerating(); clearStaging() 
   --send-grad-hi: #ffffff; /* 发送钮渐变高光端：纯白，跨主题不变，改色只改这里 */
   height: 100%; display: flex; flex-direction: column; background: var(--canvas-bg); color: var(--text-primary); overflow: hidden;
 }
-.bot-header { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-16); padding: var(--spacing-20) var(--padding) var(--spacing-12); border-bottom: 1px solid var(--divider-primary); }
+/* 页头一行：与全站顶栏同高（--page-head-h），不再用大 padding 撑高 */
+.bot-header { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-16); height: var(--page-head-h); padding: 0 var(--spacing-16); border-bottom: 1px solid var(--divider-primary); }
 .brand { min-width: 0; display: flex; align-items: center; gap: var(--spacing-10); }
 /* 窄屏抽屉开关：默认不渲染（宽屏侧栏常驻），≤700px 才由媒体查询放出 */
 .sidebar-toggle { display: none; }
@@ -722,7 +723,6 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .bot-tabs button.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: var(--shadow-sm); }
 .chat-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
 .chat-sidebar { position: relative; min-height: 0; display: flex; flex-direction: column; padding: var(--spacing-16) var(--spacing-12); border-right: 1px solid var(--divider-primary); overflow: hidden; }
-.chat-sidebar::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 200px; background: radial-gradient(72% 100% at 50% 0%, color-mix(in srgb, var(--accent-primary) 10%, transparent), transparent 72%); pointer-events: none; }
 .chat-sidebar > * { position: relative; }
 .channel-switch { display: flex; gap: var(--spacing-2); margin: 0 0 var(--spacing-12); padding: 3px; border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: var(--bg-input); }
 .channel-switch button { flex: 1; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); padding: 5px 0; font-family: var(--font-spec); font-size: 1.0769rem; cursor: pointer; transition: color var(--transition-fast), background var(--transition-fast); }
@@ -752,7 +752,6 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .icon-button { flex: 0 0 auto; border: 0; background: transparent; color: var(--text-tertiary); cursor: pointer; padding: 5px var(--spacing-8); font-family: var(--font-spec); font-size: 1.3077rem; opacity: 0; transition: opacity var(--transition-fast), color var(--transition-fast); } .conversation:hover .icon-button, .conversation:focus-within .icon-button { opacity: 1; } .icon-button:hover { color: var(--danger-text); }
 @media (hover: none) { .icon-button { opacity: 1; } }
 .chat-main { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.chat-main::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 240px; background: radial-gradient(78% 100% at 50% 0%, color-mix(in srgb, var(--accent-primary) 14%, transparent), transparent 70%); pointer-events: none; }
 .chat-main > * { position: relative; }
 /* 标题栏与消息区、输入框共用同一个 760px 居中公式：三者必须对齐成同一列，否则宽屏下标题靠左 24px、气泡靠左 100px，视觉上是错位的。 */
 .chat-titlebar { display: flex; align-items: center; gap: var(--spacing-10); padding: var(--spacing-12) max(var(--spacing-24), calc((100% - 760px) / 2)) var(--spacing-8); }
@@ -864,7 +863,7 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 /* 窄屏（规范档 ≤768）：侧栏收成抽屉，点「会话」拉出，选完/点遮罩收起，聊天区拿满整行；头部内边距同步收一档。原来 850/700 两级散点已归并到这一档。 */
 @media (max-width: 767.98px) {
   .chat-layout { position: relative; grid-template-columns: minmax(0, 1fr); }
-  .bot-header { padding: var(--spacing-16); }
+  .bot-header { padding: 0 var(--spacing-16); }
   .chat-sidebar {
     position: absolute; top: 0; bottom: 0; left: 0; z-index: 6;
     width: min(78vw, 280px);

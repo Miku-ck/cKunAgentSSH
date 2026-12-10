@@ -43,7 +43,7 @@ cKunAgentSSH 前端（`src/`）的视觉 / 布局 / 交互 / 组件约定。**�
 
 位置：[src/styles/variables.css](src/styles/variables.css)（`:root` 深色默认，各主题块只覆盖差值）。
 
-**背景**：`--bg-base` 结构底 · `--bg-elevated` 唯一浮起层 · `--bg-input` 控件凹陷底 · `--bg-slider` 滑块轨道 · `--bg-terminal` 终端内容底（恒深）
+**背景**：`--bg-base` 结构底 · `--bg-elevated` 唯一浮起层 · `--bg-input` 控件凹陷底 · `--bg-slider` 滑块轨道 · `--bg-terminal` 终端内容底（恒深）。**页面级画布只读 `--canvas-bg`**（liquid 下即三色光斑 + 实色底），组件不得自绘渐变背景——2026-12 收口：知识图谱彩色星云、机器人页侧栏/主区顶部强调光、知识库抽屉渐隐均已删除，全部收敛到 `--canvas-bg`。
 > `--bg-x` 与 `--bg-x-solid` 必须同值；`[data-gradient="on"]` 从 `-solid` 派生半透明（必须引用 `-solid`，否则自引用失效变透明）。
 
 **文字**：`--text-primary` 正文 · `--text-secondary` 次要 · `--text-tertiary` 最弱（≥4.5:1，已按主题加深）
@@ -51,7 +51,7 @@ cKunAgentSSH 前端（`src/`）的视觉 / 布局 / 交互 / 组件约定。**�
 **形状**：`--radius-xs/sm/md/lg/xl` = 2/4/6/8/10px（手记 1/2/3/4/5px） · `--radius-pill` = 999px · `--shadow-sm/lg` · `--transition-fast` = 150ms
 **间距**：`--spacing-2/4/6/8/10/12/14/16/20/24` + 大留白 `--spacing-32/40/48`（px 绝对值，不随主题变；padding / margin / gap 专用）
 **字体**：`--font-sans` 正文 · `--font-mono` 命令/代码 · 行高七档 `--line-height-none/tight/snug/normal/relaxed/loose/pill` = 1 / 1.25 / 1.4 / 1.5 / 1.6 / 1.7 / 1.8（手记把 `normal` 放宽到 1.7）· `--font-display` 标题 · `--chat-font-size` 消息正文
-**布局**：`--titlebar-h` = 32px · `--tabbar-h` = 34px · 控件高度只读 `--control-h` / `--control-h-sm` / `--control-h-xs`（32 / 28 / 24，按钮与输入框同档，≥1920 一起长高）；图标方块、表格行高、状态条这类版面尺寸不进档，照写 px。
+**布局**：`--titlebar-h` = 32px · `--tabbar-h` = 34px · 控件高度只读 `--control-h` / `--control-h-sm` / `--control-h-xs`（32 / 28 / 24，按钮与输入框同档；只有标准档在 ≥1920 重定义为 xl=32，两个紧凑档不随断点长高）；图标方块、表格行高、状态条这类版面尺寸不进档，照写 px。18–22px 的嵌入式超小钮是与输入框/页签同排对齐的豁免档（`bm-trigger`、行内 `act` 等），不再向别处扩散。
 **强调色**：`--accent-primary` / `--accent-primary-rgb` 单一事实源 · `--accent-on` 压强调色底的前景 · `--accent-cyan` 命令行/代码 · `--accent-indigo*` 聊天强调 · `--accent-green` / `--accent-orange` 落点选中记号与空状态
 **语义**：`--status-info/success/warn/error/debug-*`、`--status-tag-*` · `--card-perm-*`/`--card-warn-border` 权限卡 · `--danger-bg/-border/-text` 危险 · `--metric-cool/warm/hot` 监控（<60 绿 / 60–80 黄 / >80 红） · `--tint-l/r/d` 隧道徽标
 **知识库笺纸**（`components/knowledge/` 专用）：`--kb-zhu` 朱丝（当前卡片脊 / 高亮 / 主操作）· `--kb-teng` 藤紫（AI 参与）· `--kb-row` 版式节奏单位（缩进档 / 标题行高的基准；早期稿纸横格与朱丝竖栏装饰已按「干净版」清理，行高仍以它为节奏）· `--kb-font-kai` 楷体字族。笺纸与抽屉复用两级背景与 `--text-*`，这四枚只补主题无关的身份；朱丝/藤紫按底色深浅换档（暗底提亮、浅底用原色）：`:root` 深色一档，浅色三主题 light / atelier / liquid 各覆盖一次。
@@ -109,7 +109,7 @@ App.vue (flex column, 100vh)
 **按钮** [button.css](src/styles/button.css)：底座 `.btn`（24px / `0 10px` / 4px / 400 字重）。
 **凡带文字标签的操作按钮一律有底**：底座材质 `--bg-input`（控件皮肤），悬停抬到 `color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input))`、按下 70%（两不透明令牌混合，跨表面方向恒定）；语义只用字色与描边表达。**豁免档**保持透明底、靠 hover 显现：纯图标控件（`.icon-btn`/`.pane-btn`/`.act`/关闭 ×）、chip（`.hcc-*`/`.bulk-quick-btn`）、文字链接（`.link-btn`/`.mem-lnk`/`.ft-retry` 等）、菜单项、平台 chrome（标题栏/窗口键）、色板、折叠开关。新写组件按钮不得再出现透明底。
 `.btn-outline` 描边底座（`--bg-elevated` 卡面 + `--border-default` 墨线 + `--text-primary`）—— **弹窗动作按钮统一用它**，取消/关闭裸用，主操作叠 `.btn-primary`、危险操作叠 `.btn-danger` 只换描边与字色，形状永远一致；不要给弹窗另写一套按钮类。
-`.btn-primary` 业务主操作（主色文字 + 主色描边）· `.btn-danger` 不可逆（`--danger-bg` 危险底 + 危险文字 + 危险描边）· `.btn-ghost` 更弱（与底座同为控件底，仅字色弱一档）· `.btn-new` 实色主操作 · `.btn-sm` 紧凑（20px）。
+`.btn-primary` 业务主操作（主色文字 + 主色描边）· `.btn-danger` 不可逆（`--danger-bg` 危险底 + 危险文字 + 危险描边）· `.btn-ghost` 更弱（与底座同为控件底，仅字色弱一档）· `.btn-new` 实色主操作 · `.btn-sm` 紧凑（28px，规范小档）· `.btn-xs` 超紧凑（24px）。
 弹窗关闭钮统一用全局 `.modal-close`（button.css：24px 行内紧凑档、透明底 hover 显现），组件里只保留定位（如 `position:absolute` 钉角），不再各写一份尺寸 / 字号。
 状态：hover 抬档（见上）/ active 70% / disabled `opacity:.45`。**实心 CTA 只用于入口级主操作：新增类动作（`.btn-new`）与远程状态条的「连接远程」；同一条内的「断开远程」用 `.btn-danger` 危险实底与之对偶。其余按钮的强调反馈走「字色 + 描边」或「底座上叠同色浅染」。**
 

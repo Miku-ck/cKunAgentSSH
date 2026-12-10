@@ -392,7 +392,7 @@ async function handleCancelTask() {
   align-items: center;
   justify-content: center;
   font-size: 0.7692rem;
-  font-weight: 700;
+  font-weight: 600;
   font-family: var(--font-mono);
   background: var(--bg-hover);
   color: var(--text-tertiary);

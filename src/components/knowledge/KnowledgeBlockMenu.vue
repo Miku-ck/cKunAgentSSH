@@ -395,7 +395,7 @@ function onKeydown(e: KeyboardEvent): void {
   background: transparent;
   border-radius: var(--radius-xs);
   font-size: 0.8462rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 .a-btn:hover { background: var(--bg-hover); }

@@ -89,7 +89,7 @@ const PAGE_ITEMS: Array<{ page: Exclude<NavPage, 'home'>; label: string; sub?: '
   { page: 'docker', label: '打开：Docker 管理' },
   { page: 'k8s', label: '打开：K8s 集群' },
   { page: 'git', sub: 'accel', label: '打开：Git 加速' },
-  { page: 'git', sub: 'repos', label: '打开：Git 源码管理' },
+  { page: 'git', sub: 'repos', label: '打开：Git 管理' },
   { page: 'audit', label: '打开：运维轨迹' },
   { page: 'bot', label: '打开：cKunBot 个人机器人' },
   { page: 'knowledge', label: '打开：知识库' },
