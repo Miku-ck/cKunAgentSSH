@@ -44,7 +44,7 @@ const imgAlt = computed(() => (failed.value ? '图片加载失败' : '预览图�
 .chat-lightbox-dialog { position: relative; outline: none; }
 .chat-lightbox-dialog img { max-width: 88vw; max-height: 88vh; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); display: block; }
 /* 失败占位：给一个明确尺寸的卡，避免遮罩中央空荡荡只有一个关闭键 */
-.chat-lightbox-failed { padding: var(--padding) var(--spacing-20); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-elevated); color: var(--text-secondary); font-family: var(--font-spec); font-size: 14px; }
+.chat-lightbox-failed { padding: var(--padding) var(--spacing-20); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-elevated); color: var(--text-secondary); font-family: var(--font-spec); font-size: 1.0769rem; }
 /* 关闭键自带圆底：它压在图片上，而图片明暗不可预测（也不跟主题变），
    写死 #fff 会在浅色图上消失、在浅色主题的淡遮罩里也糊成一片。
    圆底读 --bg-elevated（唯一浮起层）、字读 --text-primary，任何主题下都 ≥4.5:1。 */
@@ -53,7 +53,7 @@ const imgAlt = computed(() => (failed.value ? '图片加载失败' : '预览图�
   width: 28px; height: 28px; display: grid; place-items: center;
   border: 1px solid var(--border-subtle); border-radius: 50%;
   background: var(--bg-elevated); color: var(--text-primary);
-  font-size: 1.25rem; line-height: 1; cursor: pointer;
+  font-size: 1.2308rem; line-height: var(--line-height-none); cursor: pointer;
   transition: color var(--transition-fast), background var(--transition-fast);
 }
 .chat-lightbox-close:hover { background: var(--bg-hover); color: var(--text-primary); }

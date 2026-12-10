@@ -48,6 +48,7 @@ const INTEGRATED = [
   'components/ssh/git/GitRepoDetailPanel.vue',
   'components/ssh/GatewayDialogs.vue',
   'components/knowledge/KnowledgeEntityPanel.vue',
+  'components/knowledge/KnowledgeDocPanel.vue',
   'components/knowledge/KnowledgeImportDialog.vue',
 ]
 

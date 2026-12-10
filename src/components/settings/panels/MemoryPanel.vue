@@ -114,7 +114,7 @@ onMounted(() => {
   margin: var(--spacing-8) 0 0;
   font-size: 0.8846rem;
   color: var(--text-tertiary);
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
 }
 .manage-btn {
   padding: var(--spacing-4) var(--spacing-10);

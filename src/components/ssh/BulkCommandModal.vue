@@ -402,15 +402,15 @@ watch(remoteSessions, (sessions) => {
   z-index: var(--z-dialog-pop);
 }
 .bulk-modal {
-  width: 860px;
-  max-width: 94vw;
+  /* 弹性宽度：860 是舒适上限，94vw 兜住窄窗口（窗口下限 960 不触发） */
+  width: min(860px, 94vw);
   max-height: 86vh;
   display: flex;
   flex-direction: column;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: var(--spacing-16) 18px;
+  padding: var(--spacing-16) var(--padding);
   /* 容器只是初始焦点落点（tabindex=-1），描边交给里面的控件 */
   outline: none;
 }
@@ -435,7 +435,7 @@ watch(remoteSessions, (sessions) => {
   color: var(--text-tertiary);
   font-size: 1.5385rem;
   cursor: pointer;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 .bulk-close:hover { color: var(--text-primary); }
 
@@ -453,13 +453,14 @@ watch(remoteSessions, (sessions) => {
   resize: vertical;
 }
 .bulk-quick { display: flex; gap: var(--spacing-6); flex-wrap: wrap; }
+/* 快捷片段钮带文字标签，底座走控件底（--bg-input）；虚线描边保留「插入片段」语义 */
 .bulk-quick-btn {
   font-size: 0.8462rem;
   font-family: var(--font-mono);
   padding: 3px var(--spacing-8);
   border-radius: var(--radius-md);
   border: 1px dashed var(--border-subtle);
-  background: transparent;
+  background: var(--bg-input);
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -483,7 +484,7 @@ watch(remoteSessions, (sessions) => {
 .bulk-footer { display: flex; justify-content: flex-end; gap: var(--spacing-8); margin-top: var(--spacing-14); }
 
 
-.bulk-running { padding: 30px 0; display: flex; flex-direction: column; gap: var(--spacing-10); align-items: center; }
+.bulk-running { padding: var(--spacing-32) 0; display: flex; flex-direction: column; gap: var(--spacing-10); align-items: center; }
 .bulk-progress-bar {
   width: 60%;
   height: 4px;
@@ -521,7 +522,7 @@ watch(remoteSessions, (sessions) => {
   gap: var(--spacing-8);
   padding: var(--spacing-6) var(--spacing-10);
   background: var(--bg-hover);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .col-name { font-size: 0.9231rem; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .col-badge {
@@ -540,7 +541,7 @@ watch(remoteSessions, (sessions) => {
   margin: 0;
   padding: var(--spacing-8) var(--spacing-10);
   font-size: 0.8462rem;
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
   color: var(--text-secondary);
   white-space: pre-wrap;
   word-break: break-all;
@@ -548,7 +549,6 @@ watch(remoteSessions, (sessions) => {
   flex: 1;
   max-height: 300px;
 }
-.mono { font-family: var(--font-mono); }
 
 .bulk-diff {
   border: 1px solid var(--border-subtle);
@@ -563,7 +563,7 @@ watch(remoteSessions, (sessions) => {
   gap: var(--spacing-8);
   padding: 1px var(--spacing-12);
   font-size: 0.9231rem;
-  line-height: 1.6;
+  line-height: var(--line-height-relaxed);
 }
 .diff-marker { width: 12px; flex-shrink: 0; color: var(--accent-orange); }
 .diff-text { color: var(--text-secondary); word-break: break-all; }
@@ -578,5 +578,5 @@ watch(remoteSessions, (sessions) => {
 }
 .bulk-diff-line.inconsistent { background: color-mix(in srgb, var(--accent-orange) 7%, transparent); }
 .bulk-diff-line.inconsistent .diff-text { color: var(--accent-orange); }
-.bulk-empty { padding: 30px 0; text-align: center; color: var(--text-tertiary); font-size: 0.9231rem; }
+.bulk-empty { padding: var(--spacing-32) 0; text-align: center; color: var(--text-tertiary); font-size: 0.9231rem; }
 </style>

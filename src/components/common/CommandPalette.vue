@@ -265,7 +265,7 @@ function onKeydown(e: KeyboardEvent): void {
   height: 40px;
   padding: 0 var(--spacing-14);
   border: none;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   background: transparent;
   color: var(--text-primary);
   font-size: 1rem;
@@ -285,7 +285,7 @@ function onKeydown(e: KeyboardEvent): void {
 }
 
 .palette-empty {
-  padding: 18px 0;
+  padding: var(--padding) 0;
   text-align: center;
   font-size: 0.9231rem;
   color: var(--text-tertiary);
@@ -344,7 +344,7 @@ function onKeydown(e: KeyboardEvent): void {
   display: flex;
   gap: var(--spacing-14);
   padding: var(--spacing-6) var(--spacing-12);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
   font-size: 0.8462rem;
   color: var(--text-tertiary);
   flex-shrink: 0;

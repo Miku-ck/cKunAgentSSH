@@ -201,7 +201,7 @@ onMounted(load)
 <style scoped>
 .row-detail pre {
   margin: 0; max-height: 240px; overflow-y: auto;
-  font-family: var(--font-mono); font-size: 0.8462rem; line-height: 1.5;
+  font-family: var(--font-mono); font-size: 0.8462rem; line-height: var(--line-height-normal);
   color: var(--text-secondary); white-space: pre-wrap; word-break: break-word;
 }
 </style>

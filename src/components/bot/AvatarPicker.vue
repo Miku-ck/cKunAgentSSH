@@ -102,7 +102,7 @@ async function pickFile(event: Event) {
 .avatar-picker-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--spacing-8); }
 .avatar-picker-actions { display: flex; gap: var(--spacing-8); align-items: center; flex-wrap: wrap; }
 /* 可交互的复选框标签不按 10px 读：它是要点的东西，不是批注 */
-.keep-gallery { display: flex; align-items: center; gap: var(--spacing-4); color: var(--text-secondary); font-family: var(--font-spec); font-size: 13px; cursor: pointer; }
+.keep-gallery { display: flex; align-items: center; gap: var(--spacing-4); color: var(--text-secondary); font-family: var(--font-spec); font-size: 1rem; cursor: pointer; }
 .avatar-file { display: none; }
 .form-error { color: var(--danger-text); font-family: var(--font-spec); font-size: 0.8462rem; }
 .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: var(--spacing-6); margin-top: var(--spacing-4); }

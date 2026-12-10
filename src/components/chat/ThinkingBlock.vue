@@ -81,10 +81,10 @@ watch(initialOpen, (v) => { open.value = v })
 }
 
 .reasoning-content {
-  padding: var(--spacing-8) 0 var(--spacing-8) 18px;
+  padding: var(--spacing-8) 0 var(--spacing-8) var(--padding);
   color: var(--text-secondary);
   font-size: 0.9231rem;
-  line-height: 1.6;
+  line-height: var(--line-height-relaxed);
 }
 
 .reasoning-raw {
@@ -92,7 +92,7 @@ watch(initialOpen, (v) => { open.value = v })
   padding: 0;
   font-family: var(--font-sans);
   font-size: 0.9231rem;
-  line-height: 1.6;
+  line-height: var(--line-height-relaxed);
   color: var(--text-secondary);
   white-space: pre-wrap;
   word-break: break-word;

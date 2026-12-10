@@ -68,51 +68,14 @@ const TERMINAL_BASE: ITheme = {
   brightWhite: '#f0f6fc',
 }
 
-export type ResolvedTheme = Exclude<Theme, 'system'>
-
-/** system 主题的运行时解析：浏览器读媒体查询，node（测试环境无 matchMedia）回落 dark */
-export function resolveThemeName(theme: Theme): ResolvedTheme {
-  if (theme !== 'system') return theme
-  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) return 'dark'
-  return 'dark'
-}
-
 /**
  * 每主题一套 ANSI 16 色：终端底恒深（--bg-terminal 契约不动），只调色相温度。
  * dark/light 共用基线（中性界面不配色偏）；未列的键继承基线。
  * 守卫：use-terminal-config.test.ts 钉住键完整性、对比度与 dark/light 基线。
  */
-export const TERMINAL_THEMES: Record<ResolvedTheme, ITheme> = {
+export const TERMINAL_THEMES: Record<Theme, ITheme> = {
   dark: TERMINAL_BASE,
   light: TERMINAL_BASE,
-  'blue-screen': {
-    ...TERMINAL_BASE,
-    blue: '#6cb6ff', brightBlue: '#8ecbff',
-    cyan: '#4fd8e0', brightCyan: '#76e4ea',
-    magenta: '#c8a1ff', green: '#56d364',
-  },
-  forest: {
-    ...TERMINAL_BASE,
-    red: '#ff6a55', green: '#7ed491', brightGreen: '#97e3a8',
-    yellow: '#e0c060', blue: '#82aaff', cyan: '#4fd6be',
-  },
-  mint: {
-    ...TERMINAL_BASE,
-    red: '#fb7185', green: '#6ee7b7', brightGreen: '#8ff0c8',
-    yellow: '#f0c674', blue: '#7dd3fc', magenta: '#c4b5fd',
-    cyan: '#5eead4', brightCyan: '#86f0e0',
-  },
-  bee: {
-    ...TERMINAL_BASE,
-    red: '#ff7a66', green: '#9ece6a', brightGreen: '#b5e085',
-    yellow: '#ffc777', brightYellow: '#ffd892',
-    blue: '#82aaff', cyan: '#7dcfff',
-  },
-  coral: {
-    ...TERMINAL_BASE,
-    red: '#ff8a7a', brightRed: '#ffa496', magenta: '#f0a6c0',
-    yellow: '#f0b866', green: '#a6d189', blue: '#8caaee', cyan: '#81c8be',
-  },
   atelier: {
     ...TERMINAL_BASE,
     foreground: '#e8e2d5', white: '#e8e2d5', brightWhite: '#f5efe2',
@@ -155,7 +118,7 @@ export function hexToRgba(hex: string, opacityPct: number): string {
 export function resolveTerminalTheme(): ITheme {
   const store = useSettingsStore()
   const a = store.settings.appearance
-  const palette = TERMINAL_THEMES[resolveThemeName(a.theme)]
+  const palette = TERMINAL_THEMES[a.theme]
   const accentHex = ACCENT_MAP[a.accent]?.hex
   const themed: ITheme = accentHex
     ? { ...palette, cursor: accentHex, selectionBackground: hexToRgba(accentHex, 35) }

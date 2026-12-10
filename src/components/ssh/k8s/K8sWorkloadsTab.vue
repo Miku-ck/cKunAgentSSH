@@ -18,7 +18,7 @@
       </thead>
       <tbody>
         <tr
-          v-for="w in rows" :key="workloadRowKey(w)"
+          v-for="w in visibleRows" :key="workloadRowKey(w)"
           :class="{ selected: selectedKey === workloadRowKey(w) }"
           tabindex="0"
           @click="emit('open', w)"
@@ -63,15 +63,21 @@
       </tbody>
     </table>
     <div v-else class="list-empty">{{ emptyText }}</div>
+    <ListRenderLimit v-if="rows.length > RENDER_LIMIT" :shown="RENDER_LIMIT" :total="rows.length" />
   </div>
 </template>
 
 <script setup lang="ts">
 // K8sWorkloadsTab.vue — 负载页签的纯视图。取数与动作下发都在 K8sView。
+import { computed } from 'vue'
 import { ACTION_CONSEQUENCE, SCALABLE_KINDS, shortKind, workloadRowKey, type K8sError, type WorkloadRow } from '@/stores/k8s-core'
 import { useK8sHost } from './context'
+import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 
-defineProps<{
+/** 与 SftpPane 同口径：超过 2000 行只画前 2000，尾部给截断提示 */
+const RENDER_LIMIT = 2000
+
+const props = defineProps<{
   rows: WorkloadRow[]
   error: K8sError | undefined
   selectedKey: string | null
@@ -84,6 +90,8 @@ const emit = defineEmits<{
   remove: [row: WorkloadRow]
 }>()
 const { busy } = useK8sHost()
+
+const visibleRows = computed(() => props.rows.slice(0, RENDER_LIMIT))
 
 const canRestart = (w: WorkloadRow): boolean => ['Deployment', 'StatefulSet', 'DaemonSet'].includes(w.kind)
 const canScale = (w: WorkloadRow): boolean => SCALABLE_KINDS.includes(shortKind(w.kind))

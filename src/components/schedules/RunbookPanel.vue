@@ -519,7 +519,7 @@ onUnmounted(() => {
   justify-content: space-between;
   height: var(--page-head-h);
   padding: 0 var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
 .rb-title { display: flex; align-items: center; gap: var(--spacing-8); font-size: var(--page-title-size); font-weight: 600; color: var(--text-primary); font-family: var(--font-sans); }
@@ -529,7 +529,7 @@ onUnmounted(() => {
 .rb-list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: var(--spacing-10); padding: var(--spacing-12) var(--spacing-16) var(--spacing-16); }
 .rb-card {
   border: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--accent-primary);
+  border-left: 2px solid var(--accent-primary);
   border-radius: var(--radius-lg);
   padding: var(--spacing-12) var(--spacing-14);
 }
@@ -543,7 +543,6 @@ onUnmounted(() => {
 .rb-card-meta { display: flex; flex-wrap: wrap; gap: var(--spacing-14); font-size: 0.9231rem; color: var(--text-secondary); margin-top: var(--spacing-8); overflow-wrap: anywhere; }
 .meta-item { text-align: left; }
 .meta-item b { color: var(--text-primary); font-weight: 600; }
-.mono { font-family: var(--font-mono); }
 .rb-card-body { margin-top: var(--spacing-8); font-size: 0.9231rem; }
 .rb-card-body .k { color: var(--text-tertiary); margin-bottom: var(--spacing-4); text-align: left; }
 .step-preview { margin: 0; padding-left: var(--spacing-20); color: var(--text-secondary); }

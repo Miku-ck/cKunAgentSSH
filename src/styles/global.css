@@ -151,8 +151,10 @@ body {
 }
 [data-theme="liquid"] .liquid-glass .liquid-control.energized {
   transform: scale(.94);
+  /* liquid 主题专有「激发」效果：内发光 --liquid-glow + 主题内阴影像状色。
+     不走 --shadow-sm/lg —— 那是全局两级语义，这里是液态玻璃的自持质感。 */
   box-shadow: 0 4px 12px rgba(30,41,59,0.14),
-    inset 0 0 10px var(--liquid-glow, rgba(255,255,255,0.70));
+    inset 0 0 10px var(--liquid-glow, rgba(255, 255, 255, 0.70));
 }
 /* 明暗翻转：小元素按背后底色切换深/浅；阴影随背景增减 */
 [data-theme="liquid"] .liquid-glass .liquid-glyph { font-weight: 600; }
@@ -235,3 +237,8 @@ input[type="range"]:focus-visible,
     animation-duration: 0s !important;
   }
 }
+
+/* ── 等宽工具类 ───────────────────────────────────────────────────────
+   原先 21 份逐字相同的 scoped 副本散在 19 个文件（同 .seg-btn/.icon-btn 的上提口径）。
+   组件里只保留 size/color/布局等修饰，字族一份到底。 */
+.mono { font-family: var(--font-mono); }

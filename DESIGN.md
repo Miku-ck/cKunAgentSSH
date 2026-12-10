@@ -9,8 +9,9 @@ cKunAgentSSH 前端（`src/`）的视觉 / 布局 / 交互 / 组件约定。**�
 
 **必须做**
 - 颜色一律走令牌 `var(--*)`；透明色用 `color-mix(in srgb, var(--token) N%, transparent)` 派生。
-- 间距一律走 `--spacing-*` 偶数刻度（2/4/6/8/10/12/14/16/20/24）；奇数值（1/3/5/7/9px）是光学微调，照写 px。
+- 间距一律走 `--spacing-*` 偶数刻度（2/4/6/8/10/12/14/16/20/24，大留白只有 32/40/48 三档）；奇数值（1/3/5/7/9px）是光学微调，照写 px。空状态、整页内缩这类大块留白只取 32/40/48，不再各写 26/28/30/34/50。组件级别名：`--gutter` = `--padding` = `--spacing` = 16px（见 `spec-tokens.css`）。**页面 / 面板的横向内缩统一取 `--padding`（16px 档）**，不再各写 18px。
 - 界面字号一律用 `rem` 跟随 `html { font-size }`（外观设置通过它缩放整壳）；消息正文仍读 `--chat-font-size`。
+- 字族只读令牌：正文 `--font-sans`、命令/代码 `--font-mono`、标题 `--font-display`（笺纸另配 `--kb-font-kai`）。行高只读七档阶梯 `--line-height-*`（none 1 / tight 1.25 / snug 1.4 / normal 1.5 / relaxed 1.6 / loose 1.7 / pill 1.8），组件里不写裸数字或 px（px 行高不随外观设置的 html 字号缩放；唯一例外是纯图标钮的 `line-height: 0`——压掉行盒的光学微调，须就地注释）。字重常规三档 400 / 500 / 600（表头名与面板标题统一 600，500 只留给次要强调）；**700 只有两处合法**——无底色、靠字重撑重量的强调件（首页意图 chip，用户 2026-11-23 指定）与笺纸 Markdown 标题。
 - 结构背景用 `--bg-base`，卡片/菜单/浮层用 `--bg-elevated`。**只有这两级**。弹窗是例外：所有 `role="dialog"`/`"alertdialog"`（灯箱除外）由 `global.css` 的语义选择器统一成 `--bg-base` 不透明卡面 + `--border-default` 墨线 + `--radius-lg` + `--shadow-lg`，组件里的分散材质声明会被 `!important` 压过；新增弹窗只管加 role，不要再各写一套背景。
 - 按钮用 `styles/button.css` 的 `.btn-*`；面板用 `settings-panel-base.css`；审批卡用 `approval-card.css`。
 - 空状态双向居中（容器 `flex:1` + 双向 flex center），单行文字说清「这里为什么是空的」。
@@ -46,14 +47,14 @@ cKunAgentSSH 前端（`src/`）的视觉 / 布局 / 交互 / 组件约定。**�
 > `--bg-x` 与 `--bg-x-solid` 必须同值；`[data-gradient="on"]` 从 `-solid` 派生半透明（必须引用 `-solid`，否则自引用失效变透明）。
 
 **文字**：`--text-primary` 正文 · `--text-secondary` 次要 · `--text-tertiary` 最弱（≥4.5:1，已按主题加深）
-**边框**：`--border-default` 可见描边 · `--border-subtle` 弱分隔 · `--divider-primary` 分隔线 · `--border-input` 输入框
+**边框（三级各司其职，不混用）**：`--border-default` 浮层墨线（弹窗 / 灯箱卡面轮廓）· `--border-subtle` 常规轮廓（面板 / 卡片 / 控件盒子的四周边）· `--divider-primary` 发丝分隔线（头尾横线、数据行间、侧栏竖缝，含虚线）· `--border-input` 输入框描边。**轮廓不许写 `--divider-primary`**（2026-12 收口：全站 1px 单边界统一到 divider，盒子轮廓留在 default/subtle 两级）。强调脊（引用块 / diff / 提示条 / 激活页签下划线）统一 `2px`，不再写 3px。
 **形状**：`--radius-xs/sm/md/lg/xl` = 2/4/6/8/10px（手记 1/2/3/4/5px） · `--radius-pill` = 999px · `--shadow-sm/lg` · `--transition-fast` = 150ms
-**间距**：`--spacing-2/4/6/8/10/12/14/16/20/24`（px 绝对值，不随主题变；padding / margin / gap 专用）
-**字体**：`--font-sans` 正文 · `--font-mono` 命令/代码 · `--line-height-normal` · `--font-display` 标题 · `--chat-font-size` 消息正文
-**布局**：`--titlebar-h` = 32px · `--tabbar-h` = 34px
-**强调色**：`--accent-primary` / `--accent-primary-rgb` 单一事实源 · `--accent-on` 压强调色底的前景 · `--accent-cyan` 命令行/代码 · `--accent-indigo*` 聊天强调 · `--accent-pink*` 目标 chip
+**间距**：`--spacing-2/4/6/8/10/12/14/16/20/24` + 大留白 `--spacing-32/40/48`（px 绝对值，不随主题变；padding / margin / gap 专用）
+**字体**：`--font-sans` 正文 · `--font-mono` 命令/代码 · 行高七档 `--line-height-none/tight/snug/normal/relaxed/loose/pill` = 1 / 1.25 / 1.4 / 1.5 / 1.6 / 1.7 / 1.8（手记把 `normal` 放宽到 1.7）· `--font-display` 标题 · `--chat-font-size` 消息正文
+**布局**：`--titlebar-h` = 32px · `--tabbar-h` = 34px · 控件高度只读 `--control-h` / `--control-h-sm` / `--control-h-xs`（32 / 28 / 24，按钮与输入框同档，≥1920 一起长高）；图标方块、表格行高、状态条这类版面尺寸不进档，照写 px。
+**强调色**：`--accent-primary` / `--accent-primary-rgb` 单一事实源 · `--accent-on` 压强调色底的前景 · `--accent-cyan` 命令行/代码 · `--accent-indigo*` 聊天强调 · `--accent-green` / `--accent-orange` 落点选中记号与空状态
 **语义**：`--status-info/success/warn/error/debug-*`、`--status-tag-*` · `--card-perm-*`/`--card-warn-border` 权限卡 · `--danger-bg/-border/-text` 危险 · `--metric-cool/warm/hot` 监控（<60 绿 / 60–80 黄 / >80 红） · `--tint-l/r/d` 隧道徽标
-**知识库笺纸**（`components/knowledge/` 专用）：`--kb-zhu` 朱丝（当前卡片脊 / 高亮 / 主操作）· `--kb-teng` 藤紫（AI 参与）· `--kb-row` 版式节奏单位（缩进档 / 标题行高的基准；早期稿纸横格与朱丝竖栏装饰已按「干净版」清理，行高仍以它为节奏）· `--kb-font-kai` 楷体字族。笺纸与抽屉复用两级背景与 `--text-*`，这四枚只补主题无关的身份；朱丝/藤紫按底色深浅换档（暗底提亮、浅底用原色），浅色三主题与五个暗色主题各覆盖一次。
+**知识库笺纸**（`components/knowledge/` 专用）：`--kb-zhu` 朱丝（当前卡片脊 / 高亮 / 主操作）· `--kb-teng` 藤紫（AI 参与）· `--kb-row` 版式节奏单位（缩进档 / 标题行高的基准；早期稿纸横格与朱丝竖栏装饰已按「干净版」清理，行高仍以它为节奏）· `--kb-font-kai` 楷体字族。笺纸与抽屉复用两级背景与 `--text-*`，这四枚只补主题无关的身份；朱丝/藤紫按底色深浅换档（暗底提亮、浅底用原色）：`:root` 深色一档，浅色三主题 light / atelier / liquid 各覆盖一次。
 
 **字号两套，别混**：界面基础字号 = `html { font-size }`（组件用 `rem` 跟随；13px 基准下 12px = 0.9231rem）；消息正文 = `--chat-font-size`。
 页面标题另走 `--page-title-size`（同样以 rem 定义，随基准缩放）。
@@ -62,7 +63,7 @@ cKunAgentSSH 前端（`src/`）的视觉 / 布局 / 交互 / 组件约定。**�
 
 ## 主题系统
 
-枚举 `Theme`（[appearance-tokens.ts](src/utils/appearance-tokens.ts)）：`dark`（默认，移除 `data-theme`）· `light` · `system`（运行时解析 dark/light）· `blue-screen` · `forest` · `mint` · `bee` · `coral` · `atelier`（手记）· `liquid`（液态玻璃·浅色仿真）。
+枚举 `Theme`（[appearance-tokens.ts](src/utils/appearance-tokens.ts)）：`dark`（默认，移除 `data-theme`）· `light` · `atelier`（手记）· `liquid`（液态玻璃·浅色仿真）。2026-12 起只保留这四档：退役键 `system` / `blue-screen` / `forest` / `mint` / `bee` / `coral` 的持久化值由 `asEnum` 闸门回落 `dark`（settings.test.ts 钉住）；`Accent` 里的 `forest/mint/bee/coral` 是强调色选项，不在删除之列。
 强调色 `Accent`：`blue/purple/green/orange/white/forest/mint/bee/coral/verm`，hex 表 = `ACCENT_MAP`。
 
 - 玻璃族只保留 `liquid` 一档。2026-10 删除「玻璃/晶白」（glass / glass-light）两档；2026-11 短暂登记的深空玻璃 `glass` 亦已删除。`glass` / `glass-light` 都是退役旧键，持久化的该值由 `asEnum` 闸门回落 `dark`（由 settings.test.ts 钉住）。旧版历史设计文档已随 docs/ 退役。
@@ -96,6 +97,7 @@ App.vue (flex column, 100vh)
 - 浮层投影：一律 `var(--shadow-lg)`；控件级微投影用 `--shadow-sm`，组件里不另写 px 阴影。同一个弹窗家族里投影深浅不一，比“投影略轻”更难解释。
 - 弹窗卡面（2026-11-28）：所有模态弹窗统一用不透明画布底（`--bg-base`）+ 清晰描边（`--border-default`），与 `.dt-dialog` 样板一致；磨砂半透明卡压在终端/表格上时，背后内容会透上来形成两层阅读对象。灯箱例外：图片查看器不套卡面。
 - liquid 例外（2026-11-29 用户指定「弹窗跟卡片一致」）：该主题下弹窗改为白雾底 `--liquid-float-surface`（78% 白）+ 浮层磨砂，菜单（`.hcc-menu` / `.hcc-cascade-right`，不带 role）同材质。弹窗坐在自带 `backdrop-filter` 的遮罩里，遮罩就是 Backdrop Root，弹窗自己的 blur 磨不到窗口里真正在后面的内容 —— 11-28 那条「透上来」的根因在此。所以整窗磨砂落在托着 `role` 弹窗的遮罩上（`[class*="-overlay"]:has([role="dialog"])`，与卡面同档 8px），弹窗只负责白雾；其余主题遮罩仍是 `blur(2px)`。
+- 断点边界：`grid.css` 的 `min-width` 断点是 768 / 992 / 1440 / 1920。组件里向下覆写同一断点时写 `@media (max-width: <断点> - 0.02px)`（如 `767.98px` / `991.98px`），否则临界宽度下上下两条同时成立；`min-width` 一侧永远写整数断点，不写 `.98`。
 - 圆角：一根刻度走到底 —— `--radius-xs/sm/md/lg/xl` = 2/4/6/8/10px（手记 1/2/3/4/5px），完全圆头用 `--radius-pill`。圆形（头像/指示灯）直接写 `50%`：它表达形状而非档位，不算溢出令牌。档位少一档才叫系统：旧代码里的 1/2/3/5/7/9/10/12px 已按最近一档收口（默认主题下每处变化 ≤1px，唯一例外是 12px 收到 xl）。守卫 `styles/radius.guards.test.ts` 现在拦任何 `border-radius: <n>px`；要新档先加令牌再改，别在组件里就地发明数值。
 - 执行落点浮层（首页 Composer 两枚 chip 的 select）：无边框（与卡面同色浮起 + `--shadow-lg`），不带动效。kind 面 224px / 行高 28；目录面按「项目选择器」密度 288px / 行高 32，搜索行与列表行共用同一条左网格（左对齐），行首图标 + 一行字 + 右侧勾选/箭头（见 `HomeComposer.vue`）。第二枚 chip 在本地已绑定目录时行首是一枚 ×（解绑回主目录，接替已撤掉的「不在项目中工作」行），与目录名、caret 贴成一颗 chip；不铺底（图 2 的灰底是 hover 态）。目录面（含工作树模式的仓库面）挂**第二枚 chip 的左缘**，不再从整排 chip 的左缘起开（2026-11-24）。
 - 键盘焦点：全局 `:focus-visible` 给 2px 主色描边。滑块 `input[type="range"]` 与 `role="switch"` 另有一条 `!important` 底线 —— 它们的 `outline: none` 权重高于全局伪类，底线只为保证 Tab 到时看得见焦点。文本输入框不套这条：`:focus-visible` 对文本输入在鼠标点击时同样命中（IME/键盘输入），描边会盖掉组件自己的边框 + 淡泛光焦点。弹窗的 Tab 环形与「关闭后焦点还给触发器」走 [useModalFocusTrap.ts](src/composables/useModalFocusTrap.ts)（`activate()` / `deactivate()`）：容器带 `tabindex="-1"`，初始焦点位置靠 `initialFocus` 选择器。Esc 不在这份共享件里 —— 各弹窗的 Esc 优先级不同（编辑器要先问「未保存的更改」），自己管。弹窗叠层（编辑器上再压一个确认框）时，下层用 `suspend()` 让位、上层关掉后 `resume()`：两层都挂 window 监听的话，一次 Tab 会被两份环形各拦一次，焦点互相踢。
@@ -108,6 +110,7 @@ App.vue (flex column, 100vh)
 **凡带文字标签的操作按钮一律有底**：底座材质 `--bg-input`（控件皮肤），悬停抬到 `color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input))`、按下 70%（两不透明令牌混合，跨表面方向恒定）；语义只用字色与描边表达。**豁免档**保持透明底、靠 hover 显现：纯图标控件（`.icon-btn`/`.pane-btn`/`.act`/关闭 ×）、chip（`.hcc-*`/`.bulk-quick-btn`）、文字链接（`.link-btn`/`.mem-lnk`/`.ft-retry` 等）、菜单项、平台 chrome（标题栏/窗口键）、色板、折叠开关。新写组件按钮不得再出现透明底。
 `.btn-outline` 描边底座（`--bg-elevated` 卡面 + `--border-default` 墨线 + `--text-primary`）—— **弹窗动作按钮统一用它**，取消/关闭裸用，主操作叠 `.btn-primary`、危险操作叠 `.btn-danger` 只换描边与字色，形状永远一致；不要给弹窗另写一套按钮类。
 `.btn-primary` 业务主操作（主色文字 + 主色描边）· `.btn-danger` 不可逆（`--danger-bg` 危险底 + 危险文字 + 危险描边）· `.btn-ghost` 更弱（与底座同为控件底，仅字色弱一档）· `.btn-new` 实色主操作 · `.btn-sm` 紧凑（20px）。
+弹窗关闭钮统一用全局 `.modal-close`（button.css：24px 行内紧凑档、透明底 hover 显现），组件里只保留定位（如 `position:absolute` 钉角），不再各写一份尺寸 / 字号。
 状态：hover 抬档（见上）/ active 70% / disabled `opacity:.45`。**实心 CTA 只用于入口级主操作：新增类动作（`.btn-new`）与远程状态条的「连接远程」；同一条内的「断开远程」用 `.btn-danger` 危险实底与之对偶。其余按钮的强调反馈走「字色 + 描边」或「底座上叠同色浅染」。**
 
 **设置面板** [settings-panel-base.css](src/components/settings/panels/settings-panel-base.css)（`<style scoped src>` 引入）：`.panel` / `.panel-header`(h3 14/600 + `.panel-desc` 12 次要) / `.panel-body`(右 padding 4px) · `.setting-select`(28px) · `.retry-btn`。

@@ -128,11 +128,12 @@ defineExpose({ openEdit })
 .overlay { position: fixed; inset: 0; background: var(--scrim); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; z-index: var(--z-dialog); }
 .overlay.show { display: flex; }
 .modal {
-  width: 520px;
+  /* 弹性宽度：窗口下限 960 不触发，窄窗口/未来放宽下限时不被裁切 */
+  width: min(520px, 92vw);
   background: var(--bg-elevated);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
-  padding: 18px var(--spacing-20) var(--spacing-16);
+  padding: var(--padding) var(--spacing-20) var(--spacing-16);
   box-shadow: var(--shadow-lg);
   /* 容器只作为初始焦点落点（tabindex=-1），描边交给里面的控件 */
   outline: none;
@@ -147,7 +148,7 @@ defineExpose({ openEdit })
   border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
   padding: 9px var(--spacing-10);
-  line-height: 1.6;
+  line-height: var(--line-height-relaxed);
   word-break: break-all;
 }
 .spki .lbl { display: block; color: var(--text-tertiary); font-size: 0.8077rem; margin-bottom: 3px; }

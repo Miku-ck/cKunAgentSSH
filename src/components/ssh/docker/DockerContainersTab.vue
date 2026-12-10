@@ -4,7 +4,7 @@
     <span></span><span>容器 ID</span><span>镜像</span><span>命令</span><span>创建</span><span>状态</span><span>端口</span><span>名称</span><span>操作</span>
   </div>
   <div class="list">
-    <template v-for="item in items" :key="item.key">
+    <template v-for="item in visibleItems" :key="item.key">
       <div v-if="item.kind === 'group'" class="cgroup">
         <span class="cgroup-name mono">{{ item.label }}</span>
         <span class="cgroup-count mono">{{ item.count }}</span>
@@ -43,6 +43,7 @@
       </div>
     </template>
     <div v-if="!rows.length" class="list-empty">{{ emptyText }}</div>
+    <ListRenderLimit v-if="rows.length > RENDER_LIMIT" :shown="RENDER_LIMIT" :total="rows.length" />
   </div>
 </template>
 
@@ -53,6 +54,10 @@ import { computed } from 'vue'
 import { isAbnormal } from '@/stores/docker-core'
 import type { ContainerRow } from '@/stores/docker-core'
 import { useDockerHost } from './context'
+import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
+
+/** 与 SftpPane 同口径：超过 2000 行只画前 2000，尾部给截断提示 */
+const RENDER_LIMIT = 2000
 
 const props = defineProps<{
   rows: ContainerRow[]
@@ -90,6 +95,8 @@ const items = computed<ListItem[]>(() => {
   }
   return out
 })
+/** 渲染上限：只截渲染条目（组头也占位），提示里的总数仍按容器行数报 */
+const visibleItems = computed(() => items.value.slice(0, RENDER_LIMIT))
 const emit = defineEmits<{
   select: [row: ContainerRow]
   start: [row: ContainerRow]
@@ -116,7 +123,7 @@ const { busy } = useDockerHost()
   text-align: left;
 }
 .thead {
-  height: 30px; flex-shrink: 0; border-bottom: 1px solid var(--border-subtle);
+  height: 30px; flex-shrink: 0; border-bottom: 1px solid var(--divider-primary);
   font-size: 0.7692rem; color: var(--text-tertiary); letter-spacing: .8px; text-transform: uppercase; user-select: none;
 }
 .crow {
@@ -158,6 +165,6 @@ const { busy } = useDockerHost()
   padding: 0 var(--spacing-16); background: var(--bg-input);
   border-bottom: 1px solid var(--divider-primary); font-size: 0.8462rem; color: var(--text-secondary);
 }
-.cgroup-name { font-weight: 500; }
+.cgroup-name { font-weight: 600; }
 .cgroup-count { color: var(--text-tertiary); }
 </style>

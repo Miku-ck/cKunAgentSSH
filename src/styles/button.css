@@ -25,7 +25,7 @@
 
 /* ── 底座：控件皮肤底（--bg-input），全站操作按钮的统一材质 ──
    悬停/按下用 --bg-elevated-solid 与底座按比例混合：不透明、跨表面一致，
-   且八个主题的 elevated 恒比 input 亮一档，方向不会反。 */
+   且四个主题的 elevated 恒比 input 亮一档，方向不会反。 */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -37,10 +37,10 @@
   background: var(--bg-input);
   border: 1px solid transparent;
   color: var(--accent-text);
-  font-size: 14px;
+  font-size: 1.0769rem;
   font-weight: 400;
   font-family: var(--font-spec);
-  line-height: 1;
+  line-height: var(--line-height-none);
   cursor: pointer;
   transition: all 0.2s ease;
   user-select: none;
@@ -48,7 +48,6 @@
 }
 .btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
-  font-weight: 600;
 }
 .btn:active:not(:disabled) {
   background: color-mix(in srgb, var(--bg-elevated-solid) 70%, var(--bg-input));
@@ -72,7 +71,6 @@
   background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
   color: var(--accent-text);
   border-color: var(--accent-primary);
-  font-weight: 600;
 }
 .btn-primary:active:not(:disabled) {
   background: color-mix(in srgb, var(--bg-elevated-solid) 70%, var(--bg-input));
@@ -90,7 +88,6 @@
   background: var(--accent-primary);
   filter: brightness(1.1);
   border-color: var(--accent-primary);
-  font-weight: 600;
 }
 .btn-new:active:not(:disabled) {
   background: var(--accent-primary);
@@ -129,7 +126,6 @@
 }
 .btn-danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-danger) 12%, var(--danger-bg));
-  font-weight: 600;
 }
 .btn-danger:active:not(:disabled) {
   background: color-mix(in srgb, var(--color-danger) 22%, var(--danger-bg));
@@ -150,12 +146,24 @@
   color: var(--text-primary);
 }
 
+/* ── 危险 Ghost：prune / 清理 / 删除这类「危险但只是辅助」的操作 ──
+   底座继承 .btn 的控件底（--bg-input），危险色只用于描边与文字，
+   hover 在底座上叠危险浅染。不是 .btn-danger 的变体：不带危险底色。 */
+.btn-danger-ghost {
+  color: var(--status-error-text);
+  border: 1px solid color-mix(in srgb, var(--status-error-text) 35%, transparent);
+}
+.btn-danger-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--status-error-text) 12%, var(--bg-input));
+  color: var(--status-error-text);
+}
+
 /* ── 紧凑尺寸：28px（规范小按钮） ──
    用于表格行、折叠条、记忆抽屉等紧凑场景。 */
 .btn-sm {
   height: var(--control-h-sm);
   padding: 0 var(--spacing);
-  font-size: 13px;
+  font-size: 1rem;
   border-radius: var(--radius-sm);
 }
 
@@ -164,24 +172,25 @@
 .btn-xs {
   height: var(--control-h-xs);
   padding: 0 var(--spacing-6);
-  font-size: 12px;
+  font-size: 0.9231rem;
   border-radius: var(--radius-sm);
 }
 
 /* ── 断点按钮尺寸（规范 7.1/7.2）──
    高度由 spec-tokens.css 的 --control-h 断点档统一给（lg 及以下 28px / xl 32px），
    这里不再重定义高度，只保留**字号与横向内边距**的断点差 —— 那两项规范没写，
-   是本项目自己的两档。.btn-sm / .btn-xs 是显式紧凑档，不受断点影响。 */
-@media (max-width: 1919px) {
-  .btn:not(.btn-sm):not(.btn-xs) {
-    padding: 0 var(--spacing);
-    font-size: 13px;
-  }
+   是本项目自己的两档。.btn-sm / .btn-xs 是显式紧凑档，不受断点影响。
+   默认即紧凑档（xl 以下生效），≥1920 用 min-width 覆盖放大 —— 原先 1919/1920
+   双向 @media 是同一规则写两遍，合并后只有一处覆盖逻辑，断点边界也不会在
+   1920 临界点出现双向叠加的歧义。 */
+.btn:not(.btn-sm):not(.btn-xs) {
+  padding: 0 var(--spacing);
+  font-size: 1rem;
 }
 @media (min-width: 1920px) {
   .btn:not(.btn-sm):not(.btn-xs) {
     padding: 0 var(--padding);
-    font-size: 14px;
+    font-size: 1.0769rem;
   }
 }
 
@@ -248,6 +257,31 @@
   cursor: not-allowed;
   background: transparent;
   color: var(--text-secondary);
+}
+
+/* ── 弹窗关闭钮（× / ✕）─────────────────────────────────────────────────
+   三份逐字不同的副本收敛：connection-modal 24px、models-panel 28px、
+   TunnelModal 24px + 绝对定位。统一到行内紧凑档（--control-h-xs = 24px），
+   纯图标控件属「统一带底」豁免档：透明底，hover 显现。字号取 16px 档
+   （原 models-panel 为 18px，偏大）。绝对定位是布局语义，留在各组件作用域。 */
+.modal-close {
+  width: var(--control-h-xs);
+  height: var(--control-h-xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 1.2308rem;
+  line-height: var(--line-height-none);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+.modal-close:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 /* ── 行内胶囊操作键（连接卡 / 网关卡的操作列）────────────────────────────

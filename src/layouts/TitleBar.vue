@@ -172,7 +172,7 @@ async function close() { await api?.windowClose() }
   position: relative;
   z-index: 1;
   height: var(--titlebar-h);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   background: var(--canvas-bg);
   background-attachment: fixed;
   display: flex;
@@ -269,7 +269,7 @@ async function close() { await api?.windowClose() }
    取 --text-tertiary：标签是图标的辅助信道，视觉权重必须低于图标本身 */
 .tb-label {
   font-size: 0.8462rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
   color: inherit;
   white-space: nowrap;
 }
@@ -308,7 +308,7 @@ async function close() { await api?.windowClose() }
   justify-content: center;
   font-size: 0.6923rem;
   font-weight: 700;
-  line-height: 1;
+  line-height: var(--line-height-none);
   background: var(--status-warn-text);
   color: var(--canvas-bg);
 }
@@ -363,17 +363,17 @@ async function close() { await api?.windowClose() }
   background: transparent !important;
 }
 
-/* ── 宽度收纳（三级）──
-   ≥1024px：图标 + 2 字标签（估算：11 枚按钮约 710px + 品牌 + 窗控 ≈ 990px）；
-   <1024px：标签收纳，回到纯图标（36px/枚），全部入口保留；
-   <760px：进一步收紧按钮与品牌区，保证 11+3 枚按钮全可点。 */
-@media (max-width: 1024px) {
+/* ── 宽度收纳（三级，全部对齐规范档 992/768）──
+   ≥992px：图标 + 2 字标签（估算：11 枚按钮约 710px + 品牌 + 窗控 ≈ 990px）；
+   <992px：标签收纳，回到纯图标（36px/枚），全部入口保留；
+   <768px：进一步收紧按钮与品牌区，保证 11+3 枚按钮全可点。 */
+@media (max-width: 991.98px) {
   .tb-label { display: none; }
   .titlebar-action-btn { min-width: 36px; padding: 0; gap: 0; }
   .titlebar-sep { margin: 0 1px; }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .titlebar-brand { padding: 0 var(--spacing-8); }
   .brand-text { display: none; }
   .titlebar-action-btn { min-width: 30px; }

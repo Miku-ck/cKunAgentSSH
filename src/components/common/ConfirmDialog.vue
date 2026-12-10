@@ -154,7 +154,7 @@ defineExpose({ open, close })
 .confirm-header {
   display: flex;
   align-items: center;
-  padding: 18px var(--spacing-20) var(--spacing-12);
+  padding: var(--padding) var(--spacing-20) var(--spacing-12);
 }
 
 .confirm-title {
@@ -162,7 +162,7 @@ defineExpose({ open, close })
   font-size: 1.0769rem;
   font-weight: 600;
   color: var(--text-primary);
-  line-height: 1.4;
+  line-height: var(--line-height-snug);
 }
 
 .confirm-body {
@@ -172,7 +172,7 @@ defineExpose({ open, close })
 .confirm-message {
   margin: 0;
   font-size: 1rem;
-  line-height: 1.6;
+  line-height: var(--line-height-relaxed);
   color: var(--text-secondary);
   word-wrap: break-word;
   white-space: pre-wrap;
@@ -183,7 +183,7 @@ defineExpose({ open, close })
   justify-content: flex-end;
   gap: var(--spacing-8);
   padding: var(--spacing-12) var(--spacing-20) var(--spacing-16);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
   /* 压暗卡脚用画布自己的色，而不是 rgba(0,0,0,.2)：深色主题下两者同值，
      浅/手记主题下黑色 20% 会把白卡脚糊成灰渍 */
   background: color-mix(in srgb, var(--bg-base) 20%, transparent);

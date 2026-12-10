@@ -14,16 +14,15 @@
  */
 
 /* ── 列表骨架（五个页签共用） ── */
-.k8s-view .list { flex: 1; overflow-y: auto; }
-.k8s-view .list-empty { padding: var(--spacing-24) var(--spacing-16); color: var(--text-tertiary); font-size: 0.9231rem; text-align: center; }
+.k8s-view .list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+/* 空态双向居中（与 settings-list.css / docker-page.css 同口径），理由同 Docker 页 */
+.k8s-view .list-empty { flex: 1; display: flex; align-items: center; justify-content: center; padding: var(--spacing-24) var(--spacing-16); color: var(--text-tertiary); font-size: 0.9231rem; text-align: center; }
 /* 某一类资源取数失败：不走空态，如实标红上浮（用随主题 status token） */
 .k8s-view .list-empty.err-hint { color: var(--status-error-text); }
 /* 第二行给「怎么办」：与页顶错误带同一读法（结论 → 建议 → 现场），但弱一档 */
 .k8s-view .list-empty .err-hint-hint { margin-top: var(--spacing-6); color: var(--text-secondary); font-size: 0.8462rem; }
 
 /* ── 等宽与弱化 ── */
-.k8s-view .mono { font-family: var(--font-mono); }
-.k8s-dt .mono { font-family: var(--font-mono); }
 .k8s-view .muted, .k8s-dt .muted { color: var(--text-tertiary); }
 .k8s-view .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .k8s-view .sub, .k8s-dt .sub { color: var(--text-tertiary); font-size: 0.8462rem; }
@@ -38,7 +37,7 @@
 .k8s-view td.bad { color: var(--status-error-text); }
 .k8s-view td.warn { color: var(--status-warn-text); }
 /* 信息列：事件 message / 条件 message 是真答案，允许换行而不是省略掉 */
-.k8s-view .ev-msg, .k8s-dt .wrap { white-space: normal; word-break: break-word; line-height: 1.45; }
+.k8s-view .ev-msg, .k8s-dt .wrap { white-space: normal; word-break: break-word; line-height: var(--line-height-snug); }
 
 .k8s-view .c-acts { display: flex; align-items: center; gap: var(--spacing-2); }
 /* 动作的 hover 语义色全走随主题 token：重启=accent-cyan、缩放=accent、删除=error */
@@ -67,11 +66,11 @@
 .k8s-dt .raw {
   margin: 0; padding: var(--spacing-10); max-height: 320px; overflow: auto;
   background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
-  color: var(--text-secondary); font-size: 0.8462rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+  color: var(--text-secondary); font-size: 0.8462rem; line-height: var(--line-height-normal); white-space: pre-wrap; word-break: break-word;
 }
 .k8s-dt .k8s-dt-foot {
   display: flex; align-items: center; gap: var(--spacing-12); flex-shrink: 0;
-  padding: var(--spacing-6) 18px; border-top: 1px solid var(--divider-primary);
+  padding: var(--spacing-6) var(--padding); border-top: 1px solid var(--divider-primary);
   font-size: 0.8462rem; color: var(--text-tertiary);
   overflow: hidden;
 }
@@ -85,5 +84,5 @@
 .k8s-scale .num { width: 84px; text-align: right; font-family: var(--font-mono); cursor: text; }
 .k8s-scale .field-cur { color: var(--text-tertiary); font-size: 0.8462rem; }
 .k8s-scale .field-err { color: var(--status-error-text); font-size: 0.8462rem; margin-bottom: var(--spacing-8); }
-.k8s-scale .note { margin: 0; color: var(--text-tertiary); font-size: 0.8462rem; line-height: 1.55; }
-.k8s-scale .dlg-foot { display: flex; justify-content: flex-end; gap: var(--spacing-8); padding: var(--spacing-10) 18px; border-top: 1px solid var(--divider-primary); }
+.k8s-scale .note { margin: 0; color: var(--text-tertiary); font-size: 0.8462rem; line-height: var(--line-height-normal); }
+.k8s-scale .dlg-foot { display: flex; justify-content: flex-end; gap: var(--spacing-8); padding: var(--spacing-10) var(--padding); border-top: 1px solid var(--divider-primary); }

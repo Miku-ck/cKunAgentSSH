@@ -26,7 +26,7 @@ const label = computed(() => PROVENANCE_LABELS[props.provenance])
   padding: 0 var(--spacing-6);
   border-radius: var(--radius-sm);
   font-size: 0.8462rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
   border: 1px solid transparent;
   white-space: nowrap;
 }

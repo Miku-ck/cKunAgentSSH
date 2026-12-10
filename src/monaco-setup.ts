@@ -54,17 +54,11 @@ export function applyMonacoTheme(theme: AppTheme): void {
 
 export type AppTheme = Theme
 
-type MonacoThemeName = 'ckun-dark' | 'ckun-light' | 'ckun-blue-screen' | 'ckun-forest' | 'ckun-mint' | 'ckun-bee' | 'ckun-coral'
+type MonacoThemeName = 'ckun-dark' | 'ckun-light'
 
-/** system 不进表：它在 resolve 里按媒体查询短路，给它一个固定值反而是第二个事实源 */
-const THEME_MAP: Record<Exclude<AppTheme, 'system'>, MonacoThemeName> = {
+const THEME_MAP: Record<AppTheme, MonacoThemeName> = {
   dark: 'ckun-dark',
   light: 'ckun-light',
-  'blue-screen': 'ckun-blue-screen',
-  forest: 'ckun-forest',
-  mint: 'ckun-mint',
-  bee: 'ckun-bee',
-  coral: 'ckun-coral',
   // 手记是浅底，编辑器不必再造一套色板 —— 复用 ckun-light 的浅底深字
   atelier: 'ckun-light',
   // 液态玻璃是浅底，编辑器复用浅色色板；主题性格由界面令牌承担，不另造编辑器色板
@@ -72,9 +66,6 @@ const THEME_MAP: Record<Exclude<AppTheme, 'system'>, MonacoThemeName> = {
 }
 
 function resolveMonacoThemeName(theme: AppTheme): MonacoThemeName {
-  if (theme === 'system') {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'ckun-dark' : 'ckun-light'
-  }
   // 没有 `|| 'ckun-dark'` 兜底：表是穷举的，走到这里必然命中。留着那条兜底
   // 就等于把"忘了登记新主题"从编译错误降级成一次静默的深色编辑器。
   return THEME_MAP[theme]

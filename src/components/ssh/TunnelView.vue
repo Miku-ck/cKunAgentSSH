@@ -225,7 +225,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   height: var(--page-head-h);
   padding: 0 var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .page-title {
   display: flex;
@@ -266,7 +266,7 @@ onUnmounted(() => {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-  padding: 11px var(--spacing-14);
+  padding: var(--spacing-12) var(--spacing-14);
   display: grid;
   grid-template-columns: 10px 1fr auto;
   /* err 单独第三行：与 meta 同格会叠放，错误横幅盖住连接名那行 */
@@ -353,7 +353,7 @@ onUnmounted(() => {
   border: 1px solid color-mix(in srgb, var(--accent-green) 25%, transparent);
   border-radius: var(--radius-lg);
   padding: 0 7px;
-  line-height: 16px;
+  line-height: var(--line-height-normal);
 }
 .orphan-tag { color: var(--accent-yellow); }
 
@@ -405,7 +405,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 50px 0;
+  padding: var(--spacing-48) 0;
   color: var(--text-tertiary);
   font-size: 1rem;
 }

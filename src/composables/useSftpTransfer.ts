@@ -18,8 +18,7 @@ import { nextTransferSeqFrom } from '../../shared/upload-task-core'
 import { shSingleQuote } from '../../shared/sh-quote-core'
 import { logWarn } from '@/utils/logger'
 
-/** 并发上限的可调天花板。导出而不是让底栏再抄一份 8 —— 两边一旦分叉，
- *  「+」号会在 store 还在钳的时候先停住，或反过来按下去没反应。 */
+  /** 并发上限天花板。导出而非让底栏抄一份 8 —— 两边分叉会让 +/- 按钮失灵。 */
 export const MAX_CONCURRENT_CEIL = 8
 
 export interface TransferItem {
@@ -85,10 +84,8 @@ async function runPool<T>(items: T[], limit: number, fn: (item: T) => Promise<vo
   await Promise.all(workers)
 }
 
-/** 自动续传策略：NETWORK/STALLED 类错误在初始尝试后最多再自动续传 AUTO_RETRY_MAX
- *  次，间隔按 1s/2s 指数退避（±30% 抖动防齐步重试）。立即重试大概率撞上同一段
- *  抖动白耗机会 —— 稍等让瞬断/拥塞窗口过去；断点由主进程按 .part 自动定位，
- *  重试只补没传完的尾巴。 */
+/** 自动续传：NETWORK/STALLED 最多再试 AUTO_RETRY_MAX 次，按 1s/2s 指数退避
+ *  （±30% 抖动防齐步重试），给瞬断/拥塞窗口留恢复时间；断点由主进程按 .part 定位。 */
 const AUTO_RETRY_MAX = 2
 const AUTO_RETRY_BASE_MS = 1000
 function autoRetryDelayMs(attempt: number): number {
@@ -125,9 +122,8 @@ export function useSftpTransfer(deps: SftpTransferDeps) {
   const online = computed(deps.online)
   const activeConnectionId = computed(deps.activeConnectionId)
 
-  /** 弱网下并发任务几乎同时失败：自动续传通知按 1s 窗口聚合，避免 5–8 个
-   *  并发任务 × 2 轮重试把 toast 刷屏。窗口内第一条进来先起定时器，窗口关闭
-   *  时把积攒的任务合成一条（按去重后数量）；单任务仍报名字，多任务报数量。 */
+  /** 弱网下并发失败会同时重试：通知按 1s 窗口聚合，避免 5–8 任务 × 2 轮把 toast
+   *  刷屏；单任务报名字，多任务按去重数量合成一条。 */
   let autoRetryToastTimer: ReturnType<typeof setTimeout> | null = null
   let autoRetryToastNames: string[] = []
   function toastAutoRetryQueued(name: string): void {
@@ -569,7 +565,7 @@ export function useSftpTransfer(deps: SftpTransferDeps) {
           addTransfer({
             id, direction: 'up', kind: 'upload', name: f.relPath,
             from: f.localPath, to: remotePath,
-            transferred: 0, total: 0,
+          transferred: 0, total: f.size || 0,
             status: 'pending', startTime: Date.now(),
             groupId, groupLabel,
             size: f.size,
@@ -582,7 +578,7 @@ export function useSftpTransfer(deps: SftpTransferDeps) {
         addTransfer({
           id, direction: 'up', kind: 'upload', name,
           from: lp, to: remoteBase,
-          transferred: 0, total: 0,
+          transferred: 0, total: fileSize,
           status: 'pending', startTime: Date.now(),
           size: fileSize,
         })
@@ -715,7 +711,7 @@ export function useSftpTransfer(deps: SftpTransferDeps) {
           addTransfer({
             id, direction: 'down', kind: 'download', name: f.relPath,
             from: f.remotePath, to: localPath,
-            transferred: 0, total: 0,
+            transferred: 0, total: f.size || 0,
             status: 'pending', startTime: Date.now(),
             groupId, groupLabel,
             size: f.size,
@@ -737,7 +733,7 @@ export function useSftpTransfer(deps: SftpTransferDeps) {
         addTransfer({
           id, direction: 'down', kind: 'download', name,
           from: rp, to: localBase,
-          transferred: 0, total: 0,
+          transferred: 0, total: fileSize,
           status: 'pending', startTime: Date.now(),
           size: fileSize,
         })
@@ -1136,7 +1132,7 @@ export function useSftpTransfer(deps: SftpTransferDeps) {
     addTransfer({
       id: newId, direction, kind, name,
       from, to,
-      transferred: 0, total: 0,
+      transferred: 0, total: size || 0,
       status: 'pending', startTime: Date.now(),
       // 分组随原任务一起续命：重试目录里的单个文件不该把它甩出组头变成一条平铺行
       groupId, groupLabel,
@@ -1154,6 +1150,10 @@ export function useSftpTransfer(deps: SftpTransferDeps) {
     })
   }
 
+  /** 快照 id 再重试：retryTransfer 增删数组，边遍历边改会漏掉相邻失败项 */
+  function retryAllErrors(): void {
+    for (const id of transfers.value.filter(t => t.status === 'error').map(t => t.id)) retryTransfer(id)
+  }
   function removeTransfer(id: string): void {
     // 注销该 id 的待删除定时器，防止定时器回调再次操作已移除的记录
     const timer = removeTimers.get(id)
@@ -1232,7 +1232,7 @@ export function useSftpTransfer(deps: SftpTransferDeps) {
     clearCompleted, setMaxConcurrent,
     // transfer
     uploadFiles, downloadFiles, cancelTransfer, pauseTransfer, resumeTransfer,
-    retryTransfer, removeTransfer, deleteTransfer, applyProgress,
+    retryTransfer, retryAllErrors, removeTransfer, deleteTransfer, applyProgress,
     // S5-33：导出调度入口供测试直接驱动（自动清理的豁免判据是可测行为）
     scheduleRemoveTransfer,
     // copy

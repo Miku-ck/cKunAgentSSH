@@ -37,7 +37,7 @@
             @keydown.enter.prevent="saveProxy()"
           />
           <button class="btn" :disabled="savingProxy" @click="saveProxy()">应用代理</button>
-          <button class="btn btn-ghost" :disabled="!proxySet || savingProxy" @click="clearProxy()">清除</button>
+          <button class="btn btn-ghost" :disabled="!proxySet || savingProxy" @click="onClearProxy()">清除</button>
         </div>
 
         <SettingRow label="上游请求超时" desc="0 = 各端点沿用自己的默认（模型读 300s、连接测试 10s）；非 0 统一按此值，连接阶段仍不超过 10s">
@@ -159,7 +159,7 @@
                 />
                 分钟
               </label>
-              <button class="btn btn-ghost btn-xs" @click="remove(task.id)">删除</button>
+              <button class="btn btn-ghost btn-xs" @click="onRemoveTask(task.id)">删除</button>
             </div>
           </div>
         </div>
@@ -230,6 +230,7 @@ import { useDiagnosticsBundle } from '@/composables/useDiagnosticsBundle'
 import { useAlertMonitorTasks } from '@/composables/useAlertMonitorTasks'
 import { describeRule, type AlertMonitorTask } from '@/utils/alert-trigger-core'
 import type { LogLevel } from '@/api/client'
+import { useConfirm } from '@/composables/useConfirm'
 import { formatBytes } from '@/utils/format'
 
 const {
@@ -280,6 +281,31 @@ const {
 
 // 实时告警监控：从 useAlertMonitorTasks 共享同一份响应式任务列表（与 useAlertTrigger 同源）
 const { tasks, addFromTemplate, update, toggle, remove } = useAlertMonitorTasks()
+
+const { confirm } = useConfirm()
+
+/** 清除代理：库里的行清空后出站可能仍走环境变量，影响所有请求，先问一声 */
+async function onClearProxy() {
+  const ok = await confirm({
+    title: '清除代理',
+    message: '清除后本设置页不再配代理，出站请求将回到直连（若设了 CKUN_HTTP_PROXY 环境变量，出站仍会走它）。确定清除吗？',
+    confirmText: '清除',
+    danger: true,
+  })
+  if (ok) await clearProxy()
+}
+
+/** 删除监控任务：删掉就只能重建，规则不保留 */
+async function onRemoveTask(id: string) {
+  const task = tasks.value.find((t) => t.id === id)
+  const ok = await confirm({
+    title: '删除监控任务',
+    message: `删除后主机「${task?.host ?? id}」的告警监控不再运行，规则需要重新配置。确定删除吗？`,
+    confirmText: '删除',
+    danger: true,
+  })
+  if (ok) remove(id)
+}
 const newHost = ref('')
 const newName = ref('')
 const hostExists = computed(() => tasks.value.some(t => t.host === newHost.value.trim()))
@@ -387,7 +413,7 @@ onMounted(() => {
 }
 .state-text { display: flex; align-items: center; gap: var(--spacing-8); font-size: 0.9231rem; color: var(--text-primary); }
 .muted { color: var(--text-tertiary); }
-.mono { font-family: var(--font-mono); font-size: 0.8846rem; }
+.mono { font-size: 0.8846rem; }
 .badge {
   padding: 1px var(--spacing-6);
   border-radius: var(--radius-pill);
@@ -402,7 +428,7 @@ onMounted(() => {
 .num-input { width: 88px; }
 .unit { font-size: 0.9231rem; color: var(--text-secondary); }
 .row-actions { display: flex; align-items: center; gap: var(--spacing-10); margin-top: var(--spacing-8); }
-.hint { margin: var(--spacing-4) 0 0; font-size: 0.8846rem; color: var(--text-tertiary); line-height: 1.55; }
+.hint { margin: var(--spacing-4) 0 0; font-size: 0.8846rem; color: var(--text-tertiary); line-height: var(--line-height-normal); }
 .hint.error { color: var(--status-error-text); }
 .panel-error {
   margin: 0 0 var(--spacing-10);
@@ -414,7 +440,7 @@ onMounted(() => {
   border-radius: var(--radius-sm);
 }
 .form-input {
-  height: 28px;
+  height: var(--control-h-sm);
   padding: 0 var(--spacing-8);
   background: var(--bg-input);
   border: 1px solid var(--border-input);
@@ -451,7 +477,7 @@ onMounted(() => {
 .alert-task-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-8); }
 .alert-task-name { font-weight: 600; color: var(--text-primary); font-size: 0.9231rem; }
 .alert-task-meta { margin-top: var(--spacing-4); font-size: 0.8462rem; color: var(--text-tertiary); }
-.alert-task-rules { margin-top: var(--spacing-4); font-size: 0.8846rem; color: var(--text-secondary); line-height: 1.5; }
+.alert-task-rules { margin-top: var(--spacing-4); font-size: 0.8846rem; color: var(--text-secondary); line-height: var(--line-height-normal); }
 .alert-task-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--spacing-8); }
 .cooldown-label { display: inline-flex; align-items: center; gap: var(--spacing-6); font-size: 0.8846rem; color: var(--text-secondary); }
 </style>

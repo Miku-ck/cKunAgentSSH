@@ -7,7 +7,7 @@
       <thead><tr><th>驱动</th><th>卷名</th><th>大小</th><th>引用</th><th>标签</th><th>操作</th></tr></thead>
       <tbody>
         <tr
-          v-for="v in rows" :key="v.name"
+          v-for="v in visibleRows" :key="v.name"
           :class="{ selected: selectedName === v.name }"
           @click="emit('open', v)"
         >
@@ -28,15 +28,21 @@
       </tbody>
     </table>
     <div v-else class="list-empty">{{ emptyText }}</div>
+    <ListRenderLimit v-if="rows.length > RENDER_LIMIT" :shown="RENDER_LIMIT" :total="rows.length" />
   </div>
 </template>
 
 <script setup lang="ts">
 // DockerVolumesTab.vue — 卷页签的纯视图。取数、用量富集、rm/prune 都在 DockerView。
+import { computed } from 'vue'
 import { labelHint, type VolumeRow } from '@/stores/docker-core'
 import { useDockerHost } from './context'
+import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 
-defineProps<{
+/** 与 SftpPane 同口径：超过 2000 行只画前 2000，尾部给截断提示 */
+const RENDER_LIMIT = 2000
+
+const props = defineProps<{
   rows: VolumeRow[]
   error: string | undefined
   /** 详情弹窗开着的那一行：名字跨宿主可能撞名，故按名字高亮即可 */
@@ -48,6 +54,8 @@ const emit = defineEmits<{
   remove: [row: VolumeRow]
 }>()
 const { busy } = useDockerHost()
+
+const visibleRows = computed(() => props.rows.slice(0, RENDER_LIMIT))
 
 // linkCount 三元态：undefined（老 Docker 不支持）/ 0（未使用，可安全回收）/ >0（在用，rm 会失败）
 function volumeUseHint(v: VolumeRow): { text: string; tone: 'ok' | 'warn' | 'muted' } {

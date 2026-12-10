@@ -1,4 +1,5 @@
 <template>
+  <Teleport to="body">
   <div class="dk-overlay" @click.self="closePull">
     <div ref="dialogRef" class="dk-dialog" role="dialog" aria-modal="true" aria-label="拉取镜像" tabindex="-1">
       <div class="dk-header">
@@ -33,6 +34,7 @@
       </form>
     </div>
   </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">

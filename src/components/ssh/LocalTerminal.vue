@@ -173,7 +173,7 @@ defineExpose({
 
 /* 「问 AI」悬浮按钮：选区上方，点击把选中内容送进首页任务台 */
 .ask-ai-float-btn {
-  /* indigo 档在深色/浅色/手记三套主题里都是深值（#818cf8/#4f46e5/#3b4f7a），
+  /* indigo 档在四个主题里都是深值（深色 #818cf8、浅色与液态玻璃 #4f46e5、手记 #3b4f7a），
      hover 铺满它时前景恒为白 —— 与用户选的强调色无关，所以不读 --accent-on */
   --ask-on: #ffffff;
   position: absolute;
@@ -187,7 +187,7 @@ defineExpose({
   color: var(--accent-indigo-soft);
   font-size: 0.8462rem;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-lg);
   transition: all var(--transition-fast);
 }
 

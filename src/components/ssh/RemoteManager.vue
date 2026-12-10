@@ -567,7 +567,7 @@ onUnmounted(() => {
   justify-content: space-between;
   height: var(--page-head-h);
   padding: 0 var(--padding);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
 
@@ -592,7 +592,7 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--spacing);
   padding: var(--spacing) var(--padding);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
   flex-wrap: wrap;
 }

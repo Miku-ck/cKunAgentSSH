@@ -429,6 +429,46 @@ describe('sftp store — 上传记录（跨重启保留 / 手动继续）', () =
     expect(api.sftpCancel).toHaveBeenCalledWith('t9')
   })
 
+  it('批量重试失败任务不漏相邻的：先快照 id 再逐个重试', async () => {
+    const store = useSftpStore()
+    store.online = true
+    store.sshSessionId = 'sid'
+    // 三条相邻 error（e1/e2/e3）——原来边遍历边 splice 会漏掉 e2
+    for (const id of ['e1', 'e2', 'e3']) {
+      pushTransfer(store, {
+        id, kind: 'upload', direction: 'up', status: 'error',
+        name: id, from: '/a', to: '/b', size: 100,
+      })
+    }
+    pushTransfer(store, { id: 'done1', kind: 'upload', direction: 'up', status: 'done' })
+
+    store.retryAllErrors()
+    await flush()
+
+    // 三条失败任务都重新入队：新行 name 沿用原名；done1（默认 name='n'）不受影响
+    const names = store.transfers.map(t => t.name).sort()
+    expect(names).toEqual(['e1', 'e2', 'e3', 'n'])
+    // 且都真的调用了上传（不是只把状态改掉）
+    expect(api.sftpUpload).toHaveBeenCalledTimes(3)
+  })
+
+  it('入队即带已知大小：total 不写死 0，队列分母与进度从第一条就准确', async () => {
+    api.fsStat = vi.fn(async () => ({ isDirectory: false, size: 400 })) as never
+    const store = useSftpStore()
+    store.online = true
+    store.sshSessionId = 'sid'
+
+    await store.uploadFiles(['/local/big.bin'], '/remote')
+    await flush()
+
+    const row = store.transfers.find(t => t.kind === 'upload')!
+    expect(row.total).toBe(400)
+    expect(row.size).toBe(400)
+    // 主进程登记记录也带真实 total，不是 0
+    const reg = api.sftpRegisterUploadTasks.mock.calls[0][1] as Array<{ total: number }>
+    expect(reg[0].total).toBe(400)
+  })
+
   it('恢复往返期间刚发起的在跑上传不被历史记录覆写（计数器会撞历史 id）', async () => {
     const store = useSftpStore()
     store.activeConnectionId = 'conn-1'

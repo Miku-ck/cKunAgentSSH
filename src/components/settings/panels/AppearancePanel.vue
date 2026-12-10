@@ -321,14 +321,8 @@ onMounted(() => loadPreview(settings.appearance.backgroundImage))
 const themeLabels: Record<Theme, string> = {
   dark: '深色',
   light: '浅色',
-  'blue-screen': '蓝屏',
-  forest: '森林',
-  mint: '薄荷',
-  bee: '蜜蜂',
-  coral: '珊瑚',
   atelier: '手记',
   liquid: '液态玻璃',
-  system: '跟随系统',
 }
 
 const accentLabels: Record<Accent, string> = {
@@ -369,9 +363,9 @@ const gradientDirectionLabels: Record<GradientDirection, string> = {
  * 自选的终端纯色底与固定浅色 ANSI 前景（TERMINAL_FOREGROUND）是否还读得出来。
  *
  * 透明度必须参与计算：40% 的白落在主题的深终端底上仍是灰，按原色算就是误报。
- * 底层取各套主题 --bg-terminal 里最浅的一档（浅色/手记的 #17181c）作保守下限 ——
- * 真实的底只会更深，算出来的对比度只会更宽，所以这条提示不会漏报也不会多报。
- * 阈值沿用 contrastOnAccent 的 3:1（半粗字形的可读线），不另立一套判据。
+ * 底层取 #17181c 作保守下限：它曾是各套主题 --bg-terminal 里最浅的一档，
+ * 2026-12 终端底统一纯黑后仍保留 —— 比真实底更浅只会让判断更敏感（宁可多提示，
+ * 不漏报）。阈值沿用 contrastOnAccent 的 3:1（半粗字形的可读线），不另立一套判据。
  */
 const TERMINAL_UNDERLAY = '#17181c'
 const terminalBgUnreadable = computed(() => {
@@ -410,6 +404,11 @@ const terminalBgModeLabels: Record<TerminalBgMode, string> = {
   padding: 0;
 }
 .swatch-btn:hover { transform: scale(1.15); }
+.swatch-btn:focus-visible {
+  outline: none;
+  /* 色板是键盘可达按钮：选中态的环留给 active，焦点另给一圈更淡的 */
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 40%, transparent);
+}
 .swatch-btn.active {
   /* 描边取卡面自身的色而不是写死白：浅色主题的卡片就是白的，白环等于没有选中态；
      「白色」还是一枚可选强调色，白圈套白块更是彻底隐形 */
@@ -422,7 +421,7 @@ const terminalBgModeLabels: Record<TerminalBgMode, string> = {
   margin: -4px 0 var(--spacing-8);
   padding: var(--spacing-6) var(--spacing-10);
   font-size: 0.9231rem;
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
   color: var(--text-secondary);
   background: var(--bg-input);
   border-left: 2px solid var(--accent-primary);
@@ -437,7 +436,7 @@ const terminalBgModeLabels: Record<TerminalBgMode, string> = {
 }
 .gradient-color-row input[type="color"] {
   width: 28px;
-  height: 28px;
+  height: var(--control-h-sm);
   padding: 0;
   border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
@@ -474,14 +473,14 @@ const terminalBgModeLabels: Record<TerminalBgMode, string> = {
 .bg-section {
   margin-top: var(--spacing-8);
   padding-top: var(--spacing-8);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
 }
 
 /* 终端设置区域 */
 .terminal-section {
   margin-top: var(--spacing-8);
   padding-top: var(--spacing-8);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
 }
 
 .bg-control {
@@ -507,6 +506,14 @@ const terminalBgModeLabels: Record<TerminalBgMode, string> = {
 .bg-btn:hover {
   border-color: var(--border-default);
   background: var(--bg-hover);
+}
+.bg-btn:focus-visible {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 16%, transparent);
+}
+.bg-btn.danger:focus-visible {
+  border-color: var(--status-error-text);
 }
 
 /* 同 ModelsPanel：错误红取 --status-error-text，与设置面板其余各处同一枚 */

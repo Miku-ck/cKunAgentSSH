@@ -220,7 +220,7 @@ function handleDragEnd() {
      就是在终端底下横切一条不带纹理的带子（见 variables.css --canvas-bg 注） */
   background: var(--canvas-bg);
   background-attachment: fixed;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
   position: relative;
   z-index: 15;
 }
@@ -230,7 +230,7 @@ function handleDragEnd() {
   align-items: center;
   height: 16px;
   padding-right: var(--spacing-10);
-  border-right: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--divider-primary);
   color: var(--text-tertiary);
   font-size: 0.8462rem;
   flex-shrink: 0;
@@ -301,7 +301,7 @@ function handleDragEnd() {
 
 
 .qc-empty-action {
-  height: 24px;
+  height: var(--control-h-xs);
   padding: 0 var(--spacing-10);
   display: inline-flex;
   align-items: center;

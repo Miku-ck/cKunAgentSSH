@@ -179,7 +179,8 @@ async function save(): Promise<void> {
 .dialog {
   display: flex;
   flex-direction: column;
-  width: 560px;
+  /* 弹性宽度：窗口下限 960 不触发，窄窗口/未来放宽下限时不被裁切 */
+  width: min(560px, 92vw);
   max-height: 85vh;
   overflow: hidden;
   background: var(--bg-elevated);
@@ -217,7 +218,7 @@ async function save(): Promise<void> {
   display: flex;
   align-items: center;
   padding: 0 var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
 .dlg-head h2 { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
@@ -231,7 +232,7 @@ async function save(): Promise<void> {
   border: none;
   border-radius: var(--radius-sm);
   font-size: 1.2308rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
   background: transparent;
   color: var(--text-tertiary);
   cursor: pointer;
@@ -275,7 +276,7 @@ async function save(): Promise<void> {
 }
 
 .form-group input {
-  height: 32px;
+  height: var(--control-h);
   padding: 0 var(--spacing-10);
 }
 
@@ -290,8 +291,7 @@ async function save(): Promise<void> {
 .form-group input::placeholder,
 .form-group textarea::placeholder { color: var(--text-tertiary); }
 
-.mono { font-family: var(--font-mono); }
-.form-value { font-size: 0.9231rem; color: var(--text-secondary); word-break: break-all; line-height: 1.5; }
+.form-value { font-size: 0.9231rem; color: var(--text-secondary); word-break: break-all; line-height: var(--line-height-normal); }
 
 .form-error {
   padding: var(--spacing-8) var(--spacing-12);
@@ -303,7 +303,7 @@ async function save(): Promise<void> {
 }
 
 .advanced-section {
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
   padding-top: var(--spacing-8);
 }
 .advanced-toggle {
@@ -330,7 +330,7 @@ async function save(): Promise<void> {
   justify-content: flex-end;
   gap: var(--spacing-8);
   padding: 0 var(--spacing-16);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
 </style>

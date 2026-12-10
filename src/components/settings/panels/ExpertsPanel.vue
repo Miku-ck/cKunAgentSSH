@@ -52,7 +52,7 @@
         <div v-if="editorOpen" class="ex-overlay" @click.self="closeEditor">
           <div ref="dialogRef" class="ex-dialog" role="dialog" aria-modal="true" aria-labelledby="ex-title" tabindex="-1">
             <header class="ex-head">
-              <h3 id="ex-title">{{ editing ? '编辑专家' : '新建专家' }}</h3>
+              <h3 id="ex-title">{{ editing ? '编辑专家' : '新增专家' }}</h3>
               <button type="button" class="btn btn-sm" aria-label="关闭" @click="closeEditor">×</button>
             </header>
             <div class="ex-body">
@@ -319,7 +319,7 @@ async function onDelete(expert: Expert) {
   align-items: center;
   justify-content: space-between;
   padding: var(--spacing-12) var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .ex-head h3 { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
 .ex-body {
@@ -333,7 +333,7 @@ async function onDelete(expert: Expert) {
 .ex-field { display: flex; flex-direction: column; gap: var(--spacing-4); }
 .ex-field > span { color: var(--text-secondary); }
 .ex-field small { color: var(--text-tertiary); }
-.ex-err { margin: 0; font-size: 0.8846rem; line-height: 1.5; color: var(--status-error-text); }
+.ex-err { margin: 0; font-size: 0.8846rem; line-height: var(--line-height-normal); color: var(--status-error-text); }
 .ex-field input,
 .ex-field textarea,
 .ex-field select {
@@ -351,7 +351,7 @@ async function onDelete(expert: Expert) {
   justify-content: flex-end;
   gap: var(--spacing-8);
   padding: var(--spacing-12) var(--spacing-16);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
 }
 .ex-fade-enter-active, .ex-fade-leave-active { transition: opacity 150ms; }
 .ex-fade-enter-from, .ex-fade-leave-to { opacity: 0; }

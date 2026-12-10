@@ -394,7 +394,7 @@ defineExpose({
   height: 30px;
   padding: 0 var(--spacing-12);
   background: var(--bg-base);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   color: var(--text-secondary);
   font-size: 0.9231rem;
   z-index: 5;
@@ -445,7 +445,7 @@ defineExpose({
 
 /* 「问 AI」悬浮按钮：选区上方，点击把选中内容送进首页任务台 */
 .ask-ai-float-btn {
-  /* 同 LocalTerminal：hover 底是 --accent-indigo（主题固定的靛档，三套主题都是深值），
+  /* 同 LocalTerminal：hover 底是 --accent-indigo（主题固定的靛档，四个主题都是深值），
      不是用户强调色，所以前景不能读 --accent-on —— 那个是 applyAccent 按 --accent-primary
      亮度算的，强调色选白/薄荷时它翻成深字，压在靛底上反而糊。 */
   --ask-on: #ffffff;
@@ -460,7 +460,7 @@ defineExpose({
   color: var(--accent-indigo-soft);
   font-size: 0.8462rem;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-lg);
   transition: all var(--transition-fast);
 }
 

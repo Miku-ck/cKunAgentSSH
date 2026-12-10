@@ -18,7 +18,7 @@
       </thead>
       <tbody>
         <tr
-          v-for="p in rows" :key="podRowKey(p)"
+          v-for="p in visibleRows" :key="podRowKey(p)"
           :class="{ selected: selectedKey === podRowKey(p) }"
           tabindex="0"
           @click="emit('open', p)"
@@ -49,15 +49,21 @@
       </tbody>
     </table>
     <div v-else class="list-empty">{{ emptyText }}</div>
+    <ListRenderLimit v-if="rows.length > RENDER_LIMIT" :shown="RENDER_LIMIT" :total="rows.length" />
   </div>
 </template>
 
 <script setup lang="ts">
 // K8sPodsTab.vue — Pod 页签的纯视图。排序、取数与动作下发都在 K8sView。
+import { computed } from 'vue'
 import { ACTION_CONSEQUENCE, podRowKey, podTone, type K8sError, type PodRow } from '@/stores/k8s-core'
 import { useK8sHost } from './context'
+import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 
-defineProps<{
+/** 与 SftpPane 同口径：超过 2000 行只画前 2000，尾部给截断提示 */
+const RENDER_LIMIT = 2000
+
+const props = defineProps<{
   rows: PodRow[]
   error: K8sError | undefined
   selectedKey: string | null
@@ -68,4 +74,6 @@ const emit = defineEmits<{
   remove: [row: PodRow]
 }>()
 const { busy } = useK8sHost()
+
+const visibleRows = computed(() => props.rows.slice(0, RENDER_LIMIT))
 </script>

@@ -38,7 +38,7 @@
   padding-left: 3px;
   background: var(--canvas-bg);
   background-attachment: fixed;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
   overflow: hidden;
   position: relative;
@@ -176,14 +176,14 @@
   display: inline-flex;
   align-items: center;
   height: 15px;
-  padding: 0 4px;
+  padding: 0 var(--spacing-4);
   border: 1px solid rgba(var(--accent-primary-rgb), .4);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 0.6923rem;
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 .tab-close {
@@ -200,7 +200,7 @@
   opacity: 0;
   transition: opacity var(--transition-fast);
   font-size: 1.0769rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 .term-tab:hover .tab-close,

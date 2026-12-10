@@ -103,7 +103,7 @@ const iconMap: Record<ToastType, string> = {
 
 .toast-message {
   flex: 1;
-  line-height: 1.4;
+  line-height: var(--line-height-snug);
 }
 
 .toast-expand-hint {
@@ -116,7 +116,7 @@ const iconMap: Record<ToastType, string> = {
 .toast-details {
   margin-top: var(--spacing-8);
   padding-top: var(--spacing-8);
-  border-top: 1px dashed var(--border-subtle);
+  border-top: 1px dashed var(--divider-primary);
 }
 
 .toast-details-text {
@@ -128,7 +128,7 @@ const iconMap: Record<ToastType, string> = {
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.8462rem;
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
   color: var(--text-secondary);
   white-space: pre-wrap;
   word-break: break-all;
@@ -141,7 +141,7 @@ const iconMap: Record<ToastType, string> = {
   gap: var(--spacing-8);
   margin-top: var(--spacing-8);
   padding-top: var(--spacing-8);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
 }
 
 .toast-action-btn {
@@ -167,16 +167,16 @@ const iconMap: Record<ToastType, string> = {
 /* 四档状态色一律读主题令牌：#3fb950/#f85149/#58a6ff/#d29922 是终端 ANSI 色板
    （见 useTerminalConfig.TERMINAL_DARK_THEME），它按约定固定暗色、不随主题走，
    搬到浅色/手记的 toast 上就是白纸上糊一片。 */
-.toast-success { border-left: 3px solid var(--status-success-text); }
+.toast-success { border-left: 2px solid var(--status-success-text); }
 .toast-success .toast-icon { background: color-mix(in srgb, var(--status-success-text) 20%, transparent); color: var(--status-success-text); }
 
-.toast-error { border-left: 3px solid var(--danger-text); }
+.toast-error { border-left: 2px solid var(--danger-text); }
 .toast-error .toast-icon { background: color-mix(in srgb, var(--danger-text) 20%, transparent); color: var(--danger-text); }
 
-.toast-info { border-left: 3px solid var(--status-info-text); }
+.toast-info { border-left: 2px solid var(--status-info-text); }
 .toast-info .toast-icon { background: color-mix(in srgb, var(--status-info-text) 20%, transparent); color: var(--status-info-text); }
 
-.toast-warning { border-left: 3px solid var(--status-warn-text); }
+.toast-warning { border-left: 2px solid var(--status-warn-text); }
 .toast-warning .toast-icon { background: color-mix(in srgb, var(--status-warn-text) 20%, transparent); color: var(--status-warn-text); }
 
 /* 过渡动画 */

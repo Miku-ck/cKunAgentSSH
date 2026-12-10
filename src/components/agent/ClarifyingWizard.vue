@@ -106,6 +106,7 @@ import { useAgentStore } from '@/stores/agent'
 import { useToastStore } from '@/stores/toast'
 import { agentApi } from '@/api/agent'
 import { logError, logWarn } from '@/utils/logger'
+import { useConfirm } from '@/composables/useConfirm'
 
 const agentStore = useAgentStore()
 
@@ -118,6 +119,7 @@ const localStep = ref(0)
 
 /** 当前向导状态 — 直接引用 store；非空即渲染（v-if），为空即消失 */
 const wizard = computed(() => agentStore.clarificationWizard)
+const { confirm } = useConfirm()
 
 /** 新向导到达 → 归零本地进度与选择。
  *
@@ -251,7 +253,12 @@ async function handleCancelTask() {
     logWarn('ClarifyingWizard', 'run_id 不匹配当前活跃 run，忽略:', w.runId)
     return
   }
-  const confirmed = window.confirm('确定取消整个任务？未完成的执行将终止（不是失败，可重新发起）。')
+  const confirmed = await confirm({
+    title: '取消任务',
+    message: '确定取消整个任务？未完成的执行将终止（不是失败，可重新发起）。',
+    confirmText: '取消任务',
+    danger: true,
+  })
   if (!confirmed) return
   submitting.value = true
   try {
@@ -288,8 +295,8 @@ async function handleCancelTask() {
 
 /* ── 命令上下文条 ── */
 .clarify-context {
-  padding: var(--spacing-8) 13px;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--spacing-8) var(--spacing-12);
+  border-bottom: 1px solid var(--divider-primary);
   display: flex;
   flex-direction: column;
   gap: var(--spacing-6);
@@ -327,7 +334,7 @@ async function handleCancelTask() {
   align-items: flex-start;
   gap: 5px;
   font-size: 0.8462rem;
-  line-height: 1.4;
+  line-height: var(--line-height-snug);
   color: var(--status-warn-text);
 }
 
@@ -336,7 +343,7 @@ async function handleCancelTask() {
   margin: 0 0 var(--spacing-10);
   font-size: 1rem;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
   color: var(--text-primary);
 }
 .qnum {
@@ -364,7 +371,7 @@ async function handleCancelTask() {
   font-family: inherit;
   font-size: 0.9231rem;
   color: var(--text-secondary);
-  line-height: 1.45;
+  line-height: var(--line-height-snug);
 }
 .clarify-option:hover {
   background: var(--bg-hover);
@@ -416,6 +423,10 @@ async function handleCancelTask() {
   min-width: 0;
 }
 .custom-input::placeholder { color: var(--text-tertiary); }
+.custom-input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 16%, transparent);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .clarify-option, .badge { transition: none; }

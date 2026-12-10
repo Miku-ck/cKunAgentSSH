@@ -131,7 +131,7 @@ function close(): void {
 .imgp-head {
   display: flex; align-items: center; gap: var(--spacing-10);
   padding: var(--spacing-10) var(--spacing-14);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .imgp-title {
   font-size: 1rem; font-weight: 600;
@@ -141,7 +141,7 @@ function close(): void {
 .imgp-size { font-size: 0.9231rem; opacity: 0.66; font-variant-numeric: tabular-nums; }
 .imgp-close {
   border: none; background: transparent; color: var(--text-primary);
-  font-size: 1.5385rem; line-height: 1; cursor: pointer;
+  font-size: 1.5385rem; line-height: var(--line-height-none); cursor: pointer;
   width: 26px; height: 26px; border-radius: var(--radius-sm);
 }
 .imgp-close:hover { background: var(--bg-input); }

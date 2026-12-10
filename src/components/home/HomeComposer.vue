@@ -1677,7 +1677,7 @@ onMounted(() => {
    防晃；只字色无底色（--accent-text 随设置强调色，variables.test.ts 认可通路）。 */
 .hcc-inputrow { display: flex; align-items: flex-start; gap: var(--spacing-8) }
 .hcc-intents { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-8); flex-shrink: 0; max-width: 70%; padding: var(--spacing-14) 0 0 var(--spacing-16) }
-.hcc-intent { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 4px; border-radius: var(--radius-sm); color: var(--accent-text); font-size: 0.9231rem; font-weight: 700; transition: color var(--transition-fast); cursor: pointer }
+.hcc-intent { display: inline-flex; align-items: center; gap: var(--spacing-4); height: 22px; padding: 0 var(--spacing-4); border-radius: var(--radius-sm); color: var(--accent-text); font-size: 0.9231rem; font-weight: 700; transition: color var(--transition-fast); cursor: pointer }
 .hcc-intent .x { display: none }
 .hcc-intent:hover .ico { display: none }
 .hcc-intent:hover .x { display: block }
@@ -1724,8 +1724,8 @@ onMounted(() => {
   display: block;
 }
 .hcc-att-icon {
-  font-size: 20px;
-  line-height: 1;
+  font-size: 1.5385rem;
+  line-height: var(--line-height-none);
 }
 .hcc-att-name {
   max-width: 160px;
@@ -1749,13 +1749,13 @@ onMounted(() => {
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  font-size: 11px;
-  line-height: 1;
+  font-size: 0.8462rem;
+  line-height: var(--line-height-none);
   cursor: pointer;
 }
 .hcc-att-x:hover {
   color: var(--text-primary);
-  border-color: var(--border-strong, var(--border-subtle));
+  border-color: var(--border-subtle);
 }
 .hcc-chip-x {
   display: inline-flex;
@@ -1768,7 +1768,7 @@ onMounted(() => {
   background: transparent;
   color: var(--text-tertiary);
   font-size: 0.9231rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 .hcc-chip-x:hover { background: var(--bg-hover); color: var(--text-primary) }
 /* 审批档右边的目标标记（远程地址 / 本地 shell 名）。等宽字是「这是一个落点不是一个词」最快的信号；不铺底：
@@ -1776,7 +1776,7 @@ onMounted(() => {
    这枚 × 断开的是连接 —— 两者代价不同，不能共用一个外观语言。 */
 /* 落点三选一：与审批档 / 模型共用 .hcc-btn 底座，不另造背景层级。
    选中只给强调字色 + alpha 描边（DESIGN.md 禁实心 CTA）。 */
-.hcc-landing { display: inline-flex; align-items: center; gap: 4px }
+.hcc-landing { display: inline-flex; align-items: center; gap: var(--spacing-4) }
 .hcc-btn.landing { padding: 0 7px; font-size: 0.8462rem; color: var(--text-tertiary) }
 /* 目录名可能很长（node_modules 之类）：chip 上截断，完整路径留在 title 里。
    两枚 chip 一起撑长会把模型 / 发送挤出去，这里必须给上限。 */
@@ -1839,13 +1839,13 @@ onMounted(() => {
   top: calc(-1 * var(--spacing-4));
   z-index: 1;
   margin: calc(-1 * var(--spacing-4)) calc(-1 * var(--spacing-4)) 0;
-  padding: 6px var(--spacing-16) 9px;
+  padding: var(--spacing-6) var(--spacing-16) 9px;
   background: var(--bg-elevated);
 }
 /* 目录记录行：整行是「切到这个目录」，右侧 × 只删这条记录 —— 两枚独立按钮，
    不把按钮套进按钮。× 平时不占视觉，hover / 键盘聚焦才浮出来。 */
 .dir-row-wrap { position: relative; display: flex }
-.dir-row { padding-right: 30px }
+.dir-row { padding-right: var(--spacing-32) }
 .dir-del {
   position: absolute;
   right: 6px;
@@ -1887,7 +1887,7 @@ onMounted(() => {
   white-space: nowrap;
 }
 /* 「还有一层」的箭头：分支面里的仓库行点进去才是仓库列表 */
-.hcc-rule { height: 1px; margin: 6px var(--spacing-8); background: var(--border-subtle) }
+.hcc-rule { height: 1px; margin: var(--spacing-6) var(--spacing-8); background: var(--border-subtle) }
 .hcc-target {
   display: inline-flex;
   align-items: center;
@@ -1952,7 +1952,7 @@ onMounted(() => {
 }
 .hcc-opt.casc-opt { display: flex; align-items: center; gap: var(--spacing-8) }
 .hcc-opt.casc-opt svg { flex-shrink: 0; color: var(--text-secondary) }
-.hcc-opt.casc-opt .ol { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px }
+.hcc-opt.casc-opt .ol { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--spacing-4) }
 .hcc-opt.casc-opt.current { background: var(--bg-hover) }
 .casc-arrow { margin-left: auto; color: var(--text-tertiary); font-size: 1rem }
 .casc-search {
@@ -1960,7 +1960,7 @@ onMounted(() => {
   align-items: center;
   gap: var(--spacing-8);
   padding: 3px var(--spacing-8) 9px;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   color: var(--text-tertiary);
   flex-shrink: 0;
   transition: border-color var(--transition-fast), color var(--transition-fast);
@@ -1989,10 +1989,10 @@ onMounted(() => {
   /* 用户 2026-11-16：二级列表只留名字单行，图标随行居中（原 flex-start+2px
      是为「名字+描述」双行设计的，单行下会显得头重脚轻） */
   align-items: center;
-  gap: 8px;
+  gap: var(--spacing-8);
   width: 100%;
   text-align: left;
-  padding: 6px var(--spacing-8);
+  padding: var(--spacing-6) var(--spacing-8);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -2016,7 +2016,7 @@ onMounted(() => {
 .ci-desc {
   font-size: 0.7692rem;
   color: var(--text-tertiary);
-  line-height: 1.4;
+  line-height: var(--line-height-snug);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2024,11 +2024,11 @@ onMounted(() => {
 /* 空态居中排一行：它下面通常还跟着一条出口按钮（去启用 / 管理插件），
    两行并排读起来是「状态 + 怎么办」，左对齐时这对关系会散掉。 */
 .casc-empty {
-  padding: 14px var(--spacing-8);
+  padding: var(--spacing-14) var(--spacing-8);
   font-size: 0.8462rem;
   color: var(--text-tertiary);
   text-align: center;
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
 }
 /* 菜单里的小节标题（技能区）。刻意不是分隔线：手记那套语言靠字重与留白分组，
    再加一条线会和输入卡的行线抢注意力。 */
@@ -2105,7 +2105,6 @@ onMounted(() => {
   justify-content: center;
   padding: 0;
   border: 0;
-  outline: none;
   appearance: none;
   border-radius: var(--radius-sm);
   background: var(--bg-hover);

@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { SRC } from './fs-walk'
+import { SRC, rel, walk } from './fs-walk'
 
 /** variables.css 的 :root 里读 --z-* 阶梯（token -> 数值） */
 export function zTable(): Record<string, number> {
@@ -96,5 +96,22 @@ describe('浮层层级', () => {
     const design = readFileSync(join(SRC, '..', 'DESIGN.md'), 'utf8')
     expect(design).toContain('11000')
     expect(design).toContain('--z-toast')
+  })
+
+  it('裸 z-index 只许落在组件局部层叠区（0 建上下文，1~30 局部），超出必须走 --z-* 阶梯', () => {
+    // DESIGN.md「z-index 只许引用 --z-* 阶梯，不写裸数字……组件内的相对层叠
+    // （sticky 表头 / tab 内浮层，1~30）是局部关系，留在组件里不进阶梯」。
+    // 全库复扫把这句话量化成硬边界：谁给局部元素写 100/9999，或给浮层写 50，
+    // 都会在这里被拦下 —— 这类「层级悄悄盖过确认框」的回归靠人眼看不出来。
+    // 0 是合法的层叠上下文占位（App.vue 背景层：压在 body 背景上、互不竞争）。
+    const offenders: string[] = []
+    for (const file of walk()) {
+      const src = readFileSync(file, 'utf8')
+      for (const m of src.matchAll(/z-index:\s*(\d+)\s*[;}]/g)) {
+        const v = Number(m[1])
+        if (v !== 0 && v > 30) offenders.push(`${rel(file)} → ${v}`)
+      }
+    }
+    expect(offenders, '裸 z-index 超出组件局部层叠区（0/1~30），请改引 --z-* 令牌').toEqual([])
   })
 })

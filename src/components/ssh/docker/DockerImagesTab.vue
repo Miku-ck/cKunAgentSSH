@@ -7,7 +7,7 @@
       <colgroup><col style="width:38%"><col style="width:18%"><col style="width:14%"><col style="width:16%"><col style="width:14%"></colgroup>
       <thead><tr><th>镜像</th><th>镜像 ID</th><th>内容大小</th><th>引用</th><th>操作</th></tr></thead>
       <tbody>
-        <tr v-for="im in rows" :key="imageLabel(im)">
+        <tr v-for="im in visibleRows" :key="imageLabel(im)">
           <td class="mono" :title="imageLabel(im)">{{ imageLabel(im) }}</td>
           <td class="mono muted" :title="im.id">{{ im.id }}</td>
           <td class="mono">{{ im.size }}</td>
@@ -27,14 +27,20 @@
       </tbody>
     </table>
     <div v-else class="list-empty">{{ emptyText }}</div>
+    <ListRenderLimit v-if="rows.length > RENDER_LIMIT" :shown="RENDER_LIMIT" :total="rows.length" />
   </div>
 </template>
 
 <script setup lang="ts">
 // DockerImagesTab.vue — 镜像页签的纯视图。取数、拉取、导出/加载、prune 都在 DockerView；
 // 这里只把「引用列怎么读」这件事收敛到一个函数，避免表和状态栏各算一套口径。
+import { computed } from 'vue'
 import { imageLabel, imageUsageCount, type ContainerRow, type ImageRow } from '@/stores/docker-core'
 import { useDockerHost } from './context'
+import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
+
+/** 与 SftpPane 同口径：超过 2000 行只画前 2000，尾部给截断提示 */
+const RENDER_LIMIT = 2000
 
 const props = defineProps<{
   rows: ImageRow[]
@@ -49,6 +55,8 @@ const emit = defineEmits<{
   remove: [row: ImageRow]
 }>()
 const { busy } = useDockerHost()
+
+const visibleRows = computed(() => props.rows.slice(0, RENDER_LIMIT))
 
 function imageUseHint(im: ImageRow): { text: string; tone: 'ok' | 'warn' | 'muted' } {
   if (!props.usageKnown) return { text: '—', tone: 'muted' }

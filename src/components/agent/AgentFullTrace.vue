@@ -310,7 +310,7 @@ function toggleOutput(id: string) {
   border-left: 2px solid var(--border-default);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   font-size: 0.8846rem;
-  line-height: 1.55;
+  line-height: var(--line-height-normal);
   color: var(--text-secondary);
   white-space: pre-wrap;
   word-break: break-word;
@@ -326,5 +326,4 @@ function toggleOutput(id: string) {
 .ft-out-toggle:hover { color: var(--text-secondary) }
 
 .ft-time { margin: 0; font-size: 0.8077rem; }
-.mono { font-family: var(--font-mono) }
 </style>

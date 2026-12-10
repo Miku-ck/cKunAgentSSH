@@ -706,8 +706,8 @@ onUnmounted(() => { stopRemotePolling(); store.stopGenerating(); clearStaging() 
 </script>
 
 <style scoped>
-.bot-view { --bubble-radius: calc(var(--radius-lg) * 2); height: 100%; display: flex; flex-direction: column; background: var(--canvas-bg); color: var(--text-primary); overflow: hidden; }
-.bot-header { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-16); padding: var(--spacing-20) var(--padding) var(--spacing-12); border-bottom: 1px solid var(--border-subtle); }
+.bot-view { --bubble-radius: calc(var(--radius-lg) * 2); --send-grad-hi: #ffffff; /* 发送钮渐变高光端：纯白，跨主题不变（局部令牌，改色只改这里） */ height: 100%; display: flex; flex-direction: column; background: var(--canvas-bg); color: var(--text-primary); overflow: hidden; }
+.bot-header { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-16); padding: var(--spacing-20) var(--padding) var(--spacing-12); border-bottom: 1px solid var(--divider-primary); }
 .brand { min-width: 0; display: flex; align-items: center; gap: var(--spacing-10); }
 /* 窄屏抽屉开关：默认不渲染（宽屏侧栏常驻），≤700px 才由媒体查询放出 */
 .sidebar-toggle { display: none; }
@@ -718,18 +718,18 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .bot-tabs button:hover { color: var(--text-primary); }
 .bot-tabs button.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: var(--shadow-sm); }
 .chat-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
-.chat-sidebar { position: relative; min-height: 0; display: flex; flex-direction: column; padding: var(--spacing-16) var(--spacing-12); border-right: 1px solid var(--border-subtle); overflow: hidden; }
+.chat-sidebar { position: relative; min-height: 0; display: flex; flex-direction: column; padding: var(--spacing-16) var(--spacing-12); border-right: 1px solid var(--divider-primary); overflow: hidden; }
 .chat-sidebar::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 200px; background: radial-gradient(72% 100% at 50% 0%, color-mix(in srgb, var(--accent-primary) 10%, transparent), transparent 72%); pointer-events: none; }
 .chat-sidebar > * { position: relative; }
 .channel-switch { display: flex; gap: var(--spacing-2); margin: 0 0 var(--spacing-12); padding: 3px; border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: var(--bg-input); }
-.channel-switch button { flex: 1; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); padding: 5px 0; font-family: var(--font-spec); font-size: 14px; cursor: pointer; transition: color var(--transition-fast), background var(--transition-fast); }
+.channel-switch button { flex: 1; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); padding: 5px 0; font-family: var(--font-spec); font-size: 1.0769rem; cursor: pointer; transition: color var(--transition-fast), background var(--transition-fast); }
 .channel-switch button:hover { color: var(--text-primary); }
 .channel-switch button.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: var(--shadow-sm); }
 .new-chat { width: 100%; margin: 0 0 var(--spacing-16); justify-content: center; border-radius: var(--radius-pill); }
 .new-chat:hover:not(:disabled) { border-color: var(--accent-primary); }
 /* 与 .conversation-main 的水平 padding 对齐：标签和它下方列表项的文字左缘同一垂线，
    各抄 6px 时标签会比列表项更靠左 6px。 */
-.history-label { padding: 0 var(--spacing-12) var(--spacing-8); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 13px; }
+.history-label { padding: 0 var(--spacing-12) var(--spacing-8); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
 .conversation-list { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: var(--spacing-2); }
 .conversation { display: flex; align-items: center; border-radius: var(--radius-lg); transition: background var(--transition-fast), box-shadow var(--transition-fast); }
 /* 行内按钮不被 stretch 拉伸：它只占内容尺寸，× 的点击区域才保持方正 */
@@ -737,16 +737,16 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .conversation:hover { background: var(--bg-hover); }
 .conversation.active { background: var(--bg-elevated); box-shadow: var(--shadow-sm); }
 .conversation-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; border: 0; background: transparent; color: var(--text-primary); padding: 9px var(--spacing-12); cursor: pointer; text-align: left; }
-.conversation-main span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .conversation-main small { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 13px; }
+.conversation-main span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .conversation-main small { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
 .conv-title-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 群聊/私聊分组标题：只在两组都有时才出现，轻到不抢会话名。 */
-.conv-group-label { padding: var(--spacing-6) var(--spacing-12) var(--spacing-2); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 13px; }
+.conv-group-label { padding: var(--spacing-6) var(--spacing-12) var(--spacing-2); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
 /* 远端行收成一行：名字吃剩余宽度。代号与最后消息时间不进正文 ——
    250px 窄栏里第二段必然折行，行高忽高忽低，挪进 title。 */
 .conversation-main.conv-single { flex-direction: row; align-items: center; gap: var(--spacing-6); }
 /* 侧栏会话的对方头像：只显示自定义上传图，没设就留空 —— 圆裁、不暴露真实资料、不自造图案。 */
 .conv-peer-avatar { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; }
-.sidebar-empty, .sidebar-error { margin: var(--spacing-4) 0 0; padding: 0 var(--spacing-12); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 13px; line-height: 1.6; }
+.sidebar-empty, .sidebar-error { margin: var(--spacing-4) 0 0; padding: 0 var(--spacing-12); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; line-height: var(--line-height-relaxed); }
 .sidebar-error { color: var(--danger-text); }
 .icon-button { flex: 0 0 auto; border: 0; background: transparent; color: var(--text-tertiary); cursor: pointer; padding: 5px var(--spacing-8); font-family: var(--font-spec); font-size: 1.3077rem; opacity: 0; transition: opacity var(--transition-fast), color var(--transition-fast); } .conversation:hover .icon-button, .conversation:focus-within .icon-button { opacity: 1; } .icon-button:hover { color: var(--danger-text); }
 @media (hover: none) { .icon-button { opacity: 1; } }
@@ -757,21 +757,21 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
    否则宽屏下标题靠左 24px、气泡靠左 100px，视觉上是错位的。 */
 .chat-titlebar { display: flex; align-items: center; gap: var(--spacing-10); padding: var(--spacing-12) max(var(--spacing-24), calc((100% - 760px) / 2)) var(--spacing-8); }
 .chat-titlebar .persona-avatar { width: 32px; height: 32px; flex: 0 0 32px; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-spec); font-size: 1.1538rem; }
-.chat-titlebar div { display: flex; flex-direction: column; gap: var(--spacing-2); } .chat-titlebar strong { font-family: var(--font-spec); font-size: 1rem; } .chat-titlebar small { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 13px; }
+.chat-titlebar div { display: flex; flex-direction: column; gap: var(--spacing-2); } .chat-titlebar strong { font-family: var(--font-spec); font-size: 1rem; } .chat-titlebar small { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
 /* 关系徽标：阶段 + 到下一阶段的进度条。它存在的意义是让「越聊越熟」可见，
    所以进度条必须窄而低对比，不能抢走对话本身的注意力。 */
-.relation-chip { margin-left: auto; display: inline-flex; align-items: center; gap: var(--spacing-6); padding: 3px var(--spacing-10); border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent-primary) 8%, transparent); color: var(--accent-text); font-family: var(--font-spec); font-size: 13px; white-space: nowrap; }
-.relation-chip.small { padding: var(--spacing-2) var(--spacing-8); font-family: var(--font-spec); font-size: 12px; }
+.relation-chip { margin-left: auto; display: inline-flex; align-items: center; gap: var(--spacing-6); padding: 3px var(--spacing-10); border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent-primary) 8%, transparent); color: var(--accent-text); font-family: var(--font-spec); font-size: 1rem; white-space: nowrap; }
+.relation-chip.small { padding: var(--spacing-2) var(--spacing-8); font-family: var(--font-spec); font-size: 0.9231rem; }
 .relation-bar { width: 34px; height: 3px; flex: 0 0 34px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent-primary) 20%, transparent); overflow: hidden; }
 .relation-bar b { display: block; height: 100%; background: var(--accent-primary); transition: width .3s ease; }
 .bot-messages { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: var(--spacing-10) max(var(--spacing-24), calc((100% - 760px) / 2)) var(--spacing-8); }
 .chat-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-secondary); } .chat-empty h2 { color: var(--text-primary); font-family: var(--font-spec); font-size: 1.5385rem; } .chat-empty p { margin-top: var(--spacing-8); font-family: var(--font-spec); font-size: 1rem; } .chat-empty .btn { margin-top: var(--spacing-16); }
 /* 基准取自 QQ 记录那套气泡：人格说的话用强调色（那才是你在读的内容），人说的话走中性卡片。
    尾巴朝自己这侧：bot 在左收左下、人在右收右下。 */
-.greeting { align-self: flex-start; max-width: 82%; margin-bottom: var(--spacing-16); padding: var(--spacing-12) var(--spacing-14); border: 1px solid color-mix(in srgb, var(--accent-primary) 24%, transparent); border-radius: var(--bubble-radius) var(--bubble-radius) var(--bubble-radius) var(--radius-sm); background: color-mix(in srgb, var(--accent-primary) 12%, transparent); box-shadow: none; color: var(--text-secondary); line-height: 1.7; white-space: pre-wrap; }
+.greeting { align-self: flex-start; max-width: 82%; margin-bottom: var(--spacing-16); padding: var(--spacing-12) var(--spacing-14); border: 1px solid color-mix(in srgb, var(--accent-primary) 24%, transparent); border-radius: var(--bubble-radius) var(--bubble-radius) var(--bubble-radius) var(--radius-sm); background: color-mix(in srgb, var(--accent-primary) 12%, transparent); box-shadow: none; color: var(--text-secondary); line-height: var(--line-height-loose); white-space: pre-wrap; }
 /* 加载占位刻意不沿用气泡外观：带边框会被读成「已经发出的一条消息」。
    它是过渡态，用中性的居中行 + 呼吸点表达「正在来」。 */
-.loading-greeting { align-self: center; display: flex; align-items: center; gap: var(--spacing-8); max-width: none; margin: var(--spacing-24) 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text-tertiary); font-size: 13px; line-height: 1; }
+.loading-greeting { align-self: center; display: flex; align-items: center; gap: var(--spacing-8); max-width: none; margin: var(--spacing-24) 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text-tertiary); font-size: 1rem; line-height: var(--line-height-none); }
 .loading-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-tertiary); animation: greeting-pulse 1.2s ease-in-out infinite; }
 @keyframes greeting-pulse { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .loading-dot { animation: none; opacity: .6; } }
@@ -783,29 +783,29 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 /* 用户/对方气泡靠右，头像跟着排在气泡右侧；bot 在左，头像在气泡左侧。 */
 .bot-message.user .msg-avatar { order: 2; }
 .msg-avatar { width: 26px; height: 26px; flex: 0 0 26px; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-spec); font-size: 0.9231rem; }
-.message-content { padding: var(--spacing-10) var(--spacing-14); border: 1px solid color-mix(in srgb, var(--accent-primary) 24%, transparent); border-radius: var(--bubble-radius) var(--bubble-radius) var(--bubble-radius) var(--radius-sm); background: color-mix(in srgb, var(--accent-primary) 12%, transparent); box-shadow: none; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-content { padding: var(--spacing-10) var(--spacing-14); border: 1px solid color-mix(in srgb, var(--accent-primary) 24%, transparent); border-radius: var(--bubble-radius) var(--bubble-radius) var(--bubble-radius) var(--radius-sm); background: color-mix(in srgb, var(--accent-primary) 12%, transparent); box-shadow: none; line-height: var(--line-height-loose); white-space: pre-wrap; overflow-wrap: anywhere; }
 .bot-message.user .message-content { border-color: var(--border-subtle); border-radius: var(--bubble-radius) var(--bubble-radius) var(--radius-sm) var(--bubble-radius); background: var(--bg-elevated); box-shadow: var(--shadow-sm); }
-.reasoning { margin: 0 0 var(--spacing-6); border-radius: var(--radius-sm); background: var(--bg-input); font-family: var(--font-spec); font-size: 13px; }
+.reasoning { margin: 0 0 var(--spacing-6); border-radius: var(--radius-sm); background: var(--bg-input); font-family: var(--font-spec); font-size: 1rem; }
 .reasoning summary { cursor: pointer; padding: var(--spacing-4) var(--spacing-8); color: var(--text-tertiary); list-style: none; }
 .reasoning summary::-webkit-details-marker { display: none; }
-.reasoning-body { padding: 0 var(--spacing-8) var(--spacing-6); color: var(--text-secondary); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reasoning-body { padding: 0 var(--spacing-8) var(--spacing-6); color: var(--text-secondary); line-height: var(--line-height-relaxed); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 气泡只有一套规则：方向、配色与 meta 对齐都按角色决定（bot 在左、人在右），
    本地与 QQ 记录同形。头像侧由 .msg-avatar 的 order 决定（user 通用规则给 order:2 → 头像在气泡右）。 */
 /* 弹窗内容：BaseModal 的 body 已给 padding 与纵向间距，这里只管控件自身。
    显示名走 AvatarPicker 的 #fields 插槽，与头像同一栏，不再另起一行。 */
-.display-field { display: flex; flex-direction: column; gap: var(--spacing-6); color: var(--text-secondary); font-family: var(--font-spec); font-size: 14px; }
-.display-field input { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-base); color: var(--text-primary); height: var(--control-h); padding: 0 var(--padding); font-family: var(--font-spec); font-size: 14px; }
+.display-field { display: flex; flex-direction: column; gap: var(--spacing-6); color: var(--text-secondary); font-family: var(--font-spec); font-size: 1.0769rem; }
+.display-field input { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-base); color: var(--text-primary); height: var(--control-h); padding: 0 var(--padding); font-family: var(--font-spec); font-size: 1.0769rem; }
 .display-field input:focus { border-color: var(--accent-primary); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 16%, transparent); }
-.form-error { color: var(--danger-text); font-family: var(--font-spec); font-size: 13px; }
+.form-error { color: var(--danger-text); font-family: var(--font-spec); font-size: 1rem; }
 /* 重置是整表单级的动作，和取消/保存同一层；margin-right:auto 把它推到左端 */
 .display-reset { margin-right: auto; }
 /* 行右侧的 ⋯ 默认藏起来：hover 淡入 / 触屏常显的行为由 .icon-button 统一提供
   （该元素同时挂 icon-button conv-menu 两个类），这里不再重复一份。 */
 .msg-body { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--spacing-2); }
 .bot-message.user .msg-body { align-items: flex-end; }
-.msg-meta { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 13px; }
+.msg-meta { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
 /* 日期分隔线：居中淡色小字，两侧渐隐细线，不打断阅读节奏。 */
-.day-divider { align-self: center; display: flex; align-items: center; gap: var(--spacing-10); margin: var(--spacing-12) 0 var(--spacing-10); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 13px; }
+.day-divider { align-self: center; display: flex; align-items: center; gap: var(--spacing-10); margin: var(--spacing-12) 0 var(--spacing-10); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
 .day-divider::before, .day-divider::after { content: ''; width: 44px; height: 1px; background: linear-gradient(90deg, transparent, var(--border-subtle), transparent); }
 /* 三档间距：同轮连发 4px（一眼是连着发的）、同一人另起一轮 8px、换人 10px。
    头像在连发时隐去重复，说话人那行按「轮」标（见模板的 bubbleIndex === 0）。 */
@@ -817,7 +817,7 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
    会把一行字撑成 60px 高的框；拆成多条气泡后每条都吃一遍，必须清掉。 */
 .message-content :deep(.markdown-body) > :first-child { margin-top: 0; }
 .message-content :deep(.markdown-body) > :last-child { margin-bottom: 0; }
-.qq-empty { margin: auto; color: var(--text-secondary); font-family: var(--font-spec); font-size: 14px; }
+.qq-empty { margin: auto; color: var(--text-secondary); font-family: var(--font-spec); font-size: 1.0769rem; }
 .typing-dots { display: inline-flex; align-items: center; gap: var(--spacing-4); padding: 3px 0; min-height: 1.7em; }
 .typing-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--text-tertiary); animation: bot-bob 1.2s ease-in-out infinite; }
 .typing-dots i:nth-child(2) { animation-delay: .15s; } .typing-dots i:nth-child(3) { animation-delay: .3s; }
@@ -827,32 +827,32 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 @keyframes bot-bob { 0%, 60%, 100% { transform: translateY(0); opacity: .55; } 30% { transform: translateY(-3px); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .typing-dots i { animation: none; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.chat-error { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); margin: 0 max(var(--spacing-24), calc((100% - 760px) / 2)) var(--spacing-8); padding: var(--spacing-10) var(--spacing-12); border: 1px solid var(--danger-border); border-radius: var(--radius-sm); background: var(--danger-bg); color: var(--danger-text); font-family: var(--font-spec); font-size: 14px; line-height: 1.6; } .chat-error span { min-width: 0; overflow-wrap: anywhere; }
+.chat-error { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); margin: 0 max(var(--spacing-24), calc((100% - 760px) / 2)) var(--spacing-8); padding: var(--spacing-10) var(--spacing-12); border: 1px solid var(--danger-border); border-radius: var(--radius-sm); background: var(--danger-bg); color: var(--danger-text); font-family: var(--font-spec); font-size: 1.0769rem; line-height: var(--line-height-relaxed); } .chat-error span { min-width: 0; overflow-wrap: anywhere; }
 /* 只读提示条与消息区、输入框同列：三者共用 760px 居中公式 */
 .readonly-bar { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-8); margin: 0; padding: var(--spacing-8) max(var(--spacing-24), calc((100% - 760px) / 2)) var(--spacing-12); color: var(--text-tertiary); font-size: 0.7692rem; text-align: center; }
-.probe-note { max-width: 760px; line-height: 1.6; overflow-wrap: anywhere; }
+.probe-note { max-width: 760px; line-height: var(--line-height-relaxed); overflow-wrap: anywhere; }
 .chat-composer { position: relative; display: flex; align-items: center; gap: var(--spacing-8); margin: 0 max(var(--spacing-24), calc((100% - 760px) / 2)) var(--spacing-20); padding: var(--spacing-6) var(--spacing-6) var(--spacing-6) var(--spacing-16); border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: var(--bg-elevated); box-shadow: var(--shadow-lg); transition: border-color var(--transition-fast), box-shadow var(--transition-fast); }
 .chat-composer:focus-within { border-color: var(--accent-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 16%, transparent), var(--shadow-lg); }
-.composer-input { flex: 1; min-width: 0; display: block; max-height: 32vh; overflow-y: auto; border: 0; outline: 0; resize: none; background: transparent; color: var(--text-primary); padding: var(--spacing-8) 0; font-family: var(--font-spec); font-size: 1.1538rem; line-height: 1.6; caret-color: var(--accent-primary); }
+.composer-input { flex: 1; min-width: 0; display: block; max-height: 32vh; overflow-y: auto; border: 0; outline: 0; resize: none; background: transparent; color: var(--text-primary); padding: var(--spacing-8) 0; font-family: var(--font-spec); font-size: 1.1538rem; line-height: var(--line-height-relaxed); caret-color: var(--accent-primary); }
 .composer-input.with-count { padding-bottom: var(--spacing-20); }
 .composer-input::placeholder { color: var(--text-tertiary); }
-.composer-count { position: absolute; left: var(--spacing-16); bottom: var(--spacing-4); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.composer-count { position: absolute; left: var(--spacing-16); bottom: var(--spacing-4); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; font-variant-numeric: tabular-nums; pointer-events: none; }
 .composer-count.full { color: var(--danger-text); }
-.composer-send { width: 32px; height: 32px; flex: 0 0 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: linear-gradient(150deg, var(--accent-primary), color-mix(in srgb, var(--accent-primary) 60%, #ffffff)); color: var(--accent-on); cursor: pointer; box-shadow: 0 2px 8px color-mix(in srgb, var(--accent-primary) 35%, transparent); transition: filter var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast); }
+.composer-send { width: 32px; height: 32px; flex: 0 0 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: linear-gradient(150deg, var(--accent-primary), color-mix(in srgb, var(--accent-primary) 60%, var(--send-grad-hi))); color: var(--accent-on); cursor: pointer; box-shadow: 0 2px 8px color-mix(in srgb, var(--accent-primary) 35%, transparent); transition: filter var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast); }
 .composer-send:hover:not(:disabled) { filter: brightness(1.06); } .composer-send:disabled { background: var(--bg-active); color: var(--text-tertiary); cursor: default; box-shadow: none; } .composer-send svg { width: 15px; height: 15px; }
 .composer-send.stop { background: var(--danger-bg); color: var(--danger-text); box-shadow: none; } .composer-send.stop:hover:not(:disabled) { filter: none; background: var(--danger-border); }
 .persona-page { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: var(--spacing-24) var(--padding); }
 /* 空状态双向居中，且只在无人格时占满；有列表时它不渲染，不影响网格 */
 .persona-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-16); }
-.persona-empty p { max-width: 420px; color: var(--text-tertiary); font-family: var(--font-spec); font-size: 14px; line-height: 1.7; text-align: center; } .section-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-20); } .section-heading h3 { font-family: var(--font-spec); font-size: var(--page-title-size); }
+.persona-empty p { max-width: 420px; color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1.0769rem; line-height: var(--line-height-loose); text-align: center; } .section-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-20); } .section-heading h3 { font-family: var(--font-spec); font-size: var(--page-title-size); }
 /* persona-page 是 flex column：网格与标题都不许被纵向压缩，否则长列表塌高 */
 .section-heading, .persona-grid { flex: 0 0 auto; }
 .persona-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--spacing-16); } .persona-card { display: flex; flex-direction: column; padding: var(--padding); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-elevated); }
-.persona-card-head { display: flex; align-items: center; gap: var(--spacing-12); } .persona-large-avatar { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-spec); font-size: 2.4615rem; } .persona-card-head h3 { margin-bottom: var(--spacing-4); font-family: var(--font-spec); font-size: 1.2308rem; } .persona-card-head div span { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 13px; }
+.persona-card-head { display: flex; align-items: center; gap: var(--spacing-12); } .persona-large-avatar { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-spec); font-size: 2.4615rem; } .persona-card-head h3 { margin-bottom: var(--spacing-4); font-family: var(--font-spec); font-size: 1.2308rem; } .persona-card-head div span { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
 /* 默认人格：列表置顶、渠道迁移兜底、不可删除。标记跟名字同一行，不另起一个信息块。 */
-.default-chip { margin-left: var(--spacing-6); padding: 1px 7px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent-primary) 12%, transparent); color: var(--accent-text); font-family: var(--font-spec); font-size: 12px; font-weight: 500; vertical-align: 3px; white-space: nowrap; }
+.default-chip { margin-left: var(--spacing-6); padding: 1px 7px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent-primary) 12%, transparent); color: var(--accent-text); font-family: var(--font-spec); font-size: 0.9231rem; font-weight: 500; vertical-align: 3px; white-space: nowrap; }
 /* 卡片定高：性格截两行、开场白一行占位 —— 长文案不撑爆网格，卡片高度不随内容漂 */
-.personality { flex: 1; margin: var(--spacing-20) 0 var(--spacing-12); color: var(--text-secondary); font-family: var(--font-spec); font-size: 1rem; line-height: 1.7; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 3.4em; } .persona-greeting { margin-bottom: var(--spacing-16); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 14px; line-height: 1.6; min-height: 1.6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.personality { flex: 1; margin: var(--spacing-20) 0 var(--spacing-12); color: var(--text-secondary); font-family: var(--font-spec); font-size: 1rem; line-height: var(--line-height-loose); white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 3.4em; } .persona-greeting { margin-bottom: var(--spacing-16); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1.0769rem; line-height: var(--line-height-relaxed); min-height: 1.6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .persona-actions { display: flex; flex-wrap: wrap; gap: var(--spacing-6); }
 .msg-images { display: flex; flex-wrap: wrap; gap: var(--spacing-6); margin-bottom: var(--spacing-6); }
 .msg-image { max-width: 200px; max-height: 200px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); object-fit: contain; cursor: zoom-in; transition: filter var(--transition-fast), transform var(--transition-fast); }
@@ -861,10 +861,10 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .message-content.sticker-only { padding: 0; border: 0; background: transparent; box-shadow: none; }
 .msg-sticker { display: block; width: 128px; height: 128px; border-radius: var(--radius-sm); object-fit: contain; cursor: zoom-in; transition: filter var(--transition-fast), transform var(--transition-fast); }
 .msg-sticker:hover { filter: brightness(1.06); transform: translateY(-1px); }
-@media (max-width: 850px) { .chat-layout { grid-template-columns: 190px minmax(0, 1fr); } .bot-header { padding: var(--spacing-16); } }
-/* 窄屏：侧栏收成抽屉，点「会话」拉出，选完/点遮罩收起，聊天区拿满整行 */
-@media (max-width: 700px) {
+/* 窄屏（规范档 ≤768）：侧栏收成抽屉，点「会话」拉出，选完/点遮罩收起，聊天区拿满整行；头部内边距同步收一档。原来 850/700 两级散点已归并到这一档。 */
+@media (max-width: 767.98px) {
   .chat-layout { position: relative; grid-template-columns: minmax(0, 1fr); }
+  .bot-header { padding: var(--spacing-16); }
   .chat-sidebar {
     position: absolute; top: 0; bottom: 0; left: 0; z-index: 6;
     width: min(78vw, 280px);

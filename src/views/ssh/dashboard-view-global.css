@@ -26,8 +26,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--spacing-14) 18px;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--spacing-14) var(--padding);
+  border-bottom: 1px solid var(--divider-primary);
   font-size: 1.0769rem;
   font-weight: 600;
   color: var(--text-primary);
@@ -60,7 +60,7 @@
 }
 
 .dc-empty {
-  padding: 28px 18px;
+  padding: var(--spacing-32) var(--padding);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -144,7 +144,7 @@
 }
 
 .dc-kill-body {
-  padding: var(--spacing-16) 18px;
+  padding: var(--spacing-16) var(--padding);
 }
 
 .dc-kill-line {
@@ -171,9 +171,9 @@
 .dc-kill-hint {
   margin: var(--spacing-14) 0 0;
   padding-top: var(--spacing-12);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
   font-size: 0.8462rem;
-  line-height: 1.6;
+  line-height: var(--line-height-relaxed);
   color: var(--text-tertiary);
 }
 
@@ -181,8 +181,8 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--spacing-8);
-  padding: var(--spacing-12) 18px;
-  border-top: 1px solid var(--border-subtle);
+  padding: var(--spacing-12) var(--padding);
+  border-top: 1px solid var(--divider-primary);
 }
 
 /* 杀进程确认框的三枚动作键已并入 button.css：取消=btn-outline、SIGTERM=btn-danger、

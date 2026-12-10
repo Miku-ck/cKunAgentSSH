@@ -2,7 +2,7 @@
   <Teleport to="body">
     <div class="tunnel-overlay" @click.self="emit('close')">
       <div ref="dialogRef" class="modal" role="dialog" aria-modal="true" aria-labelledby="tunnel-modal-title" tabindex="-1">
-        <button class="modal-close" @click="emit('close')" aria-label="关闭">✕</button>
+        <button class="modal-close" @click="emit('close')" aria-label="关闭">×</button>
         <h2 id="tunnel-modal-title">{{ isEdit ? '编辑隧道' : '新增隧道' }}</h2>
 
         <div class="field">
@@ -275,23 +275,11 @@ async function save(): Promise<void> {
   margin-bottom: var(--spacing-16);
 }
 .modal-close {
+  /* 视觉走全局 .modal-close（button.css）；这里只管「钉在弹窗右上角」 */
   position: absolute;
   top: 12px;
   right: 12px;
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 1.2308rem;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  transition: background var(--transition-fast), color var(--transition-fast);
 }
-.modal-close:hover { background: var(--bg-hover); color: var(--text-primary); }
 .field {
   margin-bottom: var(--spacing-14);
 }
@@ -354,7 +342,8 @@ async function save(): Promise<void> {
   gap: var(--spacing-6);
   transition: background var(--transition-fast);
 }
-.seg button + button { border-left: 1px solid var(--border-input); }
+/* 分段控件接缝是发丝分隔线，与全站横线同档（原 --border-input 是输入框专用） */
+.seg button + button { border-left: 1px solid var(--divider-primary); }
 .seg button.on {
   background: var(--accent-indigo-bg);
   color: var(--text-primary);
@@ -395,6 +384,6 @@ async function save(): Promise<void> {
   display: flex;
   justify-content: flex-end;
   gap: var(--spacing-8);
-  margin-top: 18px;
+  margin-top: var(--padding);
 }
 </style>

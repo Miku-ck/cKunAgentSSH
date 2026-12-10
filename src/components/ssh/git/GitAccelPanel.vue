@@ -233,9 +233,11 @@ import { useGithubAccelStore } from '@/stores/github-accel'
 import { useToastStore } from '@/stores/toast'
 import { formatBytes } from '@/utils/format'
 import { toFriendlyMessage } from '@/api/client'
+import { useConfirm } from '@/composables/useConfirm'
 
 const accel = useGithubAccelStore()
 const toast = useToastStore()
+const { confirm } = useConfirm()
 
 const gitPrefix = ref('')
 
@@ -450,6 +452,14 @@ async function toggleProxy(id: string, enabled: boolean): Promise<void> {
   try { await accel.toggleProxy(id, enabled) } catch (e) { toast.error(toFriendlyMessage(e, '保存失败')) }
 }
 async function removeProxy(id: string): Promise<void> {
+  const proxy = accel.proxies.find((p) => p.id === id)
+  const ok = await confirm({
+    title: '删除镜像源',
+    message: `删除用户镜像源「${proxy?.name ?? id}」（${proxy?.prefix ?? ''}）。内置源不可删，删除后 clone 不再默认走它。确定删除吗？`,
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!ok) return
   try { await accel.removeProxy(id) } catch (e) { toast.error(toFriendlyMessage(e, '删除失败')) }
 }
 
@@ -487,6 +497,13 @@ async function applySsh(): Promise<void> {
   } catch (e) { toast.error(toFriendlyMessage(e, '写入失败')) }
 }
 async function removeSsh(): Promise<void> {
+  const ok = await confirm({
+    title: '移除 SSH 443 托管块',
+    message: '将从 ~/.ssh/config 移除 github.com → ssh.github.com:443 的托管块，git@github.com 的推拉回到 22 端口（可能被限速）。确定移除吗？',
+    confirmText: '移除',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await accel.ssh443Remove()
     toast.success('已移除托管块')
@@ -504,6 +521,13 @@ async function applyHosts(): Promise<void> {
   } catch (e) { toast.error(toFriendlyMessage(e, '写入失败')) }
 }
 async function removeHosts(): Promise<void> {
+  const ok = await confirm({
+    title: '移除 hosts 托管块',
+    message: '将从系统 hosts 移除 GitHub 系域名的优选 IP 托管块（需要管理员授权），之后域名解析回到默认线路。确定移除吗？',
+    confirmText: '移除',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await accel.hostsRemove()
     toast.success('hosts 托管块已移除')

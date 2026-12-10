@@ -150,6 +150,7 @@ const imgText = computed(() => {
 </script>
 
 <template>
+  <Teleport to="body">
   <div class="dt-overlay" @click.self="onClose">
     <div
       ref="dialogRef"
@@ -233,11 +234,12 @@ const imgText = computed(() => {
       </div>
     </div>
   </div>
+  </Teleport>
 </template>
 
 <style scoped>
 .imgx { width: min(420px, 100vw - 48px) }
-.imgx-body { display: flex; flex-direction: column; gap: 9px; padding: var(--spacing-14) 18px; overflow-y: auto }
+.imgx-body { display: flex; flex-direction: column; gap: 9px; padding: var(--spacing-14) var(--padding); overflow-y: auto }
 
 .imgx-img {
   display: flex; align-items: baseline; gap: var(--spacing-8); min-width: 0;
@@ -251,7 +253,7 @@ const imgText = computed(() => {
 .imgx-field { display: flex; align-items: center; gap: var(--spacing-8) }
 .imgx-lbl { flex-shrink: 0; font-size: 0.8462rem; color: var(--text-tertiary) }
 .imgx-input {
-  flex: 1; min-width: 0; height: 24px; padding: 0 var(--spacing-8);
+  flex: 1; min-width: 0; height: var(--control-h-xs); padding: 0 var(--spacing-8);
   background: var(--bg-input); border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm); color: var(--text-primary); font-size: 0.8462rem;
 }
@@ -280,7 +282,7 @@ const imgText = computed(() => {
 .imgx-warn { font-size: 0.8462rem; color: var(--status-warn-text) }
 .imgx-hint { font-size: 0.8462rem; color: var(--text-tertiary) }
 .imgx-err {
-  padding: var(--spacing-8) var(--spacing-10); border-radius: var(--radius-md); font-size: 0.9231rem; line-height: 1.55;
+  padding: var(--spacing-8) var(--spacing-10); border-radius: var(--radius-md); font-size: 0.9231rem; line-height: var(--line-height-normal);
   color: var(--status-error-text);
   background: color-mix(in srgb, var(--status-error-text) 8%, transparent);
   border: 1px solid color-mix(in srgb, var(--status-error-text) 25%, transparent);
@@ -293,7 +295,7 @@ const imgText = computed(() => {
 
 .imgx-foot {
   display: flex; align-items: center; gap: var(--spacing-8);
-  padding: var(--spacing-10) 18px; border-top: 1px solid var(--divider-primary);
+  padding: var(--spacing-10) var(--padding); border-top: 1px solid var(--divider-primary);
 }
 .imgx-note { font-size: 0.7692rem; color: var(--text-tertiary) }
 .imgx-spacer { flex: 1 }

@@ -1,4 +1,5 @@
 <template>
+  <Teleport to="body">
   <div class="dt-overlay" @click.self="emit('close')">
     <div ref="dialogRef" class="dt-dialog dt-dialog-auto" role="dialog" aria-modal="true" :aria-label="'卷详情：' + volume.name" tabindex="-1">
       <div class="dp-head">
@@ -53,6 +54,7 @@
       </div>
     </div>
   </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">

@@ -595,17 +595,17 @@ onMounted(() => { loadStats(); loadMemories() })
 }
 .mem-head {
   display: flex; align-items: center; gap: var(--spacing-8);
-  padding: var(--spacing-10) var(--spacing-12); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0;
+  padding: var(--spacing-10) var(--spacing-12); border-bottom: 1px solid var(--divider-primary); flex-shrink: 0;
 }
 .mem-title { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
 .mem-stat { font-size: 0.8462rem; color: var(--text-tertiary); margin-left: auto; }
 .mem-close {
   background: none; border: none; cursor: pointer; color: var(--text-secondary);
-  display: flex; align-items: center; padding: var(--spacing-2); font-size: 1.2308rem; line-height: 1;
+  display: flex; align-items: center; padding: var(--spacing-2); font-size: 1.2308rem; line-height: var(--line-height-none);
 }
 .mem-close:hover { color: var(--text-primary); }
 .mem-tabs {
-  display: flex; gap: var(--spacing-2); padding: var(--spacing-4) var(--spacing-8); border-bottom: 1px solid var(--border-subtle);
+  display: flex; gap: var(--spacing-2); padding: var(--spacing-4) var(--spacing-8); border-bottom: 1px solid var(--divider-primary);
 }
 .mem-tabs button {
   background: none; border: none; cursor: pointer; font-size: 0.9231rem; font-family: inherit;
@@ -614,7 +614,7 @@ onMounted(() => { loadStats(); loadMemories() })
 .mem-tabs button.on { background: var(--bg-hover); color: var(--text-primary); }
 .mem-filters {
   display: flex; gap: var(--spacing-6); padding: var(--spacing-8) var(--spacing-12); align-items: center; flex-wrap: wrap;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .mem-filters select, .mem-search {
   font-size: 0.8846rem; font-family: inherit; color: var(--text-primary);
@@ -623,10 +623,10 @@ onMounted(() => { loadStats(); loadMemories() })
 }
 .mem-search { flex: 1; min-width: 90px; }
 .mem-body { flex: 1; overflow-y: auto; padding: var(--spacing-4) var(--spacing-12); }
-.mem-hint { font-size: 0.9231rem; color: var(--text-secondary); line-height: 1.6; }
+.mem-hint { font-size: 0.9231rem; color: var(--text-secondary); line-height: var(--line-height-relaxed); }
 .mem-hint.err { color: var(--status-error-text); }
 .mem-list { list-style: none; margin: 0; padding: 0; }
-.mem-item { padding: var(--spacing-8) 0; border-bottom: 1px solid var(--border-subtle); }
+.mem-item { padding: var(--spacing-8) 0; border-bottom: 1px solid var(--divider-primary); }
 .mem-item:last-child { border-bottom: none; }
 .mem-line { display: flex; align-items: center; gap: var(--spacing-6); margin-bottom: 3px; flex-wrap: wrap; }
 .mem-badge {
@@ -643,9 +643,9 @@ onMounted(() => { loadStats(); loadMemories() })
 .mem-badge.status.failed { color: var(--status-error-text); border-color: color-mix(in srgb, var(--status-error-text) 40%, transparent); }
 .mem-badge.status.done { color: var(--text-tertiary); }
 .mem-badge.pin { color: var(--status-warn-text); border-color: color-mix(in srgb, var(--status-warn-text) 50%, transparent); }
-.mem-importance { margin-left: auto; font-size: 0.7692rem; color: var(--text-tertiary); font-family: ui-monospace, Consolas, monospace; }
+.mem-importance { margin-left: auto; font-size: 0.7692rem; color: var(--text-tertiary); font-family: var(--font-mono); }
 .mem-content {
-  margin: 0 0 var(--spacing-4); font-size: 0.9231rem; color: var(--text-primary); line-height: 1.5;
+  margin: 0 0 var(--spacing-4); font-size: 0.9231rem; color: var(--text-primary); line-height: var(--line-height-normal);
   word-break: break-word;
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
 }
@@ -656,8 +656,8 @@ onMounted(() => { loadStats(); loadMemories() })
   background: var(--bg-input); border: 1px solid var(--accent-primary); border-radius: var(--radius-sm); padding: var(--spacing-4) var(--spacing-6);
 }
 .mem-block-view {
-  margin: 0 0 var(--spacing-4); font-size: 0.8846rem; line-height: 1.5; color: var(--text-primary);
-  white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Consolas, monospace;
+  margin: 0 0 var(--spacing-4); font-size: 0.8846rem; line-height: var(--line-height-normal); color: var(--text-primary);
+  white-space: pre-wrap; word-break: break-word; font-family: var(--font-mono);
   max-height: 160px; overflow-y: auto;
 }
 .mem-meta { display: flex; align-items: center; gap: var(--spacing-8); font-size: 0.8077rem; color: var(--text-tertiary); }
@@ -678,16 +678,16 @@ onMounted(() => { loadStats(); loadMemories() })
 .drawer-list { list-style: none; margin: 0; padding: 0; }
 .drawer-list li { display: flex; align-items: center; gap: var(--spacing-8); font-size: 0.8462rem; padding: 3px 0; }
 .drawer-reason { flex: 1; color: var(--text-secondary); word-break: break-word; }
-.drawer-date { color: var(--text-tertiary); font-family: ui-monospace, Consolas, monospace; }
+.drawer-date { color: var(--text-tertiary); font-family: var(--font-mono); }
 .mem-foot {
   display: flex; align-items: center; gap: var(--spacing-8); padding: var(--spacing-8) var(--spacing-12);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
   font-size: 0.8846rem; color: var(--text-secondary); flex-shrink: 0;
 }
 .prune-q { flex: 1; }
 .mem-new {
   display: flex; flex-direction: column; gap: 5px; padding: var(--spacing-8) var(--spacing-12);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .mem-jobs-bar {
   display: flex; align-items: center; gap: var(--spacing-8); margin-bottom: var(--spacing-6); padding: 5px var(--spacing-8);
@@ -710,7 +710,7 @@ onMounted(() => { loadStats(); loadMemories() })
   max-height: 140px; overflow-y: auto; margin-bottom: var(--spacing-4); padding: var(--spacing-4) var(--spacing-6);
   border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
   background: var(--bg-input);
-  font-family: ui-monospace, Consolas, monospace; font-size: 0.8462rem; line-height: 1.5;
+  font-family: var(--font-mono); font-size: 0.8462rem; line-height: var(--line-height-normal);
 }
 .diff-line { display: flex; gap: var(--spacing-4); white-space: pre-wrap; word-break: break-word; color: var(--text-secondary); }
 .diff-line.add { color: var(--status-success-text); background: color-mix(in srgb, var(--status-success-text) 8%, transparent); }

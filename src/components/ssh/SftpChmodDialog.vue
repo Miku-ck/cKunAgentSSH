@@ -230,7 +230,7 @@ watch(
   color: var(--accent-text);
   font-size: 0.8462rem;
   cursor: pointer;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 .chmod-check.on {
   background: var(--accent-primary);

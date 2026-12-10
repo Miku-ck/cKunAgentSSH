@@ -142,7 +142,7 @@ async function batch(kind: 'approve' | 'deny') {
 
 .ad-b {
   flex: none;
-  height: 24px;
+  height: var(--control-h-xs);
   padding: 0 var(--spacing-10);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);

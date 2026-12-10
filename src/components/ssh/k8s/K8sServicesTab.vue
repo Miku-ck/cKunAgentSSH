@@ -18,7 +18,7 @@
       </thead>
       <tbody>
         <tr
-          v-for="s in rows" :key="serviceRowKey(s)"
+          v-for="s in visibleRows" :key="serviceRowKey(s)"
           :class="{ selected: selectedKey === serviceRowKey(s) }"
           tabindex="0"
           @click="emit('open', s)"
@@ -37,19 +37,27 @@
       </tbody>
     </table>
     <div v-else class="list-empty">{{ emptyText }}</div>
+    <ListRenderLimit v-if="rows.length > RENDER_LIMIT" :shown="RENDER_LIMIT" :total="rows.length" />
   </div>
 </template>
 
 <script setup lang="ts">
 // K8sServicesTab.vue — 服务页签的纯视图。这一页只读：四个窄动作里没有改服务的。
+import { computed } from 'vue'
 import type { K8sError, ServiceRow } from '@/stores/k8s-core'
 import { serviceRowKey } from '@/stores/k8s-core'
+import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 
-defineProps<{
+/** 与 SftpPane 同口径：超过 2000 行只画前 2000，尾部给截断提示 */
+const RENDER_LIMIT = 2000
+
+const props = defineProps<{
   rows: ServiceRow[]
   error: K8sError | undefined
   selectedKey: string | null
   emptyText: string
 }>()
 const emit = defineEmits<{ open: [row: ServiceRow] }>()
+
+const visibleRows = computed(() => props.rows.slice(0, RENDER_LIMIT))
 </script>

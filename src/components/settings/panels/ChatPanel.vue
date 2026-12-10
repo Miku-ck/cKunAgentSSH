@@ -258,7 +258,7 @@ onMounted(async () => {
 
 .setting-number {
   width: 100px;
-  height: 28px;
+  height: var(--control-h-sm);
   padding: 0 var(--spacing-8);
   background: var(--bg-input);
   border: 1px solid var(--border-input);

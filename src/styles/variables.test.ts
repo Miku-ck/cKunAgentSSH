@@ -124,18 +124,17 @@ const STRUCTURAL_CANVASES: Record<string, string> = {
   '.quick-command-bar': quickCommandBar,
 }
 
-/** 「不许把主题写死」这条约束的管辖区：终端页那一族 + 设置那一族。
- *  按目录前缀扫，新文件自动在网内（两处共用，颜色与字族两条断言同一张网）。 */
+/** 「不许把主题写死」这条约束的管辖区：**全部样式消费方**（components / views / layouts）。
+ *  2026-12 从「终端页 + 设置」两族前缀白名单放开到整壳：agent / knowledge / chat /
+ *  bot / schedules 此前在网外，同一个病灶（深色字面量抄进组件，切主题就糊）
+ *  在这几族里仍有存量风险，白名单每漏一族就等于给那一族发豁免。
+ *  按目录前缀扫，新文件自动在网内（颜色与字族两条断言同一张网）。
+ *  唯一在网外的 src 子树是 `src/styles/` —— 令牌定义处（variables.css 的渐变光斑、
+ *  global.css 的液态玻璃字形底），那里写字面量是本分，不是违规。 */
 const TOKENIZED_SCOPE = [
-  'src/components/ssh/',
-  'src/views/ssh/',
-  'src/components/home/',
-  'src/components/common/',
+  'src/components/',
+  'src/views/',
   'src/layouts/',
-  // 设置这一族（7 个面板 + 3 个控件 + 2 份共享样式）与终端页同一个病灶：
-  // 深色主题的字面量抄进组件，切浅色/手记就糊，切强调色又纹丝不动。
-  // 2026-10-08 两轮清完，这里连屏一起钉住。
-  'src/components/settings/',
 ]
 
 const scopedSources = () =>
@@ -354,7 +353,8 @@ describe('atelier（手记）主题的令牌覆盖', () => {
   })
 
   it('已经存在的 --shadow-lg 不许再被抄成字面量', () => {
-    // --shadow-lg 三套主题各有各的值（深色 0.4 纯黑 / 浅色 0.15 / 手记 0.18 且带纸色底），
+    // --shadow-lg 四套主题各有各的值（深色 0.4 纯黑 / 浅色 0.15 / 液态玻璃 0.16 动态 /
+    // 手记 0.18 且带纸色底），
     // 而组件里抄的那几处 `0 8px 24px rgba(0,0,0,0.4)` 与深色那一档逐字相同 —— 抄的就是深色，
     // 切到米纸上会压出一块过重的黑影。和颜色同一条病：漏了不报错，只是不跟主题。
     // 只认 box-shadow 属性用法，variables.css 里那三条令牌声明本身不会被这条抓到。
@@ -410,7 +410,7 @@ describe('atelier（手记）主题的令牌覆盖', () => {
     expect(readsVar(dialog, '--scrim')).toBe(true)
     expect(dialog).not.toMatch(/var\(--bg-terminal\)/)
 
-    for (const theme of ['light', 'forest', 'blue-screen', 'mint', 'bee', 'coral', 'atelier']) {
+    for (const theme of ['light', 'atelier', 'liquid']) {
       expect(valueOf(blockOf(theme), '--scrim'), `${theme} 缺 --scrim`).toBeTruthy()
     }
     // 浅色与手记不许落回深色主题的纯黑重遮罩：纸上要的是墨影，不是压灰
@@ -489,34 +489,6 @@ describe('atelier（手记）主题的令牌覆盖', () => {
     // 审批面里出现 approve/deny 的逐条调用 = 绕过 useApprovalActions 的第二条通路
     expect(approvalDock).not.toMatch(/\bapprove\(/)
     expect(approvalDock).not.toMatch(/\bdeny\(/)
-  })
-})
-
-describe('完整主题按手记标准重调（森林/蓝屏/薄荷/蜜蜂/珊瑚）', () => {
-  // 重调前这些主题只覆盖 16 枚结构令牌，status/card/danger/tint/accent 全落在
-  // 深色默认上 —— 彩底叠默认色相正是"换层皮"的观感来源。下面的断言把
-  // "一个完整主题"的覆盖集合与质感层钉住；浅色的令牌表就是基准。
-  const FULL_THEMES = ['forest', 'blue-screen', 'mint', 'bee', 'coral']
-
-  it.each(FULL_THEMES)('%s：浅色主题覆盖的令牌一个都不能少', (theme) => {
-    const tokens = tokensOf(blockOf(theme))
-    const missing = tokensOf(blockOf('light')).filter(t => !tokens.includes(t))
-    expect(missing).toEqual([])
-  })
-
-  it.each(FULL_THEMES)('%s：--bg-* 与同名 --bg-*-solid 同值', (theme) => {
-    const block = blockOf(theme)
-    for (const base of ['--bg-elevated', '--bg-input']) {
-      expect(valueOf(block, `${base}-solid`), `${base}-solid 要与 ${base} 同值`)
-        .toBe(valueOf(block, base))
-    }
-  })
-
-  it.each(FULL_THEMES)('%s：质感层自持（画布光 + 主题调投影）', (theme) => {
-    // 只换颜色的主题永远换不出性格：每个完整主题都有自己的画布光与投影色。
-    const block = blockOf(theme)
-    expect(valueOf(block, '--canvas-bg')).toContain('radial-gradient')
-    expect(valueOf(block, '--shadow-lg')).not.toBe(rootValueOf('--shadow-lg'))
   })
 })
 

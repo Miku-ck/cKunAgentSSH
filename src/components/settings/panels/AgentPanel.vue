@@ -909,7 +909,7 @@ onMounted(async () => {
 
 .tool-row, .perm-row, .strat-row {
   display: flex; align-items: center; gap: var(--spacing-10);
-  padding: 7px var(--spacing-4); border-top: 1px solid var(--border-subtle);
+  padding: 7px var(--spacing-4); border-top: 1px solid var(--divider-primary);
 }
 .strat-row.off { opacity: .55; }
 .tool-name { font-size: 0.9615rem; font-family: var(--font-mono); color: var(--text-primary); }
@@ -946,11 +946,11 @@ onMounted(async () => {
 .runtime-label { font-size: 0.9231rem; color: var(--text-primary); font-weight: 500; display: inline-flex; align-items: center; gap: var(--spacing-6); }
 .runtime-toggle-row {
   display: flex; align-items: center; justify-content: space-between;
-  gap: var(--spacing-12); padding: var(--spacing-8) 0; border-top: 1px solid var(--border-subtle); margin-top: var(--spacing-8);
+  gap: var(--spacing-12); padding: var(--spacing-8) 0; border-top: 1px solid var(--divider-primary); margin-top: var(--spacing-8);
 }
 .ops-toggle-row {
   display: flex; align-items: center; justify-content: space-between;
-  gap: var(--spacing-12); padding: var(--spacing-8) 0; border-top: 1px solid var(--border-subtle);
+  gap: var(--spacing-12); padding: var(--spacing-8) 0; border-top: 1px solid var(--divider-primary);
 }
 .ops-toggle-row:first-of-type { border-top: none; }
 .setting-select { flex-shrink: 0; }

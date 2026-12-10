@@ -45,6 +45,27 @@ describe('上传入口唯一', () => {
   })
 })
 
+describe('会话栏传输徽标口径', () => {
+  it('徽标只显示队列百分比，不显示任务数字', () => {
+    // 用户口径：队列按钮不要数字。可见性仍用 queueLiveCount（排队任务也算数），
+    // 否则排队中会整块消失；百分比与底边进度条保留。
+    const badge = sliceUntil('v-if="queueLiveCount > 0"', '</div>')
+    expect(badge).toContain('v-if="queueLiveCount > 0"')
+    expect(badge).not.toContain('lt-num')
+    expect(badge).toContain('queueStats.percent')
+  })
+
+  it('queueLiveCount = 活跃 + 排队，纯历史不计入', () => {
+    const line = src.split('\n').find(l => l.includes('const queueLiveCount'))!
+    expect(line).toContain('queueActiveCount.value + store.queueStats.pending')
+  })
+
+  it('已连接时会话栏不再有「切换」按钮', () => {
+    const bar = sliceUntil('<div class="session-right">', '</div>\n    </div>')
+    expect(bar).not.toContain('切换')
+  })
+})
+
 describe('同侧复制入口收敛（S5-21）', () => {
   it('store.localCopy / remoteCopy 在页面里只被 doTransfer 调用', () => {
     // 同侧复制曾由右键「粘贴」直调 store.localCopy/remoteCopy，绕过冲突确认 ——

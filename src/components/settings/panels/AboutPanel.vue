@@ -167,18 +167,18 @@ async function apply() {
 .section { margin-bottom: var(--spacing-24); }
 .section-title {
   margin: 0 0 var(--spacing-6);
-  font-size: 0.95rem;
+  font-size: 0.9231rem;
   font-weight: 600;
   color: var(--text-primary);
 }
-.hint { margin: 0 0 var(--spacing-8); font-size: 0.8846rem; line-height: 1.5; color: var(--text-secondary); }
+.hint { margin: 0 0 var(--spacing-8); font-size: 0.8846rem; line-height: var(--line-height-normal); color: var(--text-secondary); }
 .hint strong { color: var(--text-primary); font-weight: 600; }
 .panel-error { margin: 0 0 var(--spacing-10); font-size: 0.8846rem; color: var(--status-error-text); }
-.mono { font-family: var(--font-mono); font-size: 0.9231rem; color: var(--text-primary); }
+.mono { font-size: 0.9231rem; color: var(--text-primary); }
 .feed-row { display: flex; align-items: center; gap: var(--spacing-8); }
 .feed-input {
   width: 320px;
-  height: 28px;
+  height: var(--control-h-sm);
   padding: 0 var(--spacing-8);
   border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);

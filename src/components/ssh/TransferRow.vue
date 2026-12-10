@@ -245,7 +245,7 @@ const statusText = computed(() => {
 .tr + .tr { margin-top: 1px; }
 .tr:hover { background: var(--bg-hover); }
 .tr.child { min-height: 32px; }
-.tr.child .td-name { padding-left: 18px; }
+.tr.child .td-name { padding-left: var(--padding); }
 .tr.is-group {
   min-height: 44px;
   background: color-mix(in srgb, var(--accent-primary) 6%, transparent);
@@ -278,7 +278,7 @@ const statusText = computed(() => {
   font-size: 0.9231rem; font-weight: 500; color: var(--text-primary);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.tag { font-family: var(--font-mono); font-size: 0.7692rem; line-height: 1.3; color: var(--text-tertiary); white-space: nowrap; }
+.tag { font-family: var(--font-mono); font-size: 0.7692rem; line-height: var(--line-height-tight); color: var(--text-tertiary); white-space: nowrap; }
 .tag.warn { color: var(--accent-orange); }
 /* 路径列：源 / 目标各一行，左侧短标签标身份 —— 没有标签就得靠猜谁是谁。
    truncatePath 保留末两段：CSS 省略号砍的是尾巴，那正好是文件名。 */
@@ -286,18 +286,18 @@ const statusText = computed(() => {
 .pth-line { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
 .pth-k {
   flex-shrink: 0; width: 24px;
-  font-family: var(--font-mono); font-size: 0.7692rem; line-height: 1.4;
+  font-family: var(--font-mono); font-size: 0.7692rem; line-height: var(--line-height-snug);
   color: var(--text-tertiary); opacity: .75;
 }
 .pth-v {
   min-width: 0;
-  font-family: var(--font-mono); font-size: 0.7692rem; line-height: 1.4;
+  font-family: var(--font-mono); font-size: 0.7692rem; line-height: var(--line-height-snug);
   color: var(--text-tertiary);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .pth-line:last-child .pth-v { color: var(--text-secondary); }
 .err-line {
-  font-family: var(--font-mono); font-size: 0.7692rem; line-height: 1.3; color: var(--accent-red);
+  font-family: var(--font-mono); font-size: 0.7692rem; line-height: var(--line-height-tight); color: var(--accent-red);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
@@ -326,11 +326,11 @@ const statusText = computed(() => {
   background: var(--accent-primary); animation: tr-slide 1.2s ease-in-out infinite;
 }
 @keyframes tr-slide { 0% { transform: translateX(-105%); } 100% { transform: translateX(270%); } }
-.pnum { font-family: var(--font-mono); font-size: 0.8462rem; font-weight: 600; line-height: 1; color: var(--text-primary); min-width: 34px; text-align: right; }
+.pnum { font-family: var(--font-mono); font-size: 0.8462rem; font-weight: 600; line-height: var(--line-height-none); color: var(--text-primary); min-width: 34px; text-align: right; }
 .pnum.dim { color: var(--text-tertiary); font-weight: 400; }
 .pnum.ind { color: var(--text-secondary); font-weight: 400; }
 
-.cell-num { font-family: var(--font-mono); font-size: 0.8462rem; line-height: 1; color: var(--text-secondary); text-align: right; white-space: nowrap; }
+.cell-num { font-family: var(--font-mono); font-size: 0.8462rem; line-height: var(--line-height-none); color: var(--text-secondary); text-align: right; white-space: nowrap; }
 .cell-num.live { color: var(--accent-text); }
 .cell-num.zero { color: var(--text-tertiary); }
 .cell-num.eta { color: var(--text-secondary); }
@@ -355,7 +355,7 @@ const statusText = computed(() => {
   transition: all var(--transition-fast);
 }
 .act svg { width: 12px; height: 12px; }
-.act.cancel { font-size: 1rem; line-height: 1; }
+.act.cancel { font-size: 1rem; line-height: var(--line-height-none); }
 .act:hover { background: var(--bg-active); color: var(--text-primary); }
 .act.pause:hover { color: var(--accent-orange); }
 .act.resume:hover { color: var(--accent-green); }

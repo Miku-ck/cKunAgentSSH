@@ -89,7 +89,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 .connection-page { flex: 1; min-height: 0; overflow-y: auto; padding: var(--spacing-24) var(--padding); }
 .connection-group { display: flex; flex-direction: column; gap: var(--spacing-10); }
 .group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); }
-.group-head h3 { margin: 0; font-family: var(--font-spec); font-size: 16px; }
-.empty-hint { margin: 0; color: var(--text-tertiary); font-family: var(--font-spec); font-size: 14px; line-height: 1.7; }
-.page-error { margin: 0; color: var(--danger-text); font-family: var(--font-spec); font-size: 14px; }
+.group-head h3 { margin: 0; font-family: var(--font-spec); font-size: 1.2308rem; }
+.empty-hint { margin: 0; color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1.0769rem; line-height: var(--line-height-loose); }
+.page-error { margin: 0; color: var(--danger-text); font-family: var(--font-spec); font-size: 1.0769rem; }
 </style>

@@ -69,7 +69,7 @@ function onInput(e: Event) {
   background: var(--accent-primary);
   border: 2px solid var(--bg-input);
   cursor: pointer;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  box-shadow: var(--shadow-sm);
 }
 .setting-range:disabled {
   opacity: 0.45;

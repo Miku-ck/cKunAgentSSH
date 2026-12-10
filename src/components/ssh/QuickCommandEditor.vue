@@ -172,7 +172,7 @@ function handleSave() {
   align-items: center;
   justify-content: space-between;
   padding: var(--spacing-14) var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 
 .qc-editor-header h3 {
@@ -301,7 +301,7 @@ function handleSave() {
   justify-content: flex-end;
   gap: var(--spacing-10);
   padding: var(--spacing-12) var(--spacing-16);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
 }
 
 </style>

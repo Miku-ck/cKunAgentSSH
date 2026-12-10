@@ -110,7 +110,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 0 var(--spacing-14);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 
 .hd-title {
@@ -133,7 +133,7 @@ onUnmounted(() => {
   color: var(--text-secondary);
   cursor: pointer;
   font-size: 1.3846rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 .hd-close:hover {

@@ -1,4 +1,5 @@
 <template>
+  <Teleport to="body">
   <div class="dk-overlay" @click.self="emit('close')">
     <div ref="dialogRef" class="dk-dialog" role="dialog" aria-modal="true" aria-label="选择 SSH 连接" tabindex="-1">
       <div class="dk-header">
@@ -30,6 +31,7 @@
       </div>
     </div>
   </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">

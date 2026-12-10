@@ -253,10 +253,10 @@ async function resendResult(): Promise<void> {
   background: var(--bg-input);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  padding: 9px 11px;
+  padding: 9px var(--spacing-10);
   font-family: var(--font-mono);
   font-size: 0.8846rem;
-  line-height: 1.55;
+  line-height: var(--line-height-normal);
   color: var(--text-primary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -294,12 +294,12 @@ async function resendResult(): Promise<void> {
   white-space: nowrap;
   padding: var(--spacing-6) var(--spacing-10);
   background: var(--bg-input);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .seg-table td {
   padding: var(--spacing-6) var(--spacing-10);
   vertical-align: top;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
 }
 .seg-table tbody tr:first-child td { border-top: none; }
 .seg-col-idx { width: 28px; }
@@ -308,7 +308,7 @@ async function resendResult(): Promise<void> {
 .seg-row-failed td { background: color-mix(in srgb, var(--accent-red) 8%, transparent); }
 .seg-idx { color: var(--text-tertiary); }
 .seg-idx-bad { color: var(--accent-red); font-weight: 600; }
-.seg-intent { color: var(--text-primary); line-height: 1.45; }
+.seg-intent { color: var(--text-primary); line-height: var(--line-height-snug); }
 .seg-cmd {
   font-family: var(--font-mono);
   font-size: 0.8077rem;

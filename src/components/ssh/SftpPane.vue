@@ -691,7 +691,7 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
   justify-content: space-between;
   padding: 0 var(--spacing-10);
   background: var(--canvas-bg);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
 .pane-title {
@@ -710,7 +710,7 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   position: relative;
 }
 .drive-switcher {
@@ -718,7 +718,7 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
   display: flex; align-items: center; justify-content: center;
   background: var(--bg-base);
   border: none;
-  border-right: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--divider-primary);
   color: var(--text-tertiary);
   cursor: pointer;
   flex-shrink: 0;
@@ -832,14 +832,14 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
 .file-list-head {
   height: 26px;
   background: var(--bg-base);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   color: var(--text-tertiary);
   font-size: 0.8462rem; font-weight: 500;
   position: sticky; top: 0; z-index: 1;
   /* 槽位在 padding box 之内，列头不铺过去右上角就会缺一块底色和分隔线；
      多铺的宽度用 padding-right 补回，保证列位置仍与 .file-row 逐列相同 */
   margin-right: calc(-1 * var(--pane-scrollbar-w));
-  padding-right: calc(10px + var(--pane-scrollbar-w));
+  padding-right: calc(var(--spacing-10) + var(--pane-scrollbar-w));
 }
 .file-row {
   height: 28px;
@@ -869,7 +869,7 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
 .filter-input::placeholder { color: var(--text-tertiary); }
 .filter-input:focus { border-color: var(--accent-primary); }
 .filter-clear {
-  width: 1.25rem; height: 1.25rem; line-height: 1;
+  width: 1.25rem; height: 1.25rem; line-height: var(--line-height-none);
   border: none; border-radius: var(--radius-sm);
   background: transparent; color: var(--text-tertiary);
   cursor: pointer; font-size: 1rem;
@@ -917,7 +917,7 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
   font-size: 0.8462rem;
   color: var(--text-tertiary);
   text-align: center;
-  border-top: 1px dashed var(--border-subtle);
+  border-top: 1px dashed var(--divider-primary);
 }
 
 /* 新增文件夹对话框（风格与 SftpView 的 rename 对话框一致） */
@@ -941,7 +941,7 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
   color: var(--text-primary); margin-bottom: var(--spacing-12);
 }
 .mkdir-input {
-  width: 100%; height: 32px; padding: 0 var(--spacing-10);
+  width: 100%; height: var(--control-h); padding: 0 var(--spacing-10);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   background: var(--bg-input);

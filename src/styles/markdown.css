@@ -35,7 +35,7 @@
   padding: var(--spacing-4) var(--spacing-12);
   height: 28px;
   background: var(--bg-base);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 
 .markdown-body .code-lang {
@@ -203,14 +203,14 @@
 
 .markdown-body hr {
   border: none;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
   margin: 0.8em 0;
 }
 
 .markdown-body blockquote {
   margin: 0.8em 0;
   padding: 0.2em 0 0.2em var(--spacing-12);
-  border-left: 3px solid var(--border-default);
+  border-left: 2px solid var(--border-default);
   color: var(--text-secondary);
 }
 
@@ -232,7 +232,7 @@
   color: var(--text-primary);
   margin: 0.8em 0 0.4em;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: var(--line-height-snug);
 }
 
 .markdown-body h1 { font-size: 1.4em; }

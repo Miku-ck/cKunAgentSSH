@@ -11,9 +11,6 @@ import {
   type Accent, type GradientDirection, type Theme,
 } from '@/utils/appearance-tokens'
 
-// 修复：模块级标记，确保 darkMq 监听器只添加一次（多实例共享场景）
-let _systemThemeListenerAdded = false
-
 // 输入来源追踪：CSS 的 :focus-visible 对文本输入在鼠标点击时也命中（浏览器为
 // IME/键盘输入故意如此），区分不了「点击输入」与「Tab 聚焦」。这里记录最后一次
 // 输入方式写到 data-input-mode，让组件能给键盘焦点可见性而不打扰鼠标输入。
@@ -52,36 +49,15 @@ export function useAppearance() {
   const store = useSettingsStore()
   const root = document.documentElement
 
-  // ── 系统主题媒体查询 ──
-  const darkMq = window.matchMedia('(prefers-color-scheme: dark)')
-
-  function applySystemTheme() {
-    if (store.settings.appearance.theme !== 'system') return
-    root.setAttribute('data-theme', darkMq.matches ? 'dark' : 'light')
-    // H13 修复：系统主题变化时同步 Monaco 主题
-    applyMonacoTheme('system')
-    refreshAccentText()
-  }
-
-  const systemHandler = () => applySystemTheme()
-  // 监听器是模块级单例（多实例共享场景）：只注册一次且随应用存活，不随实例卸载移除
-  // —— matchMedia 每次返回新对象，移除后再次调用本函数不会重新挂上，系统主题切换会永久失效
-  if (!_systemThemeListenerAdded) {
-    darkMq.addEventListener('change', systemHandler)
-    _systemThemeListenerAdded = true
-  }
-
   // ── 主题 ──
   function applyTheme(theme: Theme) {
-    if (theme === 'system') {
-      applySystemTheme()
-    } else if (theme === 'dark') {
+    if (theme === 'dark') {
       root.removeAttribute('data-theme')
       // H13 修复：同步切换 Monaco 主题
       applyMonacoTheme('dark')
     } else {
       root.setAttribute('data-theme', theme)
-      // H13 修复：同步切换 Monaco 主题（light / blue-screen）
+      // H13 修复：同步切换 Monaco 主题（light / atelier / liquid）
       applyMonacoTheme(theme)
     }
     refreshAccentText()

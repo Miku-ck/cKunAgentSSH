@@ -141,7 +141,8 @@ onUnmounted(() => {
 }
 
 .qs-dialog {
-  width: 420px;
+  /* 弹性宽度：窗口下限 960 不触发，窄窗口/未来放宽下限时不被裁切 */
+  width: min(420px, 92vw);
   max-height: 86vh;
   display: flex;
   flex-direction: column;
@@ -156,7 +157,7 @@ onUnmounted(() => {
 .qs-head {
   display: flex;
   align-items: center;
-  padding: 14px 16px 10px;
+  padding: var(--spacing-14) var(--spacing-16) var(--spacing-10);
 }
 
 .qs-head h2 {
@@ -172,8 +173,8 @@ onUnmounted(() => {
   background: none;
   color: var(--text-secondary);
   font-size: 1rem;
-  line-height: 1;
-  padding: 4px 6px;
+  line-height: var(--line-height-none);
+  padding: var(--spacing-4) var(--spacing-6);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -186,7 +187,7 @@ onUnmounted(() => {
 .qs-hist-head {
   display: flex;
   align-items: center;
-  padding: 14px 16px 7px;
+  padding: var(--spacing-14) var(--spacing-16) 7px;
 }
 
 .qs-hist-head span {
@@ -200,6 +201,7 @@ onUnmounted(() => {
   background: none;
   color: var(--text-tertiary);
   padding: 3px;
+  /* 纯图标钮：0 压掉行盒，按钮高度由图标与 padding 决定（光学微调，不走阶梯） */
   line-height: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -211,7 +213,7 @@ onUnmounted(() => {
 }
 
 .qs-hist {
-  margin: 0 16px;
+  margin: 0 var(--spacing-16);
   min-height: 96px;
   max-height: 210px;
   overflow-y: auto;
@@ -259,7 +261,7 @@ onUnmounted(() => {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--spacing-4);
   height: 22px;
   padding: 0 9px;
   border: 1px solid var(--border-default);
@@ -276,7 +278,7 @@ onUnmounted(() => {
 }
 
 .qs-empty {
-  padding: 26px 9px;
+  padding: var(--spacing-24) 9px;
   text-align: center;
   font-size: 0.9231rem;
   color: var(--text-tertiary);
@@ -285,18 +287,18 @@ onUnmounted(() => {
 .qs-foot {
   display: flex;
   align-items: center;
-  padding: 12px 16px 14px;
+  padding: var(--spacing-12) var(--spacing-16) var(--spacing-14);
 }
 
 .qs-config {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--spacing-6);
   border: none;
   background: var(--bg-input);
   color: var(--text-tertiary);
   font-size: 0.9231rem;
-  padding: 4px 6px;
+  padding: var(--spacing-4) var(--spacing-6);
   margin-left: -6px;
   border-radius: var(--radius-sm);
   cursor: pointer;

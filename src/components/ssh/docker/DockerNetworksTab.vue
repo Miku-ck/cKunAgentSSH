@@ -7,7 +7,7 @@
       <thead><tr><th>网络 ID</th><th>驱动</th><th>名称</th><th>范围</th><th>标签</th><th>操作</th></tr></thead>
       <tbody>
         <tr
-          v-for="n in rows" :key="n.id"
+          v-for="n in visibleRows" :key="n.id"
           :class="{ selected: selectedId === n.id }"
           @click="emit('open', n)"
         >
@@ -28,15 +28,21 @@
       </tbody>
     </table>
     <div v-else class="list-empty">{{ emptyText }}</div>
+    <ListRenderLimit v-if="rows.length > RENDER_LIMIT" :shown="RENDER_LIMIT" :total="rows.length" />
   </div>
 </template>
 
 <script setup lang="ts">
 // DockerNetworksTab.vue — 网络页签的纯视图。取数、rm/prune 都在 DockerView。
+import { computed } from 'vue'
 import { isBuiltinNetwork, labelHint, type NetworkRow } from '@/stores/docker-core'
 import { useDockerHost } from './context'
+import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 
-defineProps<{
+/** 与 SftpPane 同口径：超过 2000 行只画前 2000，尾部给截断提示 */
+const RENDER_LIMIT = 2000
+
+const props = defineProps<{
   rows: NetworkRow[]
   error: string | undefined
   /** 详情弹窗开着的那一行 */
@@ -48,4 +54,6 @@ const emit = defineEmits<{
   remove: [row: NetworkRow]
 }>()
 const { busy } = useDockerHost()
+
+const visibleRows = computed(() => props.rows.slice(0, RENDER_LIMIT))
 </script>

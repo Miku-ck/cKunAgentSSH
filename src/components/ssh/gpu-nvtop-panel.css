@@ -228,7 +228,7 @@
 .nv-sys-val {
   text-align: right;
   font-variant-numeric: tabular-nums;
-  line-height: 1.35;
+  line-height: var(--line-height-snug);
 }
 
 .nv-sys-sub {
@@ -284,8 +284,8 @@
   background: var(--nv-bg-bar);
   border: 1px solid var(--nv-border-soft);
   border-radius: var(--radius-xs);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
-  line-height: 1.45;
+  box-shadow: var(--shadow-lg);
+  line-height: var(--line-height-snug);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -351,8 +351,8 @@
   padding: var(--spacing-4) var(--spacing-6);
 }
 
-/* ── 窄窗口：系统区固定列收窄，图区优先保留 ── */
-@media (max-width: 860px) {
+/* ── 窄窗口（规范档 ≤992）：系统区固定列收窄，图区优先保留 ── */
+@media (max-width: 991.98px) {
   .nv-sys-item { grid-template-columns: 66px 92px 1fr 50px; gap: var(--spacing-6); }
   .nv-cells { grid-template-columns: 26px 110px 36px 40px 34px 88px 60px 104px 44px 40px 56px; }
 }

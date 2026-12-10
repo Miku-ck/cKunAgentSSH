@@ -105,20 +105,20 @@ function toggle(row: HistoryRow) {
   display: flex; align-items: center; gap: var(--spacing-12); width: 100%;
   flex-wrap: nowrap; min-width: 0;
   background: none; border: none; padding: var(--spacing-2) 0; cursor: pointer; text-align: left;
-  font-size: 0.9231rem; line-height: 1.4; color: var(--text-secondary);
+  font-size: 0.9231rem; line-height: var(--line-height-snug); color: var(--text-secondary);
 }
 .history-head:hover:not(.is-static) { background: var(--bg-hover); }
 .history-head.is-static { cursor: default; }
-.mono { font-family: var(--font-mono); white-space: nowrap; flex: 0 0 auto; }
+.mono { white-space: nowrap; flex: 0 0 auto; }
 .chev { margin-left: auto; color: var(--text-tertiary); }
 .history-preview {
   font-size: 0.9231rem; color: var(--text-secondary); margin-top: var(--spacing-4);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.history-body { margin-top: var(--spacing-6); border-left: 3px solid var(--border-subtle); padding-left: var(--spacing-10); }
+.history-body { margin-top: var(--spacing-6); border-left: 2px solid var(--border-subtle); padding-left: var(--spacing-10); }
 .history-item.is-failed .history-body { border-left-color: var(--accent-red); }
 .history-error { font-size: 0.9231rem; color: var(--accent-red); margin-bottom: var(--spacing-4); white-space: pre-wrap; overflow-wrap: anywhere; }
-.history-summary { font-size: 0.9231rem; color: var(--text-primary); max-height: 300px; overflow: auto; overflow-wrap: anywhere; line-height: 1.6; }
+.history-summary { font-size: 0.9231rem; color: var(--text-primary); max-height: 300px; overflow: auto; overflow-wrap: anywhere; line-height: var(--line-height-relaxed); }
 .history-actions { margin-top: var(--spacing-6); }
 .status { font-size: 0.8462rem; padding: 1px var(--spacing-8); border-radius: var(--radius-lg); border: 1px solid var(--border-subtle); white-space: nowrap; flex: 0 0 auto; }
 .status.running { color: var(--accent-text); border-color: var(--accent-primary); }

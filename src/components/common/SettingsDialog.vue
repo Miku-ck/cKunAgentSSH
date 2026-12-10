@@ -264,7 +264,7 @@ defineExpose({ open, close })
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
   -webkit-app-region: drag;
 }
@@ -291,7 +291,7 @@ defineExpose({ open, close })
   justify-content: center;
   transition: all 0.15s ease;
   font-size: 1.3846rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 .close-btn:hover {
   background: var(--bg-hover);
@@ -311,7 +311,7 @@ defineExpose({ open, close })
   /* 不自己画底：整窗那一层由 .settings-dialog 上，侧栏只留这条分隔线。
      两处各画一次 --canvas-bg 在手记里会露馅 —— 纸纹的光斑按元素自己的盒子
      取样，侧栏与内容区就成了两张对不齐的纸。 */
-  border-right: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--divider-primary);
   padding: var(--spacing) var(--spacing-8);
   overflow-y: auto;
 }

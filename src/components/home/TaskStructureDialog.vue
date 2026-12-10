@@ -184,7 +184,7 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--spacing-8);
   padding: 0 var(--spacing-14);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 
 .ts-title {
@@ -212,7 +212,7 @@ onUnmounted(() => {
   color: var(--text-secondary);
   cursor: pointer;
   font-size: 1.3846rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 .ts-close:hover { background: var(--bg-hover); color: var(--text-primary); }
@@ -244,7 +244,7 @@ onUnmounted(() => {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 0.9231rem;
-  line-height: 1.6;
+  line-height: var(--line-height-relaxed);
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--text-secondary);
@@ -304,7 +304,7 @@ onUnmounted(() => {
 
 .ts-step-dot { color: var(--text-tertiary); }
 .ts-check { margin-top: var(--spacing-2); }
-.ts-step-text { flex: 1; line-height: 1.5; }
+.ts-step-text { flex: 1; line-height: var(--line-height-normal); }
 
 .ts-field {
   display: flex;
@@ -328,7 +328,7 @@ onUnmounted(() => {
   justify-content: flex-end;
   gap: var(--spacing-8);
   padding: var(--spacing-10) var(--spacing-14);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
 }
 
 .ts-hint {

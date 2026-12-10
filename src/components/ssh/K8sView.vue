@@ -506,7 +506,7 @@ watch(() => props.active, (a) => {
 .page-head {
   display: flex; align-items: center; gap: var(--spacing-12);
   flex-shrink: 0; height: var(--page-head-h); padding: 0 var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .conn-left { display: flex; align-items: center; gap: var(--spacing-8); min-width: 0; overflow: hidden; }
 .conn-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--text-tertiary); }
@@ -560,11 +560,11 @@ watch(() => props.active, (a) => {
 }
 .err-band .eb-text { flex: 1; min-width: 0; word-break: break-word; }
 /* 「未检测到 k8s」是状态不是故障：一台没装 k8s 的机器不该看着像出了事 */
-.err-band.quiet { background: var(--bg-elevated); border-color: var(--divider-primary); }
-.err-band .eb-msg { font-size: 1rem; color: var(--text-primary); line-height: 1.5; }
-.err-band .eb-hint { font-size: 0.9231rem; color: var(--text-secondary); margin-top: var(--spacing-4); line-height: 1.5; }
+.err-band.quiet { background: var(--bg-elevated); border-color: var(--border-subtle); }
+.err-band .eb-msg { font-size: 1rem; color: var(--text-primary); line-height: var(--line-height-normal); }
+.err-band .eb-hint { font-size: 0.9231rem; color: var(--text-secondary); margin-top: var(--spacing-4); line-height: var(--line-height-normal); }
 /* 现场事实（哪个账号 / HOME / KUBECONFIG）排在建议之后、再弱一档，不和建议抢读 */
-.err-band .eb-note { font-size: 0.8462rem; color: var(--text-tertiary); margin-top: var(--spacing-2); line-height: 1.5; }
+.err-band .eb-note { font-size: 0.8462rem; color: var(--text-tertiary); margin-top: var(--spacing-2); line-height: var(--line-height-normal); }
 .load-band {
   display: flex; align-items: center; justify-content: center; gap: var(--spacing-8); flex: 1;
   color: var(--text-tertiary); font-size: 0.9231rem;

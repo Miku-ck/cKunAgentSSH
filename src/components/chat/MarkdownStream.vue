@@ -111,8 +111,8 @@ onUnmounted(() => {
 .markdown-body {
   /* 对话设置里的「消息字号」写进 --chat-font-size（useAppearance）。
      这里此前是裸 13px，控件调了只有 :root 上的变量在变，气泡文字一动不动。 */
-  font-size: var(--chat-font-size, 13px);
-  line-height: 1.7;
+  font-size: var(--chat-font-size, 1rem);
+  line-height: var(--line-height-loose);
   color: var(--text-primary);
 }
 </style>

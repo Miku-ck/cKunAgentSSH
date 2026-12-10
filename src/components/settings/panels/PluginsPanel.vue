@@ -248,16 +248,16 @@ async function onDelete(plugin: Plugin) {
 
 .pl-overlay { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center; justify-content: center; background: var(--scrim); backdrop-filter: blur(2px); }
 .pl-dialog { display: flex; flex-direction: column; width: min(560px, 100vw - 48px); max-height: min(640px, 100vh - 96px); background: var(--bg-elevated); border: 1px solid var(--border-default); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
-.pl-head { display: flex; align-items: center; justify-content: space-between; padding: var(--spacing-12) var(--spacing-16); border-bottom: 1px solid var(--border-subtle); }
+.pl-head { display: flex; align-items: center; justify-content: space-between; padding: var(--spacing-12) var(--spacing-16); border-bottom: 1px solid var(--divider-primary); }
 .pl-head h3 { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
 .pl-body { flex: 1; overflow: auto; padding: var(--spacing-16); display: flex; flex-direction: column; gap: var(--spacing-12); }
 .pl-field { display: flex; flex-direction: column; gap: var(--spacing-4); }
 .pl-field > span { color: var(--text-secondary); }
 .pl-field small { color: var(--text-tertiary); }
-.pl-err { margin: 0; font-size: 0.8846rem; line-height: 1.5; color: var(--status-error-text); }
+.pl-err { margin: 0; font-size: 0.8846rem; line-height: var(--line-height-normal); color: var(--status-error-text); }
 .pl-field input, .pl-field textarea { width: 100%; padding: var(--spacing-6) var(--spacing-8); color: var(--text-primary); background: var(--bg-input); border: 1px solid var(--border-input); border-radius: var(--radius-sm); font: inherit; }
 .pl-grid { display: grid; grid-template-columns: 2fr 1fr; gap: var(--spacing-12); }
-.pl-foot { display: flex; justify-content: flex-end; gap: var(--spacing-8); padding: var(--spacing-12) var(--spacing-16); border-top: 1px solid var(--border-subtle); }
+.pl-foot { display: flex; justify-content: flex-end; gap: var(--spacing-8); padding: var(--spacing-12) var(--spacing-16); border-top: 1px solid var(--divider-primary); }
 .pl-fade-enter-active, .pl-fade-leave-active { transition: opacity 150ms; }
 .pl-fade-enter-from, .pl-fade-leave-to { opacity: 0; }
 </style>

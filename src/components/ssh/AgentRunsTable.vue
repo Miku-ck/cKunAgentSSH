@@ -274,11 +274,11 @@ watch(() => props.focusSeq, () => {
   text-transform: uppercase;
   letter-spacing: 0.4px;
   color: var(--text-tertiary);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .art-table td {
   padding: var(--spacing-6) var(--spacing-10);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   color: var(--text-secondary);
   vertical-align: top;
   text-align: left;
@@ -286,7 +286,6 @@ watch(() => props.focusSeq, () => {
 .art-table .row { cursor: pointer }
 .art-table .row:hover td { background: var(--bg-hover) }
 .art-table .row.open td { background: var(--bg-active) }
-.mono { font-family: var(--font-mono) }
 .trace-cell {
   padding: 0;
   border: 0;

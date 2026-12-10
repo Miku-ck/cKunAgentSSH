@@ -146,7 +146,7 @@
               <td>{{ formatRss(p.rss) }}</td>
               <td class="proc-etime">{{ p.etime }}</td>
               <td><span class="proc-stat" :title="statFull(p.stat)">{{ p.stat }}</span></td>
-              <td class="proc-act"><button class="proc-kill" title="终止进程" @click="confirmKill(p)">终止</button></td>
+              <td class="proc-act"><button class="row-btn danger proc-kill" title="终止进程" @click="confirmKill(p)">终止</button></td>
             </tr>
           </tbody>
         </table>
@@ -177,7 +177,7 @@
               <td>{{ formatRss(gp.memMB * 1024) }}</td>
               <td>{{ gp.cpu === null ? '—' : gp.cpu.toFixed(1) }}</td>
               <td class="proc-etime">{{ gp.etime || '—' }}</td>
-              <td class="proc-act"><button class="proc-kill" title="终止进程" @click="confirmGpuProcKill(gp)">终止</button></td>
+              <td class="proc-act"><button class="row-btn danger proc-kill" title="终止进程" @click="confirmGpuProcKill(gp)">终止</button></td>
             </tr>
           </tbody>
         </table>
@@ -220,7 +220,7 @@
               </td>
               <td class="mono port-user"><span v-if="pt.user" :title="`进程属主：${pt.user}`">{{ pt.user }}</span><span v-else class="port-proc-none" title="属主仅在 CPU TOP 50 进程内按 PID 关联，休眠监听进程常不入榜">—</span></td>
               <td class="port-act">
-                <button v-if="pt.pid && (!pt.secondaryPids || pt.secondaryPids.length === 0)" class="proc-kill" title="终止监听进程" @click="confirmPortKill(pt)">终止</button>
+                <button v-if="pt.pid && (!pt.secondaryPids || pt.secondaryPids.length === 0)" class="row-btn danger proc-kill" title="终止监听进程" @click="confirmPortKill(pt)">终止</button>
                 <span v-else-if="pt.secondaryPids && pt.secondaryPids.length > 0" class="port-proc-none" title="该端口由多个进程分别监听（TCP/UDP 不同 PID），合并行不具备一键终止条件；请到进程表分别处置">—</span>
                 <span v-else class="port-proc-none" title="无权限获取监听进程 PID（需 root 或进程属主）">—</span>
               </td>

@@ -53,7 +53,7 @@ defineEmits<{
   border-radius: 50%;
   background: var(--toggle-knob);
   transition: transform 0.15s ease;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+  box-shadow: var(--shadow-sm);
 }
 .toggle-switch.on .toggle-thumb {
   transform: translateX(16px);

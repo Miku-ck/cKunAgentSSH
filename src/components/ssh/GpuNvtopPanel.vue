@@ -311,10 +311,12 @@ const sysRows = computed<SysRow[]>(() => {
 <!-- 浅色系主题例外覆盖：nvtop 面板底随 --bg-base（浅底主题下自动变浅），
      深色写死的终端专属色（亮绿卡名、白网格线、笔画描边）在浅底上对比不足/隐形，
      在此翻转。其余背景/前景/边框全由 scoped .nvtop 的项目令牌驱动，此处不动。
-     选择器覆盖全部浅底主题：light / 手记 atelier ——
-     旧版只认 light 一个，浅底的手记会漏翻（抄一份清单的漂移族）。 -->
+     选择器覆盖全部浅底主题：light / liquid / 手记 atelier ——
+     旧版只认 light，后来补了 atelier，2026-12 保留四主题后 liquid（浅底 #eef1f7）
+     同样漏翻：玻璃面板上仍是深色主题的亮绿卡名与白网格。 -->
 <style>
 [data-theme="light"] .nvtop,
+[data-theme="liquid"] .nvtop,
 [data-theme="atelier"] .nvtop {
   --nv-name: #2d6a1a;
   --nv-grid: rgba(0, 0, 0, 0.1);

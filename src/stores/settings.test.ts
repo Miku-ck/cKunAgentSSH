@@ -418,14 +418,23 @@ describe('settings 脏 localStorage 校验（全键）', () => {
     const ok = await storeWithSaved({
       chat: { sendShortcut: 'shiftEnter', enableThinking: 'off' },
       appearance: {
-        theme: 'forest', accent: 'green',
+        theme: 'atelier', accent: 'green',
         themeGradientMode: 'linear', themeGradientDirection: 'lr',
       },
     })
     expect(ok.settings.chat.sendShortcut).toBe('shiftEnter')
     expect(ok.settings.chat.enableThinking).toBe('off')
-    expect(ok.settings.appearance.theme).toBe('forest')
+    expect(ok.settings.appearance.theme).toBe('atelier')
     expect(ok.settings.appearance.themeGradientDirection).toBe('lr')
+  })
+
+  it('退役主题键 system / forest / blue-screen / mint / bee / coral 持久化值回落 dark', async () => {
+    // 2026-12 只保留 dark/light/atelier/liquid，其余主题连枚举带白名单一并删除。
+    // asEnum 遇到不认识的值回落 'dark'；旧键绝不能重新出现在 THEMES 白名单里。
+    for (const theme of ['system', 'forest', 'blue-screen', 'mint', 'bee', 'coral'] as const) {
+      const s = await storeWithSaved({ appearance: { theme } })
+      expect(s.settings.appearance.theme).toBe('dark')
+    }
   })
 
   it('退役玻璃键 glass / glass-light 持久化值回落 dark', async () => {

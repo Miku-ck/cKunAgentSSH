@@ -17,7 +17,7 @@
   justify-content: space-between;
   height: var(--page-head-h);
   padding: 0 var(--padding);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   gap: var(--spacing);
 }
 
@@ -97,7 +97,7 @@
   color: var(--text-tertiary);
   max-width: 420px;
   text-align: center;
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
 }
 
 .dash-empty-sub-hint {
@@ -286,13 +286,13 @@
   color: var(--text-tertiary);
   font-weight: 500;
   font-size: 0.8462rem;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 
 .proc-table td {
   text-align: center;
   padding: var(--spacing-4) var(--spacing-8);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -300,9 +300,6 @@
   border-bottom: none;
 }
 
-.mono {
-  font-family: var(--font-mono);
-}
 
 .proc-name {
   /* flex 让内层 span 块化，ellipsis 才生效；居中由 justify-content 负责
@@ -344,7 +341,7 @@
 .proc-cmd {
   max-width: 100%;
   font-size: 0.7692rem;
-  line-height: 1.25;
+  line-height: var(--line-height-tight);
   color: var(--text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -378,28 +375,12 @@
   text-align: center;
 }
 
+/* 行内终止键：视觉走公共 .row-btn.danger（带底），这里只管「行 hover / 聚焦才显形」 */
 .proc-kill {
-  padding: var(--spacing-2) var(--spacing-8);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--accent-red);
-  font-size: 0.8462rem;
-  cursor: pointer;
   opacity: 0;
-  transition: opacity var(--transition-fast), background var(--transition-fast);
 }
 
-.proc-table tr:hover .proc-kill {
-  opacity: 1;
-}
-
-.proc-kill:hover,
-.proc-kill:focus-visible {
-  background: var(--bg-hover);
-}
-
-/* 键盘可达：不能只靠 hover 显形，否则 Tab 到按钮上也隐形 */
+.proc-table tr:hover .proc-kill,
 .proc-table tr:focus-within .proc-kill,
 .proc-kill:focus {
   opacity: 1;
@@ -420,13 +401,13 @@
   color: var(--text-tertiary);
   font-weight: 500;
   font-size: 0.8462rem;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 
 .port-table td {
   text-align: center;
   padding: var(--spacing-4) var(--spacing-8);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -542,7 +523,7 @@
   background: transparent;
   color: var(--text-secondary);
   font-size: 1.0769rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
   padding: 1px var(--spacing-6);
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -566,8 +547,8 @@
   text-align: center;
 }
 
-/* ── 窄窗口 ── */
-@media (max-width: 760px) {
+/* ── 窄窗口（规范档 ≤768） ── */
+@media (max-width: 767.98px) {
   .dash-body { padding: var(--spacing); gap: var(--spacing); }
   .conn-stopped { max-width: 220px; }
   .dash-section { padding: var(--spacing-10) var(--spacing); }

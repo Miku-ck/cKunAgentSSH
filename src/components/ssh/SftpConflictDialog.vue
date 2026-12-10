@@ -197,7 +197,7 @@ watch(
 }
 .conflict-row-head {
   opacity: 0.6; font-weight: 600;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   padding-bottom: var(--spacing-6);
 }
 .conflict-body {
@@ -222,7 +222,7 @@ watch(
 /* 选中态不再给实色底（实色是 .btn-new 的专属语义）：与全站分段控件一致，用抬起的卡面 + 强调文字 */
 .cf-seg-btn.on { background: var(--bg-elevated); color: var(--accent-text); }
 .cf-rename-input {
-  width: 100%; height: 24px; padding: 0 var(--spacing-8);
+  width: 100%; height: var(--control-h-xs); padding: 0 var(--spacing-8);
   border: 1px solid var(--border-default); border-radius: var(--radius-sm);
   background: var(--bg-input); color: var(--text-primary);
   font-size: 0.9231rem; outline: none;

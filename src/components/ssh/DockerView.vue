@@ -976,7 +976,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   height: var(--page-head-h);
   padding: 0 var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .conn-left { display: flex; align-items: center; gap: var(--spacing-8); min-width: 0; }
 .conn-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--text-tertiary); }
@@ -1015,10 +1015,8 @@ onUnmounted(() => {
 .body { flex: 1; display: flex; min-height: 0; }
 .list-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
-.btn:disabled { opacity: .45; cursor: default; }
-/* 危险 ghost：prune 按钮 —— 底座继承 .btn 的控件底（--bg-input）+ 危险色描边，hover 在底座上叠危险浅染 */
-.btn-danger-ghost { color: var(--status-error-text); border: 1px solid color-mix(in srgb, var(--status-error-text) 35%, transparent); }
-.btn-danger-ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--status-error-text) 12%, var(--bg-input)); color: var(--status-error-text); }
+/* .btn 底座的禁用态由 button.css 统一给（.btn:disabled）；
+   .btn-danger-ghost 也已上提为公共修饰符，组件里不再各写一份。 */
 /* .spin 与 @keyframes dk-rot 统一由 docker-page.css 提供（四个页签共用同一枚转圈） */
 
 /* 取数错误带：docker 未装 / 无权限 / 会话异常，集中一处如实上浮（对齐仪表盘错误态） */
@@ -1030,8 +1028,8 @@ onUnmounted(() => {
   border-radius: var(--radius-md);
 }
 .err-band .eb-text { flex: 1; min-width: 0; }
-.err-band .eb-msg { font-size: 1rem; color: var(--text-primary); line-height: 1.5; }
-.err-band .eb-hint { font-size: 0.9231rem; color: var(--text-secondary); margin-top: var(--spacing-4); line-height: 1.5; }
+.err-band .eb-msg { font-size: 1rem; color: var(--text-primary); line-height: var(--line-height-normal); }
+.err-band .eb-hint { font-size: 0.9231rem; color: var(--text-secondary); margin-top: var(--spacing-4); line-height: var(--line-height-normal); }
 .load-band {
   display: flex; align-items: center; justify-content: center; gap: var(--spacing-8); flex: 1;
   color: var(--text-tertiary); font-size: 0.9231rem;
@@ -1056,13 +1054,13 @@ onUnmounted(() => {
 .df-panel {
   position: absolute; right: var(--spacing-16); bottom: calc(24px + var(--spacing-8)); z-index: 10;
   width: 440px; max-width: calc(100% - var(--spacing-32));
-  background: var(--bg-elevated); border: 1px solid var(--divider-primary); border-radius: var(--radius-lg);
+  background: var(--bg-elevated); border: 1px solid var(--border-default); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg); overflow: hidden;
 }
 .df-head { display: flex; align-items: center; gap: var(--spacing-8); padding: var(--spacing-8) var(--spacing-12); border-bottom: 1px solid var(--divider-primary); }
 .df-title { font-size: 0.9231rem; color: var(--text-primary); }
 .df-sub { font-size: 0.7692rem; color: var(--text-tertiary); }
-.df-close { margin-left: auto; background: none; border: 0; color: var(--text-tertiary); font-size: 1rem; line-height: 1; cursor: pointer; padding: 0 var(--spacing-4); }
+.df-close { margin-left: auto; background: none; border: 0; color: var(--text-tertiary); font-size: 1rem; line-height: var(--line-height-none); cursor: pointer; padding: 0 var(--spacing-4); }
 .df-close:hover { color: var(--text-primary); }
 .df-table { width: 100%; border-collapse: collapse; font-size: 0.8462rem; }
 .df-table th, .df-table td { padding: var(--spacing-6) var(--spacing-12); text-align: left; border-bottom: 1px solid var(--divider-primary); }

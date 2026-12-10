@@ -47,11 +47,13 @@
   --bg-elevated-solid: #1a1a1e;
   --bg-hover: rgba(255,255,255,0.06);
   --bg-active: rgba(255,255,255,0.12);
-  --divider-primary: #1a1a1a;
+  --divider-primary: #26272b;    /* 原 #1a1a1a 压在纯黑画布上只有 1.2:1，分隔线等于没画；
+                                     提到 1.4:1 后可见但不抢，仍轻于 border-subtle #2d2d30 */
   --border-default: #3e3e42;
   --border-subtle: #2d2d30;
   --text-primary: #cccccc;
-  --text-secondary: #969696;
+  --text-secondary: #9e9e9e;     /* 与最弱档 #878787 原为相邻灰，扫读时主次不分；
+                                     拉到 #9e9e9e 后两档明度差拉开（对卡面 6.5:1 / 4.8:1） */
   --text-tertiary: #878787;      /* ≥4.5:1（对比最亮的 --bg-elevated #1a1a1e） */
   --bg-terminal: #000000;        /* 终端内容区底（与 bg-base 一致） */
   --scrim: rgba(0, 0, 0, 0.34);  /* 浮层遮罩：等于旧行为的纯黑 34% */
@@ -137,6 +139,7 @@
   --shadow-lg: 0 8px 24px rgba(0,0,0,0.4);
 
   /* 间距：2px 起的偶数刻度，覆盖 padding / margin / gap 的常用档。
+     24 以上只留三档大留白（32/40/48），空状态与整页内缩都取这三档。
      奇数值（1/3/5/7/9px）是光学微调，不占档位，组件里照写 px。 */
   --spacing-2: 2px;
   --spacing-4: 4px;
@@ -149,6 +152,8 @@
   --spacing-20: 20px;
   --spacing-24: 24px;
   --spacing-32: 32px;
+  --spacing-40: 40px;
+  --spacing-48: 48px;
 
   /* 过渡 */
   --transition-fast: 150ms ease;
@@ -198,7 +203,16 @@
   /* 字体 */
   --font-sans: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, "Courier New", monospace;
+  /* 行高七档阶梯：组件只读这七档，不写裸数字。px 行高（14/16/18/20px）不随
+     外观设置的 html 字号缩放，已按各自字号折算后退场。手记把 normal 放宽到
+     1.7，其余档全主题同值——它是「稠密 / 正常 / 疏朗」的语义选择，不是主题材质。 */
+  --line-height-none: 1;
+  --line-height-tight: 1.25;
+  --line-height-snug: 1.4;
   --line-height-normal: 1.5;
+  --line-height-relaxed: 1.6;
+  --line-height-loose: 1.7;
+  --line-height-pill: 1.8;
 
   /* 布局 */
   --titlebar-h: 32px;            /* 与 layouts/TitleBar.vue 实现一致 */
@@ -227,17 +241,18 @@
   --scrim: rgba(16, 24, 40, 0.16); /* 冷墨轻纱：浅色主题靠抽屉投影分层，不靠压暗 */
   --bg-input: #eef0f3;           /* 白卡上的"凹陷"：比卡面暗一档 */
   --bg-input-solid: #eef0f3;
-  --bg-slider: #d3d8df;
+  --bg-slider: #c6ccd5;          /* 原 #d3d8df 落在白卡上只 1.4:1，滑块轨道像没画；加深到 1.6:1 */
   --border-input: #c3c9d2;
   --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.07);
   --shadow-lg: 0 8px 24px rgba(16, 24, 40, 0.12);
   /* 知识库笺纸的身份色换深档：浅底上原色才够 4.5:1（见 :root 的说明） */
   --kb-zhu: #C8326B;
   --kb-teng: #6E56CF;
-  /* 画布：左上白光、右下淡影（消费方统一 background-attachment: fixed 取样） */
+  /* 画布：左上白光、右下淡影（消费方统一 background-attachment: fixed 取样）。
+     右下影原 #e9ecf1 与纸灰底只差 1.08:1 ＝ 等于没影，加深一档到 1.19:1 */
   --canvas-bg:
     radial-gradient(circle at 12% 6%, #ffffff 0%, transparent 46%),
-    radial-gradient(circle at 90% 96%, #e9ecf1 0%, transparent 50%),
+    radial-gradient(circle at 90% 96%, #dde1e9 0%, transparent 50%),
     var(--bg-base);
 
   /* 浅色主题：命令行/代码青色加深（#9cdcfe 在白底只有 1.4:1 —— 补全浮层的图标、
@@ -365,14 +380,18 @@
   --shadow-dyn: 0.16;
 
   --accent-cyan: #0e7490;
-  --accent-purple: #7a3f8f;
+  /* 身份色温联动：淡紫斑 #e3daf9 取深档 #71448f，取代从 light 继承的冷紫红。
+     玻璃主题的紫向光斑靠，切回 light 仍是冷调，两主题不再共用同一枚紫。 */
+  --accent-purple: #71448f;
   --accent-green: #2e6b3a;
   --accent-orange: #8a4a12;
   --accent-red: #b3382a;
   --accent-yellow: #7a5f14;
   --tint-l: #0e7490;
-  --tint-r: #7c3a72;
-  --tint-d: #4338ca;
+  /* 徽标 R/D 与强调紫同色温：R 取光斑紫深档（与 --accent-purple 同值），
+     D 由靛蓝压向紫，让隧道三枚徽标在玻璃上是同一族而非蓝紫硬拼 */
+  --tint-r: #71448f;
+  --tint-d: #4a3fa8;
   --accent-indigo: #4f46e5;
   --accent-indigo-soft: #4f46e5;
   --accent-indigo-bg: rgba(79, 70, 229, 0.10);
@@ -406,396 +425,6 @@
   --radius-xl: 20px;
 }
 
-/* ── 蓝屏主题（深蓝） ──
- * 与森林同一套完整度：低彩度中性 + 自持语义层 + 蓝调投影/画布光。
- * 旧版 elevated #142d52 与边框 #1e3a5f 彩度偏高，整屏像一块蓝板。 */
-[data-theme="blue-screen"] {
-  --bg-base: #0b111c;
-  --bg-elevated: #161d2b;
-  --bg-elevated-solid: #161d2b;
-  --bg-hover: rgba(214, 226, 245, 0.06);
-  --bg-active: rgba(214, 226, 245, 0.12);
-  --divider-primary: #131a26;
-  --border-default: #2a3242;
-  --border-subtle: #1e2634;
-  --text-primary: #d7dee9;
-  --text-secondary: #a3aec0;
-  --text-tertiary: #8e9aac;      /* 6.4:1（对 base）/ 5.5:1（对 elevated） */
-  --bg-terminal: #000000;
-  --scrim: rgba(3, 7, 16, 0.50);
-  --bg-input: #111826;
-  --bg-input-solid: #111826;
-  --bg-slider: #283349;
-  --border-input: #36445b;
-
-  --tint-l: #7fc0e0;
-  --tint-r: #b9a6d8;
-  --tint-d: #9fb2e6;
-
-  --accent-purple: #c0a6d6;
-  --accent-green: #8fbf7d;
-  --accent-orange: #d9a06a;
-  --accent-red: #e08a78;
-  --accent-cyan: #8cc8c0;
-  --accent-yellow: #d8c67e;
-
-  --accent-indigo: #a3b0e0;
-  --accent-indigo-soft: #c0c9ee;
-  --accent-indigo-bg: rgba(163, 176, 224, 0.12);
-
-  --status-info-border: #3c5566;
-  --status-info-text: #8fc3dd;
-  --status-success-bg: #1e2e20;
-  --status-success-border: #3d5c3d;
-  --status-success-text: #9ccc8a;
-  --status-warn-bg: #2e2817;
-  --status-warn-text: #dcc98a;
-  --status-error-bg: #331e19;
-  --status-error-text: #e69a88;
-  --status-debug-bg: #1c2a31;
-  --status-debug-text: #8fc3c8;
-  --status-tag-bg: rgba(143, 195, 221, 0.10);
-  --status-tag-border: rgba(143, 195, 221, 0.22);
-  --status-tag-text: #a9b8af;
-
-  --card-warn-border: #4a4330;
-  --card-perm-border: #55441f;
-  --card-perm-text: #e3c481;
-  --danger-bg: #3a1f1a;
-  --danger-border: #673027;
-  --danger-text: #f19a8a;
-
-  --metric-cool: #6fce7e;
-  --metric-warm: #d8cf63;
-  --metric-hot: #ef7f67;
-
-  --shadow-sm: 0 1px 2px rgba(3, 7, 16, 0.45);
-  --shadow-lg: 0 8px 24px rgba(3, 7, 16, 0.55);
-
-  /* 知识库笺纸的身份色：暗底统一用提亮档（见 :root 的说明） */
-  --kb-zhu: #E86A9E;
-  --kb-teng: #A78BFA;
-
-  --canvas-bg:
-    radial-gradient(circle at 14% -6%, #16233a 0%, transparent 46%),
-    radial-gradient(circle at 92% 104%, #05090f 0%, transparent 52%),
-    var(--bg-base);
-}
-
-/* ── 森林主题（深墨绿） ──
- *
- * 2026-10-20 按手记的完整度标准重调（样稿）：
- *   1. 中性色低彩度——旧版 elevated/border 的 OKLCH 彩度 0.052，整屏"冒绿光"；
- *      现在结构层全部 ≤0.033，绿意只留在画布光和强调色里。
- *   2. 墨色而非纯白文字，层级用轻微明度步进（base→elevated 仅 1.16:1），
- *      不再用一整块亮绿卡面硬拉层级。
- *   3. 语义层全套自持：accent / status / card / danger / tint 不再继承深色默认，
- *      保证绿底上色相不打架。
- *   4. 质感层：绿调投影 + 左上苔光/右下荫影的画布，对应手记的纸面光斑；
- *      字族与圆角有意不动——衬线是手记的签名，圆角一改就是另一套语言。
- */
-[data-theme="forest"] {
-  --bg-base: #0d1710;
-  --bg-elevated: #18261c;
-  --bg-elevated-solid: #18261c;
-  --bg-hover: rgba(214, 235, 220, 0.06);
-  --bg-active: rgba(214, 235, 220, 0.12);
-  --divider-primary: #122018;
-  --border-default: #2b3a30;
-  --border-subtle: #1f2d24;
-  --text-primary: #d6e4da;       /* 墨绿灰，非纯白 */
-  --text-secondary: #a3b5a8;
-  --text-tertiary: #8fa294;      /* 6.8:1（对比 --bg-base）/ 5.8:1（对比 --bg-elevated） */
-  --bg-terminal: #000000;
-  --scrim: rgba(3, 12, 7, 0.50);
-  --bg-input: #121e16;
-  --bg-input-solid: #121e16;
-  --bg-slider: #26372b;
-  --border-input: #34473a;
-
-  /* 森林：隧道徽标（L/R/D）*/
-  --tint-l: #7fb7a6;
-  --tint-r: #b49ac4;
-  --tint-d: #93a3cf;
-
-  --accent-purple: #c0a6d6;
-  --accent-green: #8fbf7d;
-  --accent-orange: #d9a06a;
-  --accent-red: #e08a78;
-  --accent-cyan: #8cc8c0;
-  --accent-yellow: #d8c67e;
-
-  --accent-indigo: #a3b0e0;
-  --accent-indigo-soft: #c0c9ee;
-  --accent-indigo-bg: rgba(163, 176, 224, 0.12);
-
-  --status-info-border: #3c5566;
-  --status-info-text: #8fc3dd;
-  --status-success-bg: #1e2e20;
-  --status-success-border: #3d5c3d;
-  --status-success-text: #9ccc8a;
-  --status-warn-bg: #2e2817;
-  --status-warn-text: #dcc98a;
-  --status-error-bg: #331e19;
-  --status-error-text: #e69a88;
-  --status-debug-bg: #1c2a31;
-  --status-debug-text: #8fc3c8;
-  --status-tag-bg: rgba(143, 195, 221, 0.10);
-  --status-tag-border: rgba(143, 195, 221, 0.22);
-  --status-tag-text: #a9b8af;
-
-  /* 审批卡：苔绿按钮 + 暖黄警示，压住绿底上的黄绿互染 */
-  --card-warn-border: #4a4330;
-  --card-perm-border: #55441f;
-  --card-perm-text: #e3c481;
-  --danger-bg: #3a1f1a;
-  --danger-border: #673027;
-  --danger-text: #f19a8a;
-
-  /* 监控三档：绿=叶色而非荧光绿，避免与主题绿混成一片 */
-  --metric-cool: #6fce7e;
-  --metric-warm: #d8cf63;
-  --metric-hot: #ef7f67;
-
-  /* 绿调投影：黑投影压在深绿底上会发灰，带一点树荫色才沉得下去 */
-  --shadow-sm: 0 1px 2px rgba(3, 12, 7, 0.45);
-  --shadow-lg: 0 8px 24px rgba(3, 12, 7, 0.55);
-
-  /* 知识库笺纸的身份色：暗底统一用提亮档（见 :root 的说明） */
-  --kb-zhu: #E86A9E;
-  --kb-teng: #A78BFA;
-
-  /* 画布：左上苔光、右下荫影，对应手记的纸面光斑（消费方统一 fixed 取样） */
-  --canvas-bg:
-    radial-gradient(circle at 14% -6%, #1a2c20 0%, transparent 46%),
-    radial-gradient(circle at 92% 104%, #050b07 0%, transparent 52%),
-    var(--bg-base);
-}
-
-/* ── 薄荷主题（深青） ──
- * 与森林同一套完整度：低彩度中性 + 自持语义层 + 青调投影/画布光。 */
-[data-theme="mint"] {
-  --bg-base: #0a1618;
-  --bg-elevated: #15262a;
-  --bg-elevated-solid: #15262a;
-  --bg-hover: rgba(213, 235, 235, 0.06);
-  --bg-active: rgba(213, 235, 235, 0.12);
-  --divider-primary: #102023;
-  --border-default: #27393e;
-  --border-subtle: #1c2e32;
-  --text-primary: #d5e5e6;
-  --text-secondary: #a1b6b8;
-  --text-tertiary: #8ba1a3;      /* 6.7:1（对 base）/ 5.8:1（对 elevated） */
-  --bg-terminal: #000000;
-  --scrim: rgba(3, 12, 13, 0.50);
-  --bg-input: #0f1e21;
-  --bg-input-solid: #0f1e21;
-  --bg-slider: #24383c;
-  --border-input: #31474c;
-
-  --tint-l: #7fd0c4;
-  --tint-r: #b9a6d8;
-  --tint-d: #9fb2e6;
-
-  --accent-purple: #c0a6d6;
-  --accent-green: #8fbf7d;
-  --accent-orange: #d9a06a;
-  --accent-red: #e08a78;
-  --accent-cyan: #8cc8c0;
-  --accent-yellow: #d8c67e;
-
-  --accent-indigo: #a3b0e0;
-  --accent-indigo-soft: #c0c9ee;
-  --accent-indigo-bg: rgba(163, 176, 224, 0.12);
-
-  --status-info-border: #3c5566;
-  --status-info-text: #8fc3dd;
-  --status-success-bg: #1e2e20;
-  --status-success-border: #3d5c3d;
-  --status-success-text: #9ccc8a;
-  --status-warn-bg: #2e2817;
-  --status-warn-text: #dcc98a;
-  --status-error-bg: #331e19;
-  --status-error-text: #e69a88;
-  --status-debug-bg: #1c2a31;
-  --status-debug-text: #8fc3c8;
-  --status-tag-bg: rgba(143, 195, 221, 0.10);
-  --status-tag-border: rgba(143, 195, 221, 0.22);
-  --status-tag-text: #a9b8af;
-
-  --card-warn-border: #4a4330;
-  --card-perm-border: #55441f;
-  --card-perm-text: #e3c481;
-  --danger-bg: #3a1f1a;
-  --danger-border: #673027;
-  --danger-text: #f19a8a;
-
-  --metric-cool: #6fce7e;
-  --metric-warm: #d8cf63;
-  --metric-hot: #ef7f67;
-
-  --shadow-sm: 0 1px 2px rgba(3, 12, 13, 0.45);
-  --shadow-lg: 0 8px 24px rgba(3, 12, 13, 0.55);
-
-  /* 知识库笺纸的身份色：暗底统一用提亮档（见 :root 的说明） */
-  --kb-zhu: #E86A9E;
-  --kb-teng: #A78BFA;
-
-  --canvas-bg:
-    radial-gradient(circle at 14% -6%, #16302f 0%, transparent 46%),
-    radial-gradient(circle at 92% 104%, #040b0c 0%, transparent 52%),
-    var(--bg-base);
-}
-
-/* ── 蜜蜂主题（深琥珀） ──
- * 与森林同一套完整度：低彩度暖中性 + 自持语义层 + 暖棕投影/画布光。 */
-[data-theme="bee"] {
-  --bg-base: #17120a;
-  --bg-elevated: #282117;
-  --bg-elevated-solid: #282117;
-  --bg-hover: rgba(235, 224, 205, 0.06);
-  --bg-active: rgba(235, 224, 205, 0.12);
-  --divider-primary: #211a10;
-  --border-default: #3d3527;
-  --border-subtle: #2e271b;
-  --text-primary: #e8e0d2;
-  --text-secondary: #bdb3a2;
-  --text-tertiary: #a89d89;      /* 6.8:1（对 base）/ 5.9:1（对 elevated） */
-  --bg-terminal: #000000;
-  --scrim: rgba(12, 8, 2, 0.50);
-  --bg-input: #1f1910;
-  --bg-input-solid: #1f1910;
-  --bg-slider: #3a3020;
-  --border-input: #4b3f2c;
-
-  --tint-l: #7fc0d8;
-  --tint-r: #d8a6c4;
-  --tint-d: #a9b0e0;
-
-  --accent-purple: #c0a6d6;
-  --accent-green: #8fbf7d;
-  --accent-orange: #d9a06a;
-  --accent-red: #e08a78;
-  --accent-cyan: #8cc8c0;
-  --accent-yellow: #d8c67e;
-
-  --accent-indigo: #a3b0e0;
-  --accent-indigo-soft: #c0c9ee;
-  --accent-indigo-bg: rgba(163, 176, 224, 0.12);
-
-  --status-info-border: #3c5566;
-  --status-info-text: #8fc3dd;
-  --status-success-bg: #1e2e20;
-  --status-success-border: #3d5c3d;
-  --status-success-text: #9ccc8a;
-  --status-warn-bg: #2e2817;
-  --status-warn-text: #dcc98a;
-  --status-error-bg: #331e19;
-  --status-error-text: #e69a88;
-  --status-debug-bg: #1c2a31;
-  --status-debug-text: #8fc3c8;
-  --status-tag-bg: rgba(143, 195, 221, 0.10);
-  --status-tag-border: rgba(143, 195, 221, 0.22);
-  --status-tag-text: #a9b8af;
-
-  --card-warn-border: #4a4330;
-  --card-perm-border: #55441f;
-  --card-perm-text: #e3c481;
-  --danger-bg: #3a1f1a;
-  --danger-border: #673027;
-  --danger-text: #f19a8a;
-
-  --metric-cool: #6fce7e;
-  --metric-warm: #d8cf63;
-  --metric-hot: #ef7f67;
-
-  --shadow-sm: 0 1px 2px rgba(12, 8, 2, 0.50);
-  --shadow-lg: 0 8px 24px rgba(12, 8, 2, 0.60);
-
-  /* 知识库笺纸的身份色：暗底统一用提亮档（见 :root 的说明） */
-  --kb-zhu: #E86A9E;
-  --kb-teng: #A78BFA;
-
-  --canvas-bg:
-    radial-gradient(circle at 14% -6%, #2b2213 0%, transparent 46%),
-    radial-gradient(circle at 92% 104%, #0b0803 0%, transparent 52%),
-    var(--bg-base);
-}
-
-/* ── 珊瑚主题（深红珊瑚） ──
- * 与森林同一套完整度：低彩度暖中性 + 自持语义层 + 红棕投影/画布光。 */
-[data-theme="coral"] {
-  --bg-base: #170f0e;
-  --bg-elevated: #291c1a;
-  --bg-elevated-solid: #291c1a;
-  --bg-hover: rgba(240, 220, 215, 0.06);
-  --bg-active: rgba(240, 220, 215, 0.12);
-  --divider-primary: #211514;
-  --border-default: #3e2c29;
-  --border-subtle: #2f211f;
-  --text-primary: #ecdcd8;
-  --text-secondary: #c2a9a4;
-  --text-tertiary: #ad938e;      /* 6.4:1（对 base）/ 5.5:1（对 elevated） */
-  --bg-terminal: #000000;
-  --scrim: rgba(14, 5, 4, 0.50);
-  --bg-input: #201514;
-  --bg-input-solid: #201514;
-  --bg-slider: #3b2a27;
-  --border-input: #4d3733;
-
-  --tint-l: #86c9c0;
-  --tint-r: #e0a6bc;
-  --tint-d: #a9b2e6;
-
-  --accent-purple: #c0a6d6;
-  --accent-green: #8fbf7d;
-  --accent-orange: #d9a06a;
-  --accent-red: #e08a78;
-  --accent-cyan: #8cc8c0;
-  --accent-yellow: #d8c67e;
-
-  --accent-indigo: #a3b0e0;
-  --accent-indigo-soft: #c0c9ee;
-  --accent-indigo-bg: rgba(163, 176, 224, 0.12);
-
-  --status-info-border: #3c5566;
-  --status-info-text: #8fc3dd;
-  --status-success-bg: #1e2e20;
-  --status-success-border: #3d5c3d;
-  --status-success-text: #9ccc8a;
-  --status-warn-bg: #2e2817;
-  --status-warn-text: #dcc98a;
-  --status-error-bg: #331e19;
-  --status-error-text: #e69a88;
-  --status-debug-bg: #1c2a31;
-  --status-debug-text: #8fc3c8;
-  --status-tag-bg: rgba(143, 195, 221, 0.10);
-  --status-tag-border: rgba(143, 195, 221, 0.22);
-  --status-tag-text: #a9b8af;
-
-  --card-warn-border: #4a4330;
-  --card-perm-border: #55441f;
-  --card-perm-text: #e3c481;
-  --danger-bg: #3a1f1a;
-  --danger-border: #673027;
-  --danger-text: #f19a8a;
-
-  --metric-cool: #6fce7e;
-  --metric-warm: #d8cf63;
-  --metric-hot: #ef7f67;
-
-  --shadow-sm: 0 1px 2px rgba(14, 5, 4, 0.50);
-  --shadow-lg: 0 8px 24px rgba(14, 5, 4, 0.60);
-
-  /* 知识库笺纸的身份色：暗底统一用提亮档（见 :root 的说明） */
-  --kb-zhu: #E86A9E;
-  --kb-teng: #A78BFA;
-
-  --canvas-bg:
-    radial-gradient(circle at 14% -6%, #2e1d1a 0%, transparent 46%),
-    radial-gradient(circle at 92% 104%, #0c0605 0%, transparent 52%),
-    var(--bg-base);
-}
 
 /* ── 手记主题（atelier：米纸 / 墨线 / 朱砂） ──
  *
@@ -835,8 +464,10 @@
   --bg-terminal: #000000;
   --scrim: rgba(43, 39, 35, 0.14); /* 暖墨影：纸面上要的是晕开的墨，不是压灰 */
 
-  /* 知识库笺纸的身份色换深档（米纸底上原色才够 4.5:1） */
-  --kb-zhu: #C8326B;
+  /* 知识库笺纸的身份色换深档（米纸底上原色才够 4.5:1）。
+     朱丝再压一档到 #C02E66：原色按卡面 #faf6ee 达标（4.72），但压在更深的
+     画布底 #f2ece1 上只有 4.33 —— 按两者中更深的那块验算才没有例外 */
+  --kb-zhu: #C02E66;
   --kb-teng: #6E56CF;
 
   /* 手记：隧道徽标（L/R/D）*/
@@ -908,12 +539,12 @@
      标题条和画布上各来一遍，一条纸面被切成两张。 */
   --canvas-bg:
     radial-gradient(circle at 12% 6%, #fff8ec 0%, transparent 44%),
-    radial-gradient(circle at 90% 96%, #e7ddca 0%, transparent 48%),
+    radial-gradient(circle at 90% 96%, #e3d7c2 0%, transparent 48%), /* 右下压暗加深一档（原 1.15:1 → 1.21:1） */
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.05' numOctaves='2'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='.42'/%3E%3C/svg%3E"),
     var(--bg-base);
 
   /* 记号笔底（选中文字时的那道 highlighter） */
-  --wash: #f6d8a8;
+  --wash: #f2cf8f;               /* 记号笔：比原色略降饱和，米纸上的选中反馈更醒目 */
 
   /* 卡脚：从次级纸面（稿子的 --card-2 #f6f0e6）折回卡面，上沿改成虚线。
      这里刻意**不新增** --card-2 那条层级令牌：文件头写死背景只有两级，

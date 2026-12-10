@@ -3,11 +3,11 @@
  * 文件类型图标 —— 按名字给出该类型的图形与颜色，判据全在 file-type-icons.ts。
  *
  * 两种画法是刻意的：通用图形走本仓既有约定（fill:none + stroke，颜色读 --accent-*
- * 令牌，所以随 6 套主题自动变）；品牌图形是填充色块，颜色取自公布标色、刻意不随
+ * 令牌，所以随 4 套主题自动变）；品牌图形是填充色块，颜色取自公布标色、刻意不随
  * 主题变 —— 代价是 #f7df1e 这类浅黄在米纸底上会发虚，故给它一层主题化底衬。
  *
  * 底衬读 --text-primary 而不是新增一枚令牌：深色主题上它是浅的、浅底/米纸上它是
- * 深的，同一句 color-mix 在 6 套主题里各自成立，不必每主题补一份值。
+ * 深的，同一句 color-mix 在 4 套主题里各自成立，不必每主题补一份值。
  */
 import { computed } from 'vue'
 import { iconForFile, resolveKey, usesBrandColor } from '@/components/icons/file-type-icons'

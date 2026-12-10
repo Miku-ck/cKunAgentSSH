@@ -28,7 +28,7 @@
   border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 1.0769rem;
   font-family: var(--font-spec);
   outline: none;
   cursor: pointer;

@@ -14,8 +14,10 @@
  */
 
 /* ── 列表骨架（四个页签共用） ── */
-.docker-view .list { flex: 1; overflow-y: auto; }
-.docker-view .list-empty { padding: var(--spacing-24) var(--spacing-16); color: var(--text-tertiary); font-size: 0.9231rem; text-align: center; }
+.docker-view .list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+/* 空态在列表滚动容器里双向居中（与 settings-list.css 同口径）：只做 padding 时
+   文字停在顶缘，大面积留白下像「没加载出来」而不是「确实没有」。 */
+.docker-view .list-empty { flex: 1; display: flex; align-items: center; justify-content: center; padding: var(--spacing-24) var(--spacing-16); color: var(--text-tertiary); font-size: 0.9231rem; text-align: center; }
 /* 子列表取数失败：不走空态，如实标红上浮（用随主题 status token） */
 .docker-view .list-empty.err-hint { color: var(--status-error-text); }
 
@@ -31,8 +33,7 @@
 .docker-view .spin { animation: dk-rot .8s linear infinite; }
 @keyframes dk-rot { to { transform: rotate(360deg); } }
 
-/* 等宽：与其余视图同口径，.mono 非全局工具类，须本页自带 */
-.docker-view .mono { font-family: var(--font-mono); }
+/* 等宽字族已上提 global.css 的 .mono 工具类（同 .seg-btn/.icon-btn 口径），本页不再自带 */
 
 /* 卷/网络行可点击：整行 hover + 选中态。表格布局下 td 的 inset shadow 会沿列区断裂，选中条放在首单元格的左边框 */
 .docker-view .ptable.clickable tbody tr { cursor: pointer; transition: background var(--transition-fast); }

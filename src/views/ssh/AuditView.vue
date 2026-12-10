@@ -346,7 +346,7 @@ onMounted(refresh)
   justify-content: space-between;
   height: var(--page-head-h);
   padding: 0 var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
 .audit-title {
@@ -381,7 +381,7 @@ onMounted(refresh)
   cursor: pointer;
   transition: background var(--transition-fast), color var(--transition-fast);
 }
-.audit-seg-btn + .audit-seg-btn { border-left: 1px solid var(--border-subtle); }
+.audit-seg-btn + .audit-seg-btn { border-left: 1px solid var(--divider-primary); }
 .audit-seg-btn:hover { background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)); color: var(--text-primary); }
 .audit-seg-btn.on {
   background: var(--bg-elevated);
@@ -421,7 +421,7 @@ onMounted(refresh)
   color: var(--text-primary);
   border-radius: var(--radius-sm);
   padding: 0 var(--padding);
-  font-size: 14px;
+  font-size: 1.0769rem;
   font-family: var(--font-spec);
 }
 .audit-filters input { flex: 1; max-width: 240px; }
@@ -430,7 +430,7 @@ onMounted(refresh)
   flex: 1 1 180px;
   max-width: 320px;
 }
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .audit-filters { flex-wrap: wrap; }
   .audit-filters select,
   .audit-filters input { flex: 1 1 100%; max-width: none; }
@@ -468,18 +468,17 @@ onMounted(refresh)
   text-transform: uppercase;
   letter-spacing: 0.4px;
   color: var(--text-tertiary);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   z-index: 1;
 }
 .audit-table td {
   padding: var(--spacing-6) var(--spacing-10);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   vertical-align: top;
   text-align: left;
 }
 .audit-table tr:hover td { background: var(--bg-hover); }
 .audit-table tr.prod td { background: color-mix(in srgb, var(--accent-red) 5%, transparent); }
-.mono { font-family: var(--font-mono); }
 .env {
   font-size: 0.8462rem;
   padding: 1px var(--spacing-8);
@@ -525,7 +524,7 @@ onMounted(refresh)
   background: color-mix(in srgb, var(--accent-yellow) 10%, transparent);
   color: var(--text-primary);
   font-size: 0.9231rem;
-  line-height: 1.6;
+  line-height: var(--line-height-relaxed);
   flex-shrink: 0;
 }
 </style>

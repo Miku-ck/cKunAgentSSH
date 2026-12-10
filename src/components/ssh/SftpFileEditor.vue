@@ -33,7 +33,7 @@
       <!-- 错误态 -->
       <div v-else-if="error" class="editor-state error">
         <span class="error-msg">{{ error }}</span>
-        <button class="error-close" @click="emit('close')">关闭</button>
+        <button class="btn btn-outline btn-sm error-close" @click="emit('close')">关闭</button>
       </div>
       <!-- 编辑器 -->
       <div v-else class="editor-body">
@@ -252,7 +252,8 @@ async function initEditor(seq: number, path: string, side: 'local' | 'remote'): 
     model,
     // H13 修复：不传 theme，跟随全局 setTheme（由 useAppearance → applyMonacoTheme 控制）
     fontSize: 13,
-    fontFamily: 'ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Courier New", monospace',
+    // 字族读主题令牌，不抄字面量栈：切主题/手记字族时编辑器跟着变（同 DESIGN.md 字体规则）
+    fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim(),
     fontLigatures: true,
     minimap: { enabled: true },
     lineNumbers: 'on',
@@ -412,7 +413,7 @@ onUnmounted(() => {
   justify-content: space-between;
   padding: 0 var(--spacing-12);
   background: var(--bg-elevated);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
 .header-left {
@@ -469,7 +470,7 @@ onUnmounted(() => {
   font-size: 1.5385rem;
   cursor: pointer;
   border-radius: var(--radius-sm);
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 .close-btn:hover {
   background: var(--bg-hover);
@@ -503,23 +504,11 @@ onUnmounted(() => {
 .error-msg {
   max-width: 500px;
   text-align: center;
-  line-height: 1.6;
+  line-height: var(--line-height-relaxed);
 }
+/* 关闭钮：视觉走公共 .btn-outline.btn-sm，这里只留与错误文案的间距 */
 .error-close {
   margin-top: var(--spacing-8);
-  height: 30px;
-  padding: 0 var(--spacing-16);
-  background: transparent;
-  border: 1px solid var(--border-default);
-  color: var(--text-secondary);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-size: 0.9231rem;
-  font-family: var(--font-sans);
-}
-.error-close:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
 }
 
 /* 编辑器主体 */
@@ -545,7 +534,7 @@ onUnmounted(() => {
   gap: var(--spacing-8);
   padding: 0 var(--spacing-12);
   background: var(--bg-elevated);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
   font-size: 0.8462rem;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
@@ -597,19 +586,19 @@ onUnmounted(() => {
   font-size: 1rem;
   font-weight: 500;
   color: var(--text-primary);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .unsaved-body {
   padding: var(--spacing-16);
   font-size: 1rem;
   color: var(--text-secondary);
-  line-height: 1.6;
+  line-height: var(--line-height-relaxed);
 }
 .unsaved-footer {
   display: flex;
   justify-content: flex-end;
   gap: var(--spacing-8);
   padding: var(--spacing-12) var(--spacing-16);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
 }
 </style>

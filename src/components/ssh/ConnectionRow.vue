@@ -111,7 +111,7 @@ const fullCreatedTime = computed(() => new Date(props.connection.createdAt).toLo
   gap: var(--spacing);
   height: 36px;
   padding: 0 var(--padding);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   cursor: default;
   transition: background var(--transition-fast);
   font-family: var(--font-spec);
@@ -187,7 +187,8 @@ const fullCreatedTime = computed(() => new Date(props.connection.createdAt).toLo
   gap: var(--spacing-6);
   font-size: 1rem;
   color: var(--text-primary);
-  font-weight: 500;
+  /* 名称列字重与 Docker/K8s/SFTP 列表头名一致（600），原先 500 偏细 */
+  font-weight: 600;
   text-align: left;
 }
 

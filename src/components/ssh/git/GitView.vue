@@ -85,7 +85,7 @@ watch(sub, (s) => { visited.value[s] = true }, { immediate: true })
   align-items: center;
   gap: var(--spacing-10);
   padding: 0 var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
   height: var(--page-head-h);
 }

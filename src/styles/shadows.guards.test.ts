@@ -7,7 +7,8 @@
  * `0 16px 48px rgba(0,0,0,.5)`，确认框又是第三档 `0 12px 40px`。同一屏里两个
  * 弹窗投影差两档，说不出理由。这里把「一律」钉住：新增弹窗照抄令牌，别再抄 px。
  *
- * 控件级微投影（开关、滑块的 `0 1px 2px`）不在此列 —— 它们不是浮层。
+ * 控件级微投影同样走 var(--shadow-sm)（DESIGN.md「控件级微投影用 --shadow-sm，
+ * 组件里不另写 px 阴影」）——见下面第二条全库断言。
  */
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -44,5 +45,18 @@ describe('浮层投影走令牌', () => {
       .filter((file) => magic.test(readFileSync(file, 'utf8')))
       .map((file) => rel(file))
     expect(offenders, `这些文件仍写着字面弹窗投影：${offenders.join(', ')}`).toEqual([])
+  })
+
+  it('全库 box-shadow 的像状色只许走令牌（accent-rgb 三元组 / liquid 主题自持）', () => {
+    // DESIGN.md:94「组件里不另写 px 阴影」——黑/灰 rgba 阴影在各主题下色温
+    // 都是死的（深色主题里 0.45 的黑几乎不可见，浅色里又过重）。两类合法例外：
+    //   1) rgba(var(--accent-primary-rgb), α) —— RGB 三元组令牌，随强调色走；
+    //   2) global.css 的 liquid 激发效果 —— 主题专有内发光质感（文件级豁免）。
+    const LITERAL = /box-shadow:[^;}]*rgba\(\s*(?!var\()/
+    const offenders = walk()
+      .filter((file) => !rel(file).endsWith('styles/global.css'))
+      .filter((file) => LITERAL.test(readFileSync(file, 'utf8')))
+      .map((file) => rel(file))
+    expect(offenders, `这些文件给 box-shadow 写了硬编码像状色：${offenders.join(', ')}`).toEqual([])
   })
 })

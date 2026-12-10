@@ -204,7 +204,7 @@ onUnmounted(() => {
 .bm-action.disabled { opacity: 0.5; cursor: not-allowed; }
 .bm-action.on { color: var(--accent-cyan); }
 
-.bm-text { min-width: 0; flex: 1; line-height: 1.3; }
+.bm-text { min-width: 0; flex: 1; line-height: var(--line-height-tight); }
 .bm-label {
   font-size: 0.9231rem;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -230,7 +230,7 @@ onUnmounted(() => {
   display: none; align-items: center; justify-content: center;
   border: none; background: transparent; color: var(--text-tertiary);
   border-radius: var(--radius-sm); cursor: pointer;
-  font-size: 1rem; line-height: 1;
+  font-size: 1rem; line-height: var(--line-height-none);
 }
 .bm-del:hover { background: color-mix(in srgb, var(--danger-text) 16%, transparent); color: var(--danger-text); }
 .bm-item:hover .bm-del { display: flex; }

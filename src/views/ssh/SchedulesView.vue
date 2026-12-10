@@ -850,7 +850,7 @@ onUnmounted(() => {
   justify-content: space-between;
   height: var(--page-head-h);
   padding: 0 var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
 .schedules-title { display: flex; align-items: center; gap: var(--spacing-8); font-size: var(--page-title-size); font-weight: 600; color: var(--text-primary); font-family: var(--font-sans); }
@@ -867,7 +867,7 @@ onUnmounted(() => {
 }
 .schedule-card {
   border: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--accent-primary);
+  border-left: 2px solid var(--accent-primary);
   border-radius: var(--radius-lg);
   padding: var(--spacing-12) var(--spacing-14);
 }
@@ -888,7 +888,6 @@ onUnmounted(() => {
 .schedule-card-meta { display: flex; flex-wrap: wrap; gap: var(--spacing-14); font-size: 0.9231rem; color: var(--text-secondary); margin-top: var(--spacing-8); overflow-wrap: anywhere; }
 .meta-item { text-align: left; }
 .meta-item b { color: var(--text-primary); font-weight: 600; }
-.mono { font-family: var(--font-mono); }
 .schedule-card-body { margin-top: var(--spacing-8); font-size: 0.9231rem; }
 .schedule-card-body .k { color: var(--text-tertiary); margin-bottom: var(--spacing-4); text-align: left; }
 .prompt { color: var(--text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
@@ -924,9 +923,10 @@ onUnmounted(() => {
 .template-name { font-size: 0.9231rem; font-weight: 600; color: var(--text-primary); }
 .template-desc { font-size: 0.8462rem; color: var(--text-tertiary); margin-top: var(--spacing-2); }
 .sched-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--spacing-6); }
+/* 分段选项带文字标签，底座走控件底（--bg-input），与全站按钮同材质 */
 .sched-option {
   padding: 5px 0; font-size: 0.9231rem; border-radius: var(--radius-md); cursor: pointer;
-  border: 1px solid var(--border-subtle); background: transparent; color: var(--text-secondary);
+  border: 1px solid var(--border-subtle); background: var(--bg-input); color: var(--text-secondary);
 }
 .sched-option:hover { color: var(--text-primary); background: var(--bg-hover); }
 .sched-option.active { color: var(--accent-text); border-color: var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 8%, transparent); }

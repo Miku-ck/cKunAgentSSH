@@ -181,7 +181,7 @@ watch(() => props.sessionId, () => {
 @keyframes rdp-spin { to { transform: rotate(360deg) } }
 
 .rdp-path {
-  flex: 1; min-width: 0; height: 24px; padding: 0 var(--spacing-8);
+  flex: 1; min-width: 0; height: var(--control-h-xs); padding: 0 var(--spacing-8);
   background: var(--bg-input); border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm); color: var(--text-primary); font-size: 0.8462rem;
 }

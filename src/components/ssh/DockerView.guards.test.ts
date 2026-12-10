@@ -21,6 +21,7 @@ import volumeDetailRaw from './docker/DockerVolumeDetailDialog.vue?raw'
 import networkDetailRaw from './docker/DockerNetworkDetailDialog.vue?raw'
 import pickerRaw from './docker/DockerConnectionPicker.vue?raw'
 import pageCssRaw from '../../styles/docker-page.css?raw'
+import globalCssRaw from '../../styles/global.css?raw'
 import loadCssRaw from '../../styles/load-css.ts?raw'
 import mainRaw from '../../main.ts?raw'
 import sshViewRaw from '../../views/ssh/SshView.vue?raw'
@@ -40,6 +41,7 @@ const volumeDetailSrc = lf(volumeDetailRaw)
 const networkDetailSrc = lf(networkDetailRaw)
 const pickerSrc = lf(pickerRaw)
 const pageCssSrc = lf(pageCssRaw)
+const globalCssSrc = lf(globalCssRaw)
 const mainSrc = lf(mainRaw)
 const sshViewSrc = lf(sshViewRaw)
 const titleBarSrc = lf(titleBarRaw)
@@ -439,7 +441,10 @@ describe('样式归属', () => {
   it('页签共享原子全部收在 .docker-view 之下，不裸写通用类名', () => {
     // 裸写 .icon-btn / .mono / .list 会串到全仓其它视图（各视图另有自己的同名 scoped 版本）
     expect(pageCssSrc).toContain('.docker-view .icon-btn')
-    expect(pageCssSrc).toContain('.docker-view .mono')
+    // .mono 已上提 global.css 的工具类（字体令牌单一出处，见 docker-page.css 注释），
+    // 本页不再自带一份；这条从「断言本页有」翻成「断言全局有、本页不重复定义」。
+    expect(globalCssSrc).toContain('.mono { font-family: var(--font-mono); }')
+    expect(pageCssSrc).not.toContain('.docker-view .mono')
     expect(pageCssSrc).toContain('.docker-view .list')
     expect(pageCssSrc).not.toMatch(/^\.(icon-btn|mono|list|list-empty|spin|c-acts|use-hint|label-hint|ptable)\b/m)
   })

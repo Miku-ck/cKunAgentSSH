@@ -18,7 +18,7 @@
       </thead>
       <tbody>
         <tr
-          v-for="n in rows" :key="n.name"
+          v-for="n in visibleRows" :key="n.name"
           :class="{ selected: selectedName === n.name }"
           tabindex="0"
           @click="emit('open', n)"
@@ -37,18 +37,26 @@
       </tbody>
     </table>
     <div v-else class="list-empty">{{ emptyText }}</div>
+    <ListRenderLimit v-if="rows.length > RENDER_LIMIT" :shown="RENDER_LIMIT" :total="rows.length" />
   </div>
 </template>
 
 <script setup lang="ts">
 // K8sNodesTab.vue — 节点页签的纯视图。取数与富集都在 K8sView。
+import { computed } from 'vue'
 import type { K8sError, NodeRow } from '@/stores/k8s-core'
+import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 
-defineProps<{
+/** 与 SftpPane 同口径：超过 2000 行只画前 2000，尾部给截断提示 */
+const RENDER_LIMIT = 2000
+
+const props = defineProps<{
   rows: NodeRow[]
   error: K8sError | undefined
   selectedName: string | null
   emptyText: string
 }>()
 const emit = defineEmits<{ open: [row: NodeRow] }>()
+
+const visibleRows = computed(() => props.rows.slice(0, RENDER_LIMIT))
 </script>

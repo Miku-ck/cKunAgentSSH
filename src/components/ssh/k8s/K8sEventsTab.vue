@@ -17,7 +17,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(e, i) in rows" :key="`${e.namespace}/${e.object}/${e.reason}/${e.lastSeen}/${i}`">
+        <tr v-for="(e, i) in visibleRows" :key="`${e.namespace}/${e.object}/${e.reason}/${e.lastSeen}/${i}`">
           <td><span class="st" :class="e.type === 'Warning' ? 'bad' : 'muted'">{{ e.type }}</span></td>
           <td class="mono" :class="e.count > 1 ? 'warn' : 'muted'">{{ e.count }}</td>
           <td class="mono">{{ e.reason || '—' }}</td>
@@ -30,17 +30,25 @@
       </tbody>
     </table>
     <div v-else class="list-empty">{{ emptyText }}</div>
+    <ListRenderLimit v-if="rows.length > RENDER_LIMIT" :shown="RENDER_LIMIT" :total="rows.length" />
   </div>
 </template>
 
 <script setup lang="ts">
 // K8sEventsTab.vue — 事件页签的纯视图。Warning/Normal 的取数范围由工具条的开关决定。
+import { computed } from 'vue'
 import type { EventRow, K8sError } from '@/stores/k8s-core'
+import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 
-defineProps<{
+/** 与 SftpPane 同口径：超过 2000 行只画前 2000，尾部给截断提示 */
+const RENDER_LIMIT = 2000
+
+const props = defineProps<{
   rows: EventRow[]
   error: K8sError | undefined
   /** 关掉 Normal 时的空态文案：不是「没有事件」，是「没有告警事件」 */
   emptyText: string
 }>()
+
+const visibleRows = computed(() => props.rows.slice(0, RENDER_LIMIT))
 </script>

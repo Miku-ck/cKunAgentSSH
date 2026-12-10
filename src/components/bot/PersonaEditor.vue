@@ -136,6 +136,10 @@
             <label class="inline-toggle"><span>回复 @ 提问者</span><input type="checkbox" v-model="form.mention_sender" /></label>
             <InfoTip text="关掉后群里这句不再挂「回复某人」，改走主动消息（需群主开「主动推送」）；平台拒收就回落成带 @ 的回复" />
           </div>
+          <div class="field field-inline">
+            <label class="inline-toggle"><span>读知识库</span><input type="checkbox" v-model="form.knowledge_enabled" /></label>
+            <InfoTip text="打开后她回复前会先查知识库，把命中的笔记片段带进上下文；默认关" />
+          </div>
         </section>
 
         <section v-for="item in textSections" :key="item.key" class="editor-section" :data-section="item.key">
@@ -280,6 +284,8 @@ const form = reactive({
   group_mode: (source?.group_mode || 'mention_only') as BotGroupMode,
   // 旧的记录没这个字段：按默认「照旧 @」读，升级不能悄悄把群回复换到主动消息通道上
   mention_sender: source?.mention_sender !== 0,
+  // 知识库注入：旧记录没这列（迁移补列默认 0），缺字段按关读
+  knowledge_enabled: source?.knowledge_enabled === 1,
   // 人格内核四件套：旧记录可能没有，缺省读空串
   likes_landmines: source?.likes_landmines || '',
   memory_directive: source?.memory_directive || '',
@@ -343,6 +349,7 @@ function buildPayload(): BotPersonaPayload {
     relationship_speed: form.relationship_speed,
     group_mode: form.group_mode,
     mention_sender: form.mention_sender,
+    knowledge_enabled: form.knowledge_enabled,
     likes_landmines: form.likes_landmines,
     memory_directive: form.memory_directive,
     dialogue_samples: form.dialogue_samples,
@@ -379,7 +386,7 @@ onMounted(() => {
   align-items: center;
   gap: var(--spacing-8);
   padding: var(--spacing-20) var(--padding) var(--spacing-12);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .head-spacer { flex: 1; }
 .head-stat { color: var(--text-tertiary); font-size: 0.8462rem; font-family: var(--font-spec); }
@@ -401,7 +408,7 @@ onMounted(() => {
   background: transparent;
   color: var(--text-tertiary);
   font-family: var(--font-spec);
-  font-size: 14px;
+  font-size: 1.0769rem;
   text-align: left;
   cursor: pointer;
   transition: color var(--transition-fast), background var(--transition-fast);
@@ -416,7 +423,7 @@ onMounted(() => {
   max-width: 760px;
   margin: 0 auto var(--spacing-20);
   padding-bottom: var(--spacing-20);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   display: flex;
   flex-direction: column;
   gap: var(--spacing-14);
@@ -427,11 +434,11 @@ onMounted(() => {
   margin: 0;
   color: var(--text-primary);
   font-family: var(--font-spec);
-  font-size: 14px;
+  font-size: 1.0769rem;
   font-weight: 600;
   letter-spacing: .2px;
 }
-.field { display: flex; flex-direction: column; gap: var(--spacing-6); color: var(--text-secondary); font-family: var(--font-spec); font-size: 14px; }
+.field { display: flex; flex-direction: column; gap: var(--spacing-6); color: var(--text-secondary); font-family: var(--font-spec); font-size: 1.0769rem; }
 .field input, .field select, .field textarea {
   width: 100%;
   box-sizing: border-box;
@@ -442,8 +449,8 @@ onMounted(() => {
   color: var(--text-primary);
   padding: 0 var(--padding);
   font-family: var(--font-spec);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 1.0769rem;
+  line-height: var(--line-height-relaxed);
   resize: vertical;
 }
 /* textarea 是长卷，高度由 rows 决定，不吃控件高度 */
@@ -468,7 +475,7 @@ onMounted(() => {
   background: var(--bg-base);
   color: var(--text-secondary);
   font-family: var(--font-spec);
-  font-size: 14px;
+  font-size: 1.0769rem;
   cursor: pointer;
   transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
 }
@@ -479,7 +486,7 @@ onMounted(() => {
   color: var(--accent-text);
 }
 .sticker-library { display: flex; flex-direction: column; gap: var(--spacing-8); }
-.pack-tabs { display: flex; gap: var(--spacing-4); border-bottom: 1px solid var(--border-subtle); }
+.pack-tabs { display: flex; gap: var(--spacing-4); border-bottom: 1px solid var(--divider-primary); }
 .pack-tab {
   padding: 5px var(--spacing-10);
   border: 0;
@@ -507,7 +514,7 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   object-fit: cover;
 }
-.sticker-card figcaption { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 0.8462rem; line-height: 1.2; }
-.form-error { color: var(--danger-text); font-family: var(--font-spec); font-size: 14px; }
-@media (max-width: 900px) { .editor-rail { display: none; } }
+.sticker-card figcaption { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 0.8462rem; line-height: var(--line-height-tight); }
+.form-error { color: var(--danger-text); font-family: var(--font-spec); font-size: 1.0769rem; }
+@media (max-width: 991.98px) { .editor-rail { display: none; } }
 </style>

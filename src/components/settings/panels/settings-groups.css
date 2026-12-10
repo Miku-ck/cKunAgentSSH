@@ -28,7 +28,7 @@
 /* 分组内动作行：原来嵌在说明段里的「刷新/安装」等链接按钮独立成行，说明进气泡 */
 .grp-tools { display: flex; justify-content: flex-end; gap: var(--spacing-12); margin: 0 0 var(--spacing-8); }
 
-.hint { margin: 0 0 var(--spacing-8); font-size: 0.8846rem; line-height: 1.5; color: var(--text-secondary); }
+.hint { margin: 0 0 var(--spacing-8); font-size: 0.8846rem; line-height: var(--line-height-normal); color: var(--text-secondary); }
 .hint.err { color: var(--status-error-text); }
 .hint.muted { color: var(--text-tertiary); }
 .hint code { font-family: var(--font-mono); font-size: 0.8462rem; }

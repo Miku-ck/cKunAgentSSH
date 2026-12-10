@@ -500,7 +500,8 @@ describe('落点：一枚位置 + 一枚目录，工作树多一枚分支，共�
       composer.indexOf('.landing-menu .dir-search {'),
       composer.indexOf('.dir-row-wrap'),
     )
-    expect(dirSearchCss).toContain('padding: 6px var(--spacing-16) 9px')
+    // 6px 也已令牌化（--spacing-6），与 DESIGN.md「偶数刻度一律走令牌」一致，值不变
+    expect(dirSearchCss).toContain('padding: var(--spacing-6) var(--spacing-16) 9px')
     expect(dirSearchCss).not.toContain('var(--spacing-20)')
     const cascSearchCss = composer.slice(
       composer.indexOf('.casc-search {'),

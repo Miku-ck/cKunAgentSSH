@@ -304,5 +304,4 @@ function waitAndRegister(preRunId: string) {
 .rb-status { flex: none; color: var(--text-tertiary); }
 .rb-status.ok { color: var(--status-success-text); }
 .rb-warn { flex: none; color: var(--status-error-text); }
-.mono { font-family: var(--font-mono); }
 </style>

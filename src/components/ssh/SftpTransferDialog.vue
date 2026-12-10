@@ -220,7 +220,8 @@ function resumeAll(): void {
   for (const t of store.transfers) if (t.status === 'paused') store.resumeTransfer(t.id)
 }
 function retryAllErrors(): void {
-  for (const t of store.transfers) if (t.status === 'error') store.retryTransfer(t.id)
+  // 快照 ids 由 store 负责：retryTransfer 会增删数组，边遍历边改会漏掉相邻失败项
+  store.retryAllErrors()
 }
 function clearCompleted(): void {
   store.clearCompleted()
@@ -324,12 +325,12 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
 .tc-head {
   display: flex; align-items: center; gap: var(--spacing-8);
   padding: 0 var(--spacing-12) 0 var(--spacing-16); height: 46px; flex-shrink: 0;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 .tc-title { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
 .tc-head-spacer { flex: 1; }
 .tc-close {
-  width: 24px; height: 24px; padding: 0; line-height: 1;
+  width: 24px; height: 24px; padding: 0; line-height: var(--line-height-none);
   background: transparent; border: none; color: var(--text-tertiary);
   font-size: 1.3846rem; cursor: pointer; border-radius: var(--radius-sm);
 }
@@ -338,7 +339,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
 /* 筛选 */
 .tc-tabs {
   display: flex; align-items: center; gap: var(--spacing-2); padding: 0 var(--spacing-12);
-  height: 34px; flex-shrink: 0; border-bottom: 1px solid var(--border-subtle);
+  height: 34px; flex-shrink: 0; border-bottom: 1px solid var(--divider-primary);
 }
 .tc-tab {
   display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px;
@@ -372,7 +373,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
      --bg-elevated 的对话框上挖洞。与页面里的 .file-list-head 同一读法 ——
      表头永远与它所在的那一层同色，靠 border-bottom 认边界。 */
   flex-shrink: 0; background: var(--bg-elevated);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   font-size: 0.8462rem; color: var(--text-tertiary);
   position: sticky; top: 0; z-index: 2;
 }
@@ -387,8 +388,8 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
 .tc-body::-webkit-scrollbar { width: 6px; }
 .tc-body::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: var(--radius-sm); }
 .grp-more {
-  padding: var(--spacing-4) 0 var(--spacing-6) 44px;
-  font-family: var(--font-mono); font-size: 0.7692rem; line-height: 1.4; color: var(--text-tertiary);
+  padding: var(--spacing-4) 0 var(--spacing-6) calc(var(--spacing-32) + var(--spacing-12));
+  font-family: var(--font-mono); font-size: 0.7692rem; line-height: var(--line-height-snug); color: var(--text-tertiary);
 }
 
 /* tc-body 是滚动块不是 flex 容器，flex:1 撑不起来 —— 用固定高度做双向居中 */
@@ -403,12 +404,12 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
 .tc-foot {
   flex-shrink: 0; display: flex; align-items: center; gap: var(--spacing-14);
   padding: 0 var(--spacing-14); height: 38px;
-  border-top: 1px solid var(--border-subtle); background: var(--bg-elevated);
-  font-family: var(--font-mono); font-size: 0.8462rem; line-height: 1; color: var(--text-tertiary);
+  border-top: 1px solid var(--divider-primary); background: var(--bg-elevated);
+  font-family: var(--font-mono); font-size: 0.8462rem; line-height: var(--line-height-none); color: var(--text-tertiary);
 }
 .tc-foot b { color: var(--text-secondary); font-weight: 600; }
 .conc { display: flex; align-items: center; gap: var(--spacing-6); }
-.conc-btn { width: 18px; height: 18px; padding: 0; line-height: 1; border: 1px solid var(--border-default); background: var(--bg-input); color: var(--text-secondary); border-radius: var(--radius-sm); cursor: pointer; font-size: 0.8462rem; font-family: inherit; }
+.conc-btn { width: 18px; height: 18px; padding: 0; line-height: var(--line-height-none); border: 1px solid var(--border-default); background: var(--bg-input); color: var(--text-secondary); border-radius: var(--radius-sm); cursor: pointer; font-size: 0.8462rem; font-family: inherit; }
 .conc-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-input)); color: var(--accent-text); border-color: var(--accent-primary); }
 .conc-btn:disabled { opacity: .45; cursor: not-allowed; }
 .conc-val { color: var(--text-primary); min-width: 10px; text-align: center; }

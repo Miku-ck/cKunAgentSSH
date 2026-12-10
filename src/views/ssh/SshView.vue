@@ -294,6 +294,7 @@ import { useToastStore } from '@/stores/toast'
 import { useTunnelStore } from '@/stores/tunnel'
 import { useAccessStore } from '@/stores/access'
 import { useKnowledgeGraphFocusStore } from '@/stores/knowledge-graph-focus'
+import { useKnowledgeDocFocusStore } from '@/stores/knowledge-doc-focus'
 import { useSettings } from '@/composables/useSettings'
 import { useCommandDelivery } from '@/composables/useCommandDelivery'
 import { useSshNavigation } from '@/composables/useSshNavigation'
@@ -426,6 +427,12 @@ function openRemoteManager() {
 const kbFocus = useKnowledgeGraphFocusStore()
 watch(() => kbFocus.navSeq, () => {
   if (activeNavPage.value !== 'knowledge-graph') toggleKnowledgeGraph()
+})
+
+/** 图谱证据里点文档 → 只开知识库页；同上的 toggle 陷阱 */
+const kbDocFocus = useKnowledgeDocFocusStore()
+watch(() => kbDocFocus.navSeq, () => {
+  if (activeNavPage.value !== 'knowledge') toggleKnowledge()
 })
 
 const paletteOpen = ref(false)

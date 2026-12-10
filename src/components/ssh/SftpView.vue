@@ -23,8 +23,6 @@
           @keydown.enter.prevent="showTransferList = !showTransferList"
           @keydown.space.prevent="showTransferList = !showTransferList"
         >
-          <span class="lt-num">{{ queueActiveCount }}</span>
-          <span class="lt-sep" />
           <span class="lt-line">队列 <b>{{ store.queueStats.percent }}%</b></span>
           <span class="lt-bar" :style="{ width: store.queueStats.percent + '%' }" />
         </div>
@@ -35,9 +33,6 @@
           连接远程
         </button>
         <template v-else>
-          <button class="btn" @click="showConnPicker = true">
-            切换
-          </button>
           <button class="btn btn-danger" @click="handleDisconnect">
             断开远程
           </button>
@@ -912,7 +907,7 @@ async function onChmodApply(mode: number): Promise<void> {
   padding: 0 var(--spacing-16);
   /* 结构工具条：走 --canvas-bg 与整页统一 */
   background: var(--canvas-bg);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
 .session-left { display: flex; align-items: center; gap: var(--spacing-8); }
@@ -933,13 +928,11 @@ async function onChmodApply(mode: number): Promise<void> {
   height: 30px; padding: 0 var(--spacing-10); cursor: pointer; user-select: none;
   border: 1px solid var(--border-default); border-radius: var(--radius-md);
   background: var(--bg-input); color: var(--text-secondary);
-  font-family: var(--font-mono); font-size: 0.7692rem; line-height: 1;
+  font-family: var(--font-mono); font-size: 0.7692rem; line-height: var(--line-height-none);
   transition: background var(--transition-fast), border-color var(--transition-fast);
 }
 .live-transfer:hover { background: var(--bg-hover); border-color: var(--accent-primary); }
 .live-transfer.active { border-color: var(--accent-primary); }
-.live-transfer .lt-num { font-family: var(--font-mono); font-size: 0.8462rem; font-weight: 600; color: var(--text-primary); }
-.live-transfer .lt-sep { width: 1px; height: 12px; background: var(--border-default); }
 .live-transfer .lt-line { font-family: var(--font-mono); font-size: 0.7692rem; color: var(--text-tertiary); white-space: nowrap; }
 .live-transfer .lt-line b { color: var(--accent-text); font-weight: 600; }
 .live-transfer .lt-bar {
@@ -967,7 +960,8 @@ async function onChmodApply(mode: number): Promise<void> {
   background: var(--bg-elevated-solid);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
-  width: 420px;
+  /* 弹性宽度：窗口下限 960 不触发，窄窗口/未来放宽下限时不被裁切 */
+  width: min(420px, 92vw);
   max-height: 60vh;
   display: flex;
   flex-direction: column;
@@ -978,12 +972,12 @@ async function onChmodApply(mode: number): Promise<void> {
 .conn-dialog-header {
   display: flex; align-items: center; justify-content: space-between;
   padding: var(--spacing-12) var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   font-size: 1rem; font-weight: 500; color: var(--text-primary);
 }
 .conn-close {
   background: transparent; border: none; color: var(--text-tertiary);
-  font-size: 1.5385rem; cursor: pointer; padding: 0; line-height: 1;
+  font-size: 1.5385rem; cursor: pointer; padding: 0; line-height: var(--line-height-none);
 }
 .conn-close:hover { color: var(--text-primary); }
 .conn-list { padding: var(--spacing-6); overflow-y: auto; }
@@ -1042,7 +1036,8 @@ async function onChmodApply(mode: number): Promise<void> {
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   padding: var(--spacing-20);
-  width: 320px;
+  /* 弹性宽度：窗口下限 960 不触发，窄窗口/未来放宽下限时不被裁切 */
+  width: min(320px, 92vw);
   box-shadow: var(--shadow-lg);
   /* 容器只是初始焦点落点（tabindex=-1），描边交给里面的输入框 */
   outline: none;
@@ -1052,7 +1047,7 @@ async function onChmodApply(mode: number): Promise<void> {
   color: var(--text-primary); margin-bottom: var(--spacing-12);
 }
 .rename-input {
-  width: 100%; height: 32px; padding: 0 var(--spacing-10);
+  width: 100%; height: var(--control-h); padding: 0 var(--spacing-10);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   background: var(--bg-input);

@@ -150,7 +150,7 @@ const fullCreatedTime = computed(() => new Date(props.gateway.createdAt).toLocal
   gap: var(--spacing);
   height: 36px;
   padding: 0 var(--padding);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   cursor: default;
   transition: background var(--transition-fast);
   font-family: var(--font-spec);

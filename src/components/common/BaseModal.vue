@@ -111,7 +111,7 @@ onUnmounted(() => {
   gap: var(--spacing-10);
   min-height: 44px;
   padding: var(--spacing-10) var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 
 .bm-title {
@@ -141,7 +141,7 @@ onUnmounted(() => {
   justify-content: flex-end;
   gap: var(--spacing-8);
   padding: var(--spacing-12) var(--spacing-16);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
 }
 
 @keyframes bm-fade-in {

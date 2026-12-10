@@ -191,7 +191,7 @@ function timeOf(ts: string): string {
   flex-direction: column;
   align-items: center;
   gap: var(--spacing-6);
-  padding: 48px var(--spacing-16);
+  padding: var(--spacing-48) var(--spacing-16);
   text-align: center;
 }
 

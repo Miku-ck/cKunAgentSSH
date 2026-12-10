@@ -106,7 +106,8 @@ onUnmounted(() => {
 }
 
 .nc-dialog {
-  width: 560px;
+  /* 弹性宽度：窗口下限 960 不触发，窄窗口/未来放宽下限时不被裁切 */
+  width: min(560px, 92vw);
   max-height: 88vh;
   display: flex;
   flex-direction: column;
@@ -122,7 +123,7 @@ onUnmounted(() => {
 .nc-head {
   display: flex;
   align-items: center;
-  padding: var(--spacing-16) 18px 0;
+  padding: var(--spacing-16) var(--padding) 0;
   flex-shrink: 0;
 }
 
@@ -138,7 +139,7 @@ onUnmounted(() => {
   background: none;
   color: var(--text-secondary);
   font-size: 1.3077rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
   cursor: pointer;
 }
 
@@ -148,9 +149,9 @@ onUnmounted(() => {
 
 .nc-tabs {
   display: flex;
-  gap: 34px;
+  gap: var(--spacing-32);
   margin-top: var(--spacing-12);
-  padding: 0 18px;
+  padding: 0 var(--padding);
   border-bottom: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
@@ -163,7 +164,7 @@ onUnmounted(() => {
   background: none;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 1.0385rem;
+  font-size: 0.9231rem;
   cursor: pointer;
 }
 

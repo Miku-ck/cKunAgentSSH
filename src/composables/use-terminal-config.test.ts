@@ -1,21 +1,17 @@
 /**
- * 终端 ANSI 色板守卫：8 主题齐全、键完整、对比度达标、dark/light 钉住基线。
+ * 终端 ANSI 色板守卫：4 主题齐全、键完整、对比度达标、dark/light 钉住基线。
  * 色板是「组件局部调色板」豁免（xterm 吃不到 CSS 令牌），本测试是它的核对方。
  * TERMINAL_BG 与 variables.css 各主题 --bg-terminal 对账，那边改了这里必须跟着改。
  */
 import { describe, expect, it } from 'vitest'
 import { contrastRatio } from '@/utils/appearance-tokens'
-import { TERMINAL_THEMES, resolveThemeName, type ResolvedTheme } from './useTerminalConfig'
+import type { Theme } from '@/utils/appearance-tokens'
+import { TERMINAL_THEMES } from './useTerminalConfig'
 
-const TERMINAL_BG: Record<ResolvedTheme, string> = {
+const TERMINAL_BG: Record<Theme, string> = {
   // 全主题统一纯黑（与 variables.css 各主题 --bg-terminal 对账）
   dark: '#000000',
   light: '#000000',
-  'blue-screen': '#000000',
-  forest: '#000000',
-  mint: '#000000',
-  bee: '#000000',
-  coral: '#000000',
   atelier: '#000000',
   liquid: '#000000',
 }
@@ -31,7 +27,7 @@ describe('终端 ANSI 色板', () => {
     expect(Object.keys(TERMINAL_THEMES).sort()).toEqual(Object.keys(TERMINAL_BG).sort())
   })
 
-  it.each(Object.keys(TERMINAL_BG) as ResolvedTheme[])('%s：16 个 ANSI 键 + 前景/光标/选区齐全', (theme) => {
+  it.each(Object.keys(TERMINAL_BG) as Theme[])('%s：16 个 ANSI 键 + 前景/光标/选区齐全', (theme) => {
     const t = TERMINAL_THEMES[theme]
     for (const k of ANSI_KEYS) expect(t[k], k).toMatch(/^#[0-9a-f]{6}$/i)
     expect(t.foreground).toMatch(/^#/)
@@ -39,7 +35,7 @@ describe('终端 ANSI 色板', () => {
     expect(t.selectionBackground).toMatch(/^#/)
   })
 
-  it.each(Object.keys(TERMINAL_BG) as ResolvedTheme[])('%s：前景对终端底 ≥4.5，ANSI 色 ≥2.5（black 除外）', (theme) => {
+  it.each(Object.keys(TERMINAL_BG) as Theme[])('%s：前景对终端底 ≥4.5，ANSI 色 ≥2.5（black 除外）', (theme) => {
     const t = TERMINAL_THEMES[theme]
     const bg = TERMINAL_BG[theme]
     expect(contrastRatio(t.foreground!, bg)).toBeGreaterThanOrEqual(4.5)
@@ -61,11 +57,5 @@ describe('终端 ANSI 色板', () => {
         brightCyan: '#56d4dd', brightWhite: '#f0f6fc',
       })
     }
-  })
-
-  it('resolveThemeName：system 在 node 环境回落 dark，其余原样透传', () => {
-    expect(resolveThemeName('dark')).toBe('dark')
-    expect(resolveThemeName('atelier')).toBe('atelier')
-    expect(['dark', 'light']).toContain(resolveThemeName('system'))
   })
 })

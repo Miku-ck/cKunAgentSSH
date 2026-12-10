@@ -118,7 +118,7 @@ const viewRows = computed(() => layout.value.rows.map(r => ({
   gap: var(--spacing-8);
   height: 24px;
   border-bottom: 1px solid color-mix(in srgb, var(--divider-primary) 70%, transparent);
-  padding-left: calc(var(--glg-lanew) + 10px);
+  padding-left: calc(var(--glg-lanew) + var(--spacing-10));
   min-width: 0;
 }
 .glg-row:hover { background: var(--bg-hover); }
@@ -130,7 +130,7 @@ const viewRows = computed(() => layout.value.rows.map(r => ({
 .glg-mk {
   flex-shrink: 0;
   font-size: 0.7692rem;
-  line-height: 14px;
+  line-height: var(--line-height-snug);
   padding: 0 5px;
   border-radius: var(--radius-lg);
   font-weight: 600;
@@ -146,7 +146,7 @@ const viewRows = computed(() => layout.value.rows.map(r => ({
 .glg-ref {
   flex-shrink: 0;
   font-size: 0.7692rem;
-  line-height: 14px;
+  line-height: var(--line-height-snug);
   padding: 0 5px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
@@ -181,5 +181,4 @@ const viewRows = computed(() => layout.value.rows.map(r => ({
 .glg-c3 { --glg-lane: var(--accent-orange); }
 .glg-c4 { --glg-lane: var(--accent-cyan); }
 
-.mono { font-family: var(--font-mono); }
 </style>

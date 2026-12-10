@@ -356,7 +356,7 @@ function deleteConversation(id: string) {
   max-width: 820px;
   min-height: 100%;
   margin: 0 auto;
-  padding: 32px var(--spacing-24) var(--spacing-16);
+  padding: var(--spacing-32) var(--spacing-24) var(--spacing-16);
   box-sizing: border-box;
 }
 
@@ -375,7 +375,7 @@ function deleteConversation(id: string) {
   font-family: var(--font-display);
   font-size: 1.6923rem;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
   color: var(--text-primary);
   letter-spacing: 0.2px;
 }
@@ -417,7 +417,7 @@ function deleteConversation(id: string) {
 
 .composer-wrap {
   flex: 0 0 auto;
-  padding: var(--spacing-8) var(--spacing-24) 18px;
+  padding: var(--spacing-8) var(--spacing-24) var(--padding);
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -126,7 +126,7 @@ const latestHelp = computed(() =>
   display: flex;
   flex-direction: column;
   gap: var(--spacing-10);
-  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
 }
 
 /* ── 通用卡片骨架 / key-value 行 / 徽章 / 按钮：见 @/styles/approval-card.css ──
@@ -150,7 +150,7 @@ const latestHelp = computed(() =>
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-6);
-  padding: var(--spacing-8) 13px var(--spacing-10);
+  padding: var(--spacing-8) var(--spacing-12) var(--spacing-10);
 }
 .ap-tag {
   font-size: 0.8462rem;

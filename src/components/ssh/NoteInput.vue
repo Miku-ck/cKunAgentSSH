@@ -79,7 +79,7 @@ defineExpose({ focus })
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   transition: border-color var(--transition-fast);
-  height: 32px;
+  height: var(--control-h);
   padding: 0 var(--spacing-8);
 }
 
@@ -89,7 +89,7 @@ defineExpose({ focus })
 
 .note-field {
   flex: 1;
-  height: 28px;
+  height: var(--control-h-sm);
   border: none;
   background: transparent;
   color: var(--text-primary);

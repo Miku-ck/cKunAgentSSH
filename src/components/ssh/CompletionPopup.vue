@@ -167,7 +167,7 @@ defineExpose({
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
 }
 
 .completion-item.active {
