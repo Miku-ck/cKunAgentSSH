@@ -3,7 +3,10 @@
 端点（全部挂在 `/api` 前缀下，由 main.py 的 `include_router(router, prefix="/api")` 决定）：
 
   GET    /knowledge/graph                      角色可见范围内的图谱子图
+  GET    /knowledge/graph/docs                 文档视角子图（节点 = 文档，边 = 共现实体数）
   GET    /knowledge/docs/{doc_id}/entities     本文提到的实体（笺纸内联 chip）
+  GET    /knowledge/docs/{doc_id}/relations    本文实体之间的语义关系（点文档节点 → 查看实体关系）
+  GET    /knowledge/entities/{entity_id}/docs  提及该实体的文档（实体视角「点实体→文档节点」导航）
   GET    /knowledge/entities                   实体列表
   GET    /knowledge/entities/{entity_id}       实体详情（提及 / 关系 / 视角 / 审计）
   PATCH  /knowledge/entities/{entity_id}       改 name / type / aliases
@@ -22,7 +25,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from knowledge import acl, doc_entities, graph_store
+from knowledge import acl, doc_entities, doc_graph, graph_store
 
 router = APIRouter()
 
@@ -57,11 +60,59 @@ def get_knowledge_graph(
     return graph_store.graph(hops=hops, limit=limit, acl_sql=acl_sql, acl_params=acl_params)
 
 
+@router.get("/knowledge/graph/docs")
+def get_knowledge_doc_graph(
+    role_id: Optional[str] = None,
+    limit: int = Query(200, ge=1, le=400),
+    min_shared: int = Query(1, ge=1, le=50),
+):
+    """文档视角子图：节点 = 文档，边 = 共现实体数（**统计相似度，不是语义关系**）。
+
+    与 `/knowledge/graph` 是两套数据、两种线型，不要混着画：这里的边一律虚线 + 「共现 n」。
+    """
+    return doc_graph.doc_graph(role_id=role_id, limit=limit, min_shared=min_shared)
+
+
 @router.get("/knowledge/docs/{doc_id}/entities")
-def get_doc_entities(doc_id: str, limit: int = Query(200, ge=1, le=500)):
-    """本文提到的实体与 surface 写法；merged / rejected 不回。"""
-    rows = doc_entities.doc_entities(doc_id, limit=limit)
+def get_doc_entities(doc_id: str, role_id: Optional[str] = None,
+                     limit: int = Query(200, ge=1, le=500)):
+    """本文提到的实体与 surface 写法；merged / rejected 不回。
+
+    文档对该角色不可见时回空列表（实体名与 surface 写法本身就是文档内容的摘要）。
+    """
+    acl_sql, acl_params = _acl(role_id)
+    rows = doc_entities.doc_entities(doc_id, limit=limit, acl_sql=acl_sql, acl_params=acl_params)
     return {"entities": rows, "count": len(rows)}
+
+
+@router.get("/knowledge/docs/{doc_id}/relations")
+def get_doc_relations(doc_id: str, role_id: Optional[str] = None,
+                      limit: int = Query(200, ge=1, le=500)):
+    """本文实体之间的语义关系（统一图里点文档节点 → 查看实体关系）。
+
+    只回两端都在本文提及过的 active / pending 关系；墓碑实体与驳回关系不回；
+    文档对该角色不可见时回空列表。
+    """
+    acl_sql, acl_params = _acl(role_id)
+    rows = doc_entities.doc_entity_relations(
+        doc_id, limit=limit, acl_sql=acl_sql, acl_params=acl_params,
+    )
+    return {"relations": rows, "count": len(rows)}
+
+
+@router.get("/knowledge/entities/{entity_id}/docs")
+def get_entity_docs(
+    entity_id: str,
+    role_id: Optional[str] = None,
+    # 一次点实体最多补的文档数：前端 MAX_ENTITY_DOCS = 24，路由 cap 留一倍余量。
+    limit: int = Query(24, ge=1, le=100),
+):
+    """提及该实体的可见文档（实体视角「点实体 → 文档节点长进图」的数据源）。
+
+    可见性与 `/knowledge/graph` 同一口径（`acl.visible_docs_clause`）；墓碑或不存在
+    的实体回空列表不回 404 —— 驳回态节点在图上仍可点，导航不该炸。
+    """
+    return doc_graph.entity_docs(entity_id, role_id=role_id, limit=limit)
 
 
 @router.get("/knowledge/entities")
@@ -81,16 +132,26 @@ def list_knowledge_entities(
 
 
 @router.get("/knowledge/entities/{entity_id}")
-def get_knowledge_entity(entity_id: str, limit: int = Query(50, ge=1, le=500)):
+def get_knowledge_entity(entity_id: str, role_id: Optional[str] = None,
+                         limit: int = Query(50, ge=1, le=500)):
+    """实体详情。实体不在该角色可见范围内时回 404（与「不存在」同一个形状，不泄露存在性）。"""
+    acl_sql, acl_params = _acl(role_id)
     entity = graph_store.get_entity(entity_id)
-    if not entity:
+    if not entity or not graph_store.entity_visible(entity_id, acl_sql, acl_params):
         raise HTTPException(status_code=404, detail="实体不存在")
     return {
         "entity": entity,
-        "mentions": graph_store.entity_mentions(entity_id, limit=limit),
-        "relations": graph_store.entity_relations(entity_id),
+        "mentions": graph_store.entity_mentions(
+            entity_id, limit=limit, acl_sql=acl_sql, acl_params=acl_params,
+        ),
+        "relations": graph_store.entity_relations(
+            entity_id, acl_sql=acl_sql, acl_params=acl_params,
+        ),
         "perspectives": graph_store.entity_perspectives(entity_id),
-        "audit": graph_store.list_audit(entity_type="entity", entity_id=entity_id, limit=limit),
+        "audit": graph_store.list_audit(
+            entity_type="entity", entity_id=entity_id, limit=limit,
+            acl_sql=acl_sql, acl_params=acl_params,
+        ),
     }
 
 
@@ -161,10 +222,17 @@ def reject_knowledge_relation(relation_id: str):
 
 
 @router.get("/knowledge/relations/{relation_id}/evidence")
-def get_relation_evidence(relation_id: str, limit: int = Query(50, ge=1, le=500)):
-    if not graph_store.get_relation(relation_id):
+def get_relation_evidence(relation_id: str, role_id: Optional[str] = None,
+                          limit: int = Query(50, ge=1, le=500)):
+    """关系证据。关系不在该角色可见范围内时回 404（与「不存在」同一个形状）。"""
+    acl_sql, acl_params = _acl(role_id)
+    if not graph_store.get_relation(relation_id) or not graph_store.relation_visible(
+        relation_id, acl_sql, acl_params,
+    ):
         raise HTTPException(status_code=404, detail="关系不存在")
-    rows = graph_store.relation_evidence(relation_id, limit=limit)
+    rows = graph_store.relation_evidence(
+        relation_id, limit=limit, acl_sql=acl_sql, acl_params=acl_params,
+    )
     return {"evidence": rows, "count": len(rows)}
 
 
@@ -172,7 +240,13 @@ def get_relation_evidence(relation_id: str, limit: int = Query(50, ge=1, le=500)
 def list_knowledge_audit(
     entity_type: Optional[str] = None,
     entity_id: Optional[str] = None,
+    role_id: Optional[str] = None,
     limit: int = Query(50, ge=1, le=500),
 ):
-    rows = graph_store.list_audit(entity_type=entity_type, entity_id=entity_id, limit=limit)
+    """变更历史。entity / relation / document 类型的行要对象在该角色可见范围内才回。"""
+    acl_sql, acl_params = _acl(role_id)
+    rows = graph_store.list_audit(
+        entity_type=entity_type, entity_id=entity_id, limit=limit,
+        acl_sql=acl_sql, acl_params=acl_params,
+    )
     return {"audit": rows, "count": len(rows)}

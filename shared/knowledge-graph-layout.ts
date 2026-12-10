@@ -17,7 +17,7 @@ export interface KgNode {
   label: string
   /** 权重（度数/重要度）：参与斥力放大，渲染层据此定半径 */
   weight: number
-  /** 角色/分组 id：layerByRole 按它过滤，colorIndex 按它取着色档位 */
+  /** 分组 id（实体类型）：colorIndexByGroup 按它取着色档位 */
   group: string
 }
 
@@ -183,12 +183,17 @@ export function initLayout(
 /**
  * 力导向单步迭代：斥力 + 弹簧 + 中心引力 + 速度阻尼。纯函数，返回新布局。
  * vx/vy 写入的是本步**实际**位移（被 maxStep 截断后的），isSettled 据此判收敛。
+ *
+ * 边数组**原样透传**（不深拷贝）：迭代只改节点坐标，边集在这一轮里不变，而调用方
+ * 每次都是整条换新数组、从不原地改边。深拷贝的话 1200 条边每帧要新分配 1200 个对象，
+ * 还会让「边集没变」这个事实被下游 computed 当成变化重算（见 useKnowledgeGraph 的
+ * connectedIds）。initLayout / cullToViewport 仍然拷贝 —— 它们拿到的是调用方刚建的数组。
  */
 export function stepLayout(layout: KgLayout, opts?: LayoutOptions): KgLayout {
   const o = resolveOptions(opts)
   const src = layout.nodes
   const n = src.length
-  const edges = copyEdges(layout.edges)
+  const edges = layout.edges
   if (n === 0) return { nodes: [], edges, width: layout.width, height: layout.height }
 
   const fx = new Float64Array(n)
@@ -370,36 +375,30 @@ export function cullToViewport(layout: KgLayout, rect: Rect): KgLayout {
 }
 
 /**
- * 角色分层：按 roleIds（节点的 group 取值）过滤节点与边，并给出着色档位索引。
+ * 分组着色档位：按 `groups` 的固定顺序给每个 group 分配一个档位下标，**不过滤任何节点**。
  *
- * colorIndex 取 roleIds 的下标，因此「同 roleId 在多次调用中档位不变」：调用方按
- * 固定顺序传 roleIds，图例配色与图上着色就不会因为本次过滤结果里有没有该角色而漂移。
- * roleIds 里没有节点的角色也会拿到档位 —— 图例常驻，不该随数据忽有忽无。
+ * 调用方按固定顺序传 groups（例如实体类型表），同一 group 在多次调用中档位不变 ——
+ * 着色不会因为本次图里有没有该类型而漂移。`groups` 之外的 group 不进表，渲染层按
+ * 「未登记」处理（落到 0 档），不去猜它该是几档。
+ *
+ * 早期版本叫 `layerByRole`，兼做「按角色过滤 + 着色」。角色筛选下线后过滤已无入口，
+ * 留着只会让人以为图还会按角色少画节点，故拆成只管着色的这一份。
  */
-export function layerByRole(
-  layout: KgLayout,
-  roleIds: readonly string[],
-): KgLayout & { colorIndex: Record<string, number> } {
+export function colorIndexByGroup(groups: readonly string[]): Record<string, number> {
   const colorIndex: Record<string, number> = {}
-  const keep = new Set<string>()
-  roleIds.forEach((id, i) => {
+  groups.forEach((id, i) => {
     if (!(id in colorIndex)) colorIndex[id] = i // 重复 id 保留首次出现的下标
-    keep.add(id)
   })
-  const nodes = layout.nodes.filter(n => keep.has(n.group)).map(n => ({ ...n }))
-  const kept = new Set(nodes.map(n => n.id))
-  const edges = layout.edges
-    .filter(e => kept.has(e.source) && kept.has(e.target))
-    .map(e => ({ ...e }))
-  return { nodes, edges, width: layout.width, height: layout.height, colorIndex }
+  return colorIndex
 }
 
-/** 拖拽用：把节点钉到指定坐标（pinned=true，之后的迭代不再移动它）。节点不存在时原样返回。 */
+/** 拖拽用：把节点钉到指定坐标（pinned=true，之后的迭代不再移动它）。节点不存在时原样返回。
+ * 边集不动，原样透传（同 stepLayout：拖拽每帧都调，深拷贝 1200 条边是纯浪费）。 */
 export function pinNode(layout: KgLayout, nodeId: string, x: number, y: number): KgLayout {
   const nx = Number.isFinite(x) ? x : 0
   const ny = Number.isFinite(y) ? y : 0
   const nodes = layout.nodes.map(n => (
     n.id === nodeId ? { ...n, x: nx, y: ny, vx: 0, vy: 0, pinned: true } : { ...n }
   ))
-  return { nodes, edges: copyEdges(layout.edges), width: layout.width, height: layout.height }
+  return { nodes, edges: layout.edges, width: layout.width, height: layout.height }
 }

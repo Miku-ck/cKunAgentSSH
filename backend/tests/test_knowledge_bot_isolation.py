@@ -163,7 +163,7 @@ def test_chat_service_inserts_knowledge_note_next_to_memory_note():
 
 
 def _enable_knowledge(persona_id: str) -> None:
-    """直接开列（update_bot_persona 的白名单不含该列，写侧由后续路由阶段补）。"""
+    """直接开列（绕开 HTTP，只为测注入侧的读行为）。"""
     import database as db
 
     conn = db._get_conn()
@@ -174,6 +174,19 @@ def _enable_knowledge(persona_id: str) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+def test_knowledge_enabled_is_writable_through_update_bot_persona(base_db):
+    """开关必须有写路径：只有列没有写入口，等于功能永远打不开。"""
+    import database as db
+
+    persona = db.create_bot_persona(name="晚风")
+    assert int(persona["knowledge_enabled"]) == 0
+
+    on = db.update_bot_persona(persona["id"], knowledge_enabled=True)
+    assert int(on["knowledge_enabled"]) == 1
+    off = db.update_bot_persona(persona["id"], knowledge_enabled=False)
+    assert int(off["knowledge_enabled"]) == 0
 
 
 def test_migration_adds_knowledge_enabled_column(base_db):

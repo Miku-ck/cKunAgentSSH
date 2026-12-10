@@ -10,6 +10,27 @@ import { request } from './base'
 
 export type KgStatus = 'active' | 'pending' | 'merged' | 'rejected'
 
+/**
+ * 实体类型取值域 —— 必须与后端 `knowledge/graph_store.py` 的 `ENTITY_TYPES` 同序同值：
+ * 着色档位按这个顺序取，顺序变了图上的颜色就会整体错位，而不会有任何报错。
+ */
+export const KG_ENTITY_TYPES = [
+  'person', 'org', 'product', 'host', 'concept', 'command', 'config',
+] as const
+
+export type KgEntityType = (typeof KG_ENTITY_TYPES)[number]
+
+/** 实体类型中文名（展示用）；取值域外的脏类型由渲染层原样显示，不冒充认识它 */
+export const KG_TYPE_LABEL: Record<string, string> = {
+  person: '人物',
+  org: '组织',
+  product: '产品',
+  host: '主机',
+  concept: '概念',
+  command: '命令',
+  config: '配置',
+}
+
 export interface KgEntity {
   id: string
   name: string
@@ -47,6 +68,8 @@ export interface KgMention {
   surface: string
   offset: number
   doc_id: string
+  /** 文档标题；kb_mentions.doc_id 为空或文档已删时后端回 null */
+  doc_title: string | null
   heading: string
   char_start: number
   char_end: number
@@ -60,6 +83,8 @@ export interface KgPerspective {
 }
 
 export interface KgAuditEntry {
+  entity_type: string
+  entity_id: string
   action: string
   actor: string
   reason: string
@@ -94,6 +119,42 @@ export interface KgRole {
   knowledge_scope: string
 }
 
+/** 文档视角的节点：一篇文档 */
+export interface KgDocNode {
+  id: string
+  title: string
+  chunk_count: number
+  entity_count: number
+  folder_id: string
+  folder_name: string
+  updated_at: string
+}
+
+/** 文档视角的边：两篇文档共现了多少个实体（统计相似度，不是语义关系） */
+export interface KgDocLink {
+  src: string
+  dst: string
+  shared_entities: number
+  shared_names: string[]
+}
+
+export interface KgDocGraphResult {
+  documents: KgDocNode[]
+  links: KgDocLink[]
+  truncated: boolean
+}
+
+/** 提及某实体的文档（点实体节点 → 追加文档节点的数据源）；行形状与文档视角一致 */
+export interface KgEntityDocsResult {
+  documents: KgDocNode[]
+}
+
+/** 本文实体之间的语义关系（点文档节点 → 查看实体关系） */
+export interface KgDocRelationsResult {
+  relations: KgRelation[]
+  count: number
+}
+
 export interface KgRoleList {
   roles: KgRole[]
 }
@@ -124,12 +185,26 @@ export const knowledgeGraphApi = {
   entities: (params: { role_id?: string; q?: string; status?: KgStatus; limit?: number } = {}) =>
     request<KgEntityListResult>(`/knowledge/entities${qs(params)}`),
 
-  /** 本文提到的实体（笺纸内联 chip 的数据源；墓碑实体不回） */
-  docEntities: (docId: string) =>
-    request<KgDocEntitiesResult>(`/knowledge/docs/${seg(docId)}/entities`),
+  /** 文档视角子图：节点 = 文档，边 = 共现实体数（虚线，标「共现 n」） */
+  docGraph: (params: { role_id?: string; limit?: number; min_shared?: number } = {}) =>
+    request<KgDocGraphResult>(`/knowledge/graph/docs${qs(params)}`),
 
-  /** 实体详情：证据 / 关系 / 各角色视角 / 审计 */
-  entity: (id: string) => request<KgEntityDetail>(`/knowledge/entities/${seg(id)}`),
+  /** 本文提到的实体（笺纸内联 chip 与点文档节点展开的数据源；墓碑实体不回）。
+   * 文档对该角色不可见时后端回空列表 —— 实体名与 surface 写法本身就是文档内容的摘要。 */
+  docEntities: (docId: string, params: { role_id?: string; limit?: number } = {}) =>
+    request<KgDocEntitiesResult>(`/knowledge/docs/${seg(docId)}/entities${qs(params)}`),
+
+  /** 本文实体之间的语义关系（点文档节点 → 查看实体关系；两端都在本文提及才回） */
+  docRelations: (docId: string, roleId?: string) =>
+    request<KgDocRelationsResult>(`/knowledge/docs/${seg(docId)}/relations${qs({ role_id: roleId })}`),
+
+  /** 提及该实体的可见文档（点实体节点后追加文档节点用；墓碑实体回空列表） */
+  entityDocs: (id: string, params: { role_id?: string; limit?: number } = {}) =>
+    request<KgEntityDocsResult>(`/knowledge/entities/${seg(id)}/docs${qs(params)}`),
+
+  /** 实体详情：证据 / 关系 / 各角色视角 / 审计；实体在该角色可见范围外时后端回 404 */
+  entity: (id: string, roleId?: string) =>
+    request<KgEntityDetail>(`/knowledge/entities/${seg(id)}${qs({ role_id: roleId })}`),
 
   updateEntity: (id: string, patch: KgEntityPatch) =>
     request<unknown>(`/knowledge/entities/${seg(id)}`, {

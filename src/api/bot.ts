@@ -39,6 +39,8 @@ export interface BotPersona {
   group_mode?: BotGroupMode
   /** 群回复要不要 @ 提问者：1 = 照旧 @（被动回复）。旧记录缺字段同样按照旧 @ 读。 */
   mention_sender?: number
+  /** 知识库注入开关：1 = 回复前先查知识库。旧记录缺字段按关读。 */
+  knowledge_enabled?: number
   /** 人格内核扩展四件套：可选 —— 旧人格记录里没有这四列，后端也按缺省读。 */
   likes_landmines?: string
   memory_directive?: string
@@ -67,6 +69,8 @@ export interface BotPersonaPayload {
   group_mode: BotGroupMode
   /** 群回复要不要 @ 提问者（关掉后这句改走不带 msg_id 的主动消息）。 */
   mention_sender: boolean
+  /** 知识库注入开关（默认关；打开后回复前先查知识库）。 */
+  knowledge_enabled: boolean
   /** 人格内核扩展四件套：可选 —— 局部更新时不必带全。 */
   likes_landmines?: string
   memory_directive?: string

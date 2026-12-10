@@ -108,6 +108,8 @@ class PersonaRequest(_PersonaValidationMixin, BaseModel):
     group_mode: Literal["mention_only", "ambient", "proactive"] = "mention_only"
     # 群回复要不要 @ 提问者：默认开（维持现有观感），关掉才换发送通道。
     mention_sender: bool = True
+    # 知识库注入开关：新建默认关，用户得自己决定要不要让她读知识库
+    knowledge_enabled: bool = False
 
     _check_avatar = field_validator("avatar")(_validate_avatar)
 
@@ -136,6 +138,8 @@ class PersonaUpdateRequest(_PersonaValidationMixin, BaseModel):
     group_mode: Optional[Literal["mention_only", "ambient", "proactive"]] = None
     # 群回复要不要 @ 提问者
     mention_sender: Optional[bool] = None
+    # 知识库注入开关：默认关（升级不得悄悄打开），打开后回复前先查知识库
+    knowledge_enabled: Optional[bool] = None
 
     _check_avatar = field_validator("avatar")(_validate_avatar)
 

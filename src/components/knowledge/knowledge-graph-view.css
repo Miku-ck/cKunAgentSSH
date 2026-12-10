@@ -1,0 +1,258 @@
+/**
+ * KnowledgeGraphView 的 scoped 样式 —— 从 .vue 抽出（2026-12-08，行数门禁）。
+ * `<style scoped src>` 外链：scoped 属性照常生效，与 SshView/GitReposPanel 同一范式。
+ * scrim 守卫（scrim.guards.test.ts）按全仓 walk 扫描，.css 也在覆盖范围内，本文件不得出现 backdrop-filter。
+ */
+.kgv {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  /* 画布底：--bg-base 上叠彩色星云，全部由强调色 color-mix 派生（不新增背景层级，主题自动适配） */
+  background:
+    radial-gradient(circle at 16% 84%, color-mix(in srgb, var(--accent-orange) 22%, transparent), transparent 46%),
+    radial-gradient(circle at 82% 10%, color-mix(in srgb, var(--accent-purple) 20%, transparent), transparent 52%),
+    radial-gradient(circle at 58% 62%, color-mix(in srgb, var(--accent-cyan) 16%, transparent), transparent 50%),
+    radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--accent-red) 14%, transparent), transparent 44%),
+    radial-gradient(circle at 90% 72%, color-mix(in srgb, var(--accent-yellow) 14%, transparent), transparent 46%),
+    var(--bg-base);
+}
+
+.kgv-stage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  position: relative;
+}
+
+.kgv-svg {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.kgv-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kgv-empty-text {
+  margin: 0;
+  font-size: 0.9231rem;
+  color: var(--text-tertiary);
+}
+
+.kgv-edge {
+  stroke: color-mix(in srgb, var(--text-secondary) 30%, transparent);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.kgv-edge.is-weak {
+  stroke-dasharray: 4 3;
+}
+
+/* 从属边（文件夹→文档）：纯结构关系，弱化到几乎隐形的细实线，不与共现/提及抢注意力 */
+.kgv-edge.is-contain {
+  stroke: color-mix(in srgb, var(--text-secondary) 14%, transparent);
+}
+
+/* 共现边：虚线是硬要求 —— 它是统计相似度，不是模型抽取的语义关系 */
+.kgv-edge.is-cooc {
+  stroke-dasharray: 5 4;
+}
+
+/* 「提及」边：点线 + 「提及」标签，第三种线型 —— 既不是语义关系，
+   也不是共现统计，是「这篇笔记提到了这个实体」的导航通路 */
+.kgv-edge.is-mention {
+  stroke: var(--accent-yellow);
+  stroke-dasharray: 2 4;
+}
+
+.kgv-edge-label {
+  fill: var(--text-tertiary);
+  font-size: calc(0.7692rem * var(--kg-zoom, 1));
+  /* 显示设置的「文本透明度」档：100% = 1（现状），变量由 svg style 下发 */
+  opacity: var(--kg-text-opacity, 1);
+  paint-order: stroke fill;
+  stroke: color-mix(in srgb, var(--bg-elevated) 85%, transparent);
+  stroke-width: calc(5px * var(--kg-zoom, 1));
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.kgv-edge.is-hl {
+  stroke: var(--accent-primary);
+}
+
+.kgv-edge.is-gone {
+  stroke: var(--border-subtle);
+}
+
+.kgv-edge.is-dim {
+  opacity: 0.28;
+}
+
+.kgv-node {
+  cursor: pointer;
+}
+
+/* 光晕呼吸：纯装饰动效，全局动画开关（data-animation / prefers-reduced-motion）兜底 */
+@keyframes kgv-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* 三层节点：光晕 → 主球 → 高光芯；不用 SVG filter（GPU 全禁），同心圆叠出光感 */
+.kgv-halo {
+  fill: color-mix(in srgb, var(--kg-role) 18%, transparent);
+  pointer-events: none;
+  animation: kgv-breathe 4s ease-in-out infinite;
+  /* SVG 的 transform 默认以 viewBox 为参考框，不锁 fill-box 的话选中态 scale 会让光晕飞离节点 */
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.kgv-body {
+  fill: color-mix(in srgb, var(--kg-role) 62%, transparent);
+}
+
+.kgv-core {
+  fill: var(--kg-role);
+  pointer-events: none;
+}
+
+.kgv-node.is-weak .kgv-body {
+  fill: color-mix(in srgb, var(--kg-role) 22%, transparent);
+}
+
+.kgv-node.is-weak .kgv-halo {
+  fill: none;
+  stroke: color-mix(in srgb, var(--kg-role) 45%, transparent);
+  stroke-dasharray: 3 2;
+}
+
+.kgv-node.is-selected .kgv-halo {
+  fill: color-mix(in srgb, var(--kg-role) 34%, transparent);
+  transform: scale(1.3);
+  animation: none;
+}
+
+.kgv-node.is-selected .kgv-body {
+  fill: var(--kg-role);
+}
+
+.kgv-node.is-selected .kgv-core {
+  fill: color-mix(in srgb, var(--bg-elevated) 70%, var(--kg-role));
+}
+
+.kgv-node.is-gone .kgv-halo {
+  fill: none;
+  animation: none;
+}
+
+.kgv-node.is-gone .kgv-body {
+  fill: transparent;
+  stroke: var(--text-tertiary);
+  stroke-width: 1.5;
+}
+
+.kgv-node.is-gone .kgv-core {
+  fill: var(--text-tertiary);
+}
+
+.kgv-node.is-dim {
+  opacity: 0.32;
+}
+
+/* 筛选未命中档：比选中降透明更弱（0.18），不删节点、布局不跳 —— 在 .is-dim 之后声明，同落时取更弱值 */
+.kgv-node.is-filtered {
+  opacity: 0.18;
+}
+
+.kgv-edge.is-filtered {
+  opacity: 0.18;
+}
+
+/* 笔记节点：青色虚线描边环，与实心球的实体节点区分开；
+   与中性档 .kg-cx 落同一元素时这里特异性更高，青色必胜出 */
+.kgv-node.is-docnode {
+  --kg-role: var(--accent-cyan);
+}
+
+/* 文件夹节点：知识库身份朱红 + 实线环，与笔记的青色虚线环、实体的实心球三方互异 */
+.kgv-node.is-foldernode {
+  --kg-role: var(--kb-zhu);
+}
+
+.kgv-node.is-foldernode .kgv-body {
+  fill: color-mix(in srgb, var(--kg-role) 20%, transparent);
+  stroke: var(--kg-role);
+  stroke-width: 2;
+}
+
+.kgv-node.is-docnode .kgv-body {
+  fill: color-mix(in srgb, var(--kg-role) 28%, transparent);
+  stroke: var(--kg-role);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+}
+
+.kgv-node.is-docnode .kgv-core {
+  fill: var(--kg-role);
+}
+
+.kgv-node.is-docnode.is-selected .kgv-halo {
+  fill: color-mix(in srgb, var(--kg-role) 34%, transparent);
+}
+
+.kgv-node text {
+  fill: var(--text-primary);
+  font-size: calc(0.8462rem * var(--kg-zoom, 1));
+  /* 与边标签同吃「文本透明度」档：100% = 现状 */
+  opacity: var(--kg-text-opacity, 1);
+  /* 胶囊底衬：粗描边垫到文字下层（同 FileTypeIcon 的 paint-order 手法），免测文字宽画 rect */
+  paint-order: stroke fill;
+  stroke: color-mix(in srgb, var(--bg-elevated) 85%, transparent);
+  stroke-width: calc(6px * var(--kg-zoom, 1));
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* 类型着色档：只声明局部令牌，节点与图例都读 var(--kg-role) */
+.kg-c0 { --kg-role: var(--accent-primary); }
+.kg-c1 { --kg-role: var(--accent-purple); }
+.kg-c2 { --kg-role: var(--accent-green); }
+.kg-c3 { --kg-role: var(--accent-orange); }
+.kg-c4 { --kg-role: var(--accent-cyan); }
+.kg-c5 { --kg-role: var(--accent-yellow); }
+.kg-c6 { --kg-role: var(--accent-indigo); }
+/* 取值域外的脏类型：中性档，不冒充任何一类 */
+.kg-cx { --kg-role: var(--text-tertiary); }
+/* 统一图的笔记节点档：青色，与 is-docnode 的 --kg-role 一致 */
+.kg-doc { --kg-role: var(--accent-cyan); }
+/* 文件夹节点档：朱红，与 is-foldernode 的 --kg-role 一致 */
+.kg-folder { --kg-role: var(--kb-zhu); }
+
+/* 入场动画（页头「播放」触发的一次性演出）：节点按渲染序逐个浮现，边与边标签
+   随后整体淡入。只动 opacity（GPU 全禁约束下的廉价动效，不触发布局）；
+   全局动画开关与 prefers-reduced-motion 由 global.css 的 [data-animation="false"]
+   兜底关停，这里不用重复处理。--kg-i 恒挂在节点上，动画只在 is-playing 期间生效。 */
+@keyframes kgv-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.kgv-svg.is-playing .kgv-node {
+  animation: kgv-enter 0.35s ease-out backwards;
+  animation-delay: calc(var(--kg-i, 0) * var(--kg-stagger, 8ms));
+}
+
+.kgv-svg.is-playing .kgv-edge,
+.kgv-svg.is-playing .kgv-edge-label {
+  animation: kgv-enter 0.3s ease-out backwards;
+  animation-delay: calc(var(--kg-nodes, 0) * var(--kg-stagger, 8ms));
+}

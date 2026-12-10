@@ -11,8 +11,10 @@
 
 ACL：所有涉及文档可见性的查询都留 `acl_sql` / `acl_params` 形参（Phase 4 的
 knowledge/acl.py 会往里塞 SQL 片段），默认空串 = 不加约束。
+
+队列（kb_jobs）已拆到 jobs_store.py，本模块原样 re-export —— 入口仍是
+`store.enqueue_job` 等，不因为拆文件多出一个调用点。
 """
-import json
 import logging
 import math
 import sqlite3
@@ -340,6 +342,25 @@ def get_chunks(
         conn.close()
 
 
+def sample_extracted_chunks(exclude_doc_id: str, limit: int = 300) -> "list[tuple[str, str]]":
+    """取一批**已抽取**的其它文档切片作候选统计背景，返回 [(chunk_id, content)]。
+
+    只取 `extracted_at` 非空的：还没抽取的切片将来会作为正文语料自己进来，现在算进
+    背景等于把同一份文本数两遍。排序按 (doc_id, ord, id) 固定，保证同一库状态下取到
+    同一批背景 —— 候选切批的 offset 续跑依赖这个确定性。
+    """
+    conn = _conn()
+    try:
+        rows = conn.execute(
+            "SELECT id, content FROM kb_chunks WHERE extracted_at IS NOT NULL "
+            "AND doc_id != ? ORDER BY doc_id, ord, id LIMIT ?",
+            (exclude_doc_id or "", max(1, int(limit))),
+        ).fetchall()
+        return [(r["id"], r["content"] or "") for r in rows]
+    finally:
+        conn.close()
+
+
 def mark_chunks_extracted(ids: "list[str]") -> int:
     """标记切片已完成图谱抽取（extracted_at 落时间戳，抽取管线据此跳过）。"""
     if not ids:
@@ -500,6 +521,37 @@ def set_chunk_embedding(chunk_id: str, blob: bytes, src: str = "") -> bool:
         conn.close()
 
 
+def clear_stale_embeddings(dim: int) -> "list[str]":
+    """维度漂移后作废旧向量，返回受影响的 doc_id（调用方据此重排向量化）。
+
+    换 embedding 模型后旧向量两头不讨好：余弦只在等长时才有意义（vec_search 的扫描
+    兜底已按长度跳过），而 has_embedding=1 又让重试逻辑以为它已向量化 —— 不作废就
+    永远停在「检索召回不到、也不会被重算」。float32 LE 编码下 dim 维 = dim*4 字节。
+    """
+    if dim <= 0:
+        return []
+    conn = _conn()
+    try:
+        stale = conn.execute(
+            "SELECT id, doc_id FROM kb_chunks "
+            "WHERE embedding IS NOT NULL AND length(embedding) != ?",
+            (dim * 4,),
+        ).fetchall()
+        if not stale:
+            return []
+        for row in stale:
+            _kvec.vec_delete(conn, row["id"])
+        conn.execute(
+            "UPDATE kb_chunks SET embedding = NULL, embedding_src = '' "
+            "WHERE embedding IS NOT NULL AND length(embedding) != ?",
+            (dim * 4,),
+        )
+        conn.commit()
+        return sorted({row["doc_id"] for row in stale})
+    finally:
+        conn.close()
+
+
 def _cosine(a: "list[float]", b: "list[float]") -> float:
     dot = sum(x * y for x, y in zip(a, b))
     na = math.sqrt(sum(x * x for x in a))
@@ -568,125 +620,16 @@ def vec_search(
 
 
 # ── 队列 ──
-
-
-def enqueue_job(
-    kind: str,
-    doc_id: "str | None" = None,
-    payload: "dict[str, Any] | None" = None,
-    priority: int = 5,
-) -> str:
-    """投递知识库后台任务（嵌入 / 抽取 / 重建索引…），返回 job id。"""
-    jid = f"kj-{_new_id()}"
-    conn = _conn()
-    try:
-        conn.execute(
-            "INSERT INTO kb_jobs (id, kind, doc_id, payload, priority, created_at) "
-            "VALUES (?,?,?,?,?,?)",
-            (
-                jid, kind, doc_id,
-                json.dumps(payload or {}, ensure_ascii=False),
-                priority, _now(),
-            ),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-    return jid
-
-
-def next_jobs(limit: int = 20) -> "list[dict[str, Any]]":
-    """取可执行任务：pending、未超重试上限、且已过退避时间（next_run_at 空或已到期）。"""
-    conn = _conn()
-    try:
-        rows = conn.execute(
-            "SELECT * FROM kb_jobs WHERE status = 'pending' "
-            "AND attempts < max_attempts "
-            "AND (next_run_at IS NULL OR next_run_at <= datetime('now')) "
-            "ORDER BY priority, created_at, id LIMIT ?",
-            (limit,),
-        ).fetchall()
-        return [dict(r) for r in rows]
-    finally:
-        conn.close()
-
-
-def finish_job(job_id: str) -> bool:
-    conn = _conn()
-    try:
-        cur = conn.execute(
-            "UPDATE kb_jobs SET status = 'done', finished_at = ?, next_run_at = NULL "
-            "WHERE id = ?",
-            (_now(), job_id),
-        )
-        conn.commit()
-        return cur.rowcount > 0
-    finally:
-        conn.close()
-
-
-def fail_job(job_id: str, error: str) -> None:
-    """失败一次：attempts+1，指数退避 next_run_at = now + 30s * 2**attempts；
-    attempts 达到 max_attempts 时转 failed（不再被 next_jobs 取到）。
-
-    退避基数取**自增后**的 attempts：第一次失败等 60s、第二次 120s、第三次 240s。
-    """
-    conn = _conn()
-    try:
-        row = conn.execute(
-            "SELECT attempts, max_attempts FROM kb_jobs WHERE id = ?", (job_id,)
-        ).fetchone()
-        if row is None:
-            return
-        attempts = int(row["attempts"]) + 1
-        if attempts >= int(row["max_attempts"]):
-            conn.execute(
-                "UPDATE kb_jobs SET attempts = ?, status = 'failed', last_error = ?, "
-                "next_run_at = NULL, finished_at = ? WHERE id = ?",
-                (attempts, error[:500], _now(), job_id),
-            )
-        else:
-            delay = 30 * (2 ** attempts)
-            conn.execute(
-                "UPDATE kb_jobs SET attempts = ?, status = 'pending', last_error = ?, "
-                "next_run_at = datetime('now', ?) WHERE id = ?",
-                (attempts, error[:500], f"+{delay} seconds", job_id),
-            )
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def retry_job(job_id: str) -> bool:
-    """仅 failed 可重试（重置 attempts / 退避时间）；其他状态返回 False。"""
-    conn = _conn()
-    try:
-        cur = conn.execute(
-            "UPDATE kb_jobs SET status = 'pending', attempts = 0, next_run_at = NULL, "
-            "finished_at = NULL WHERE id = ? AND status = 'failed'",
-            (job_id,),
-        )
-        conn.commit()
-        return cur.rowcount > 0
-    finally:
-        conn.close()
-
-
-def list_jobs(status: "str | None" = None, limit: int = 50) -> "list[dict[str, Any]]":
-    conn = _conn()
-    try:
-        if status:
-            rows = conn.execute(
-                "SELECT * FROM kb_jobs WHERE status = ? ORDER BY created_at DESC, id LIMIT ?",
-                (status, limit),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT * FROM kb_jobs ORDER BY created_at DESC, id LIMIT ?", (limit,)
-            ).fetchall()
-        return [dict(r) for r in rows]
-    finally:
-        conn.close()
+# 队列六动作已拆到 jobs_store.py（单表单域）。这里原样 re-export，
+# 调用方仍写 store.enqueue_job / store.next_jobs / …，不引入第二个入口。
+from .jobs_store import (  # noqa: F401
+    enqueue_job,
+    fail_job,
+    finish_job,
+    list_jobs,
+    next_jobs,
+    retry_job,
+)
 
 
 # ── 审计 ──

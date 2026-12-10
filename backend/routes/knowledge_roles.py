@@ -140,6 +140,19 @@ def put_role_docs(role_id: str, req: RoleDocsRequest):
     return {"ok": True}
 
 
+@router.get("/knowledge/profile")
+def list_knowledge_profile(
+    kind: Optional[str] = None,
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+):
+    """用户画像列表（pinned 优先，其次 score 降序）。前端 `knowledgeApi.getProfile` 一直在调
+    这个端点 —— 只有 PATCH 而没有 GET 时，画像页永远是空的。
+    """
+    items = style_learner.list_profile(kind=kind, limit=limit, offset=offset)
+    return {"items": items, "count": len(items)}
+
+
 @router.patch("/knowledge/profile/{item_id}")
 def patch_knowledge_profile(item_id: str, req: ProfilePatchRequest):
     """用户显式改 value / 置顶（pinned 是唯一允许覆盖画像项的入口）。"""

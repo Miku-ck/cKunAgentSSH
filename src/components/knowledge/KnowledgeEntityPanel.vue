@@ -60,7 +60,13 @@
                   <ul class="kep-list">
                     <li v-for="(m, i) in shownMentions" :key="`${m.chunk_id}:${i}`" class="kep-row">
                       <span class="kep-main">{{ m.surface }}</span>
-                      <span class="kep-sub">{{ m.heading || m.doc_id }} · 第 {{ m.char_start }}–{{ m.char_end }} 字</span>
+                      <span class="kep-sub">{{ mentionWhere(m) }}</span>
+                      <button
+                        v-if="m.doc_id"
+                        type="button"
+                        class="kep-link"
+                        @click="openDoc(m.doc_id)"
+                      >打开笔记</button>
                     </li>
                   </ul>
                   <p v-if="mentions.length > shownMentions.length" class="kep-hint">
@@ -195,6 +201,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useModalFocusTrap } from '../../composables/useModalFocusTrap'
 import { useConfirm } from '../../composables/useConfirm'
 import { useToastStore } from '@/stores/toast'
+import { useKnowledgeDocFocusStore } from '@/stores/knowledge-doc-focus'
 import { toFriendlyMessage } from '@/api/base'
 import { logWarn } from '@/utils/logger'
 import {
@@ -207,6 +214,7 @@ import {
   type KgRole,
   type KgStatus,
 } from '@/api/knowledge-graph'
+import { collectByRole, unionById, unionByKey } from '../../../shared/knowledge-graph-roles'
 
 const props = defineProps<{ entityId: string; nameOf?: (id: string) => string }>()
 const emit = defineEmits<{ close: []; changed: []; navigate: [id: string]; renamed: [entity: KgEntity] }>()
@@ -240,6 +248,7 @@ const roles = ref<KgRole[]>([])
 const perspDraft = ref({ role_id: '', stance: '' })
 
 const toast = useToastStore()
+const docFocus = useKnowledgeDocFocusStore()
 const { confirm } = useConfirm()
 const { activate, deactivate, suspend, resume } = useModalFocusTrap(dialogRef, { initialFocus: '.kep-close' })
 
@@ -253,6 +262,21 @@ const otherEnd = (r: KgRelation) => (r.src_id === props.entityId ? r.dst_id : r.
 const pct = (v: number) => `${Math.round((Number.isFinite(v) ? v : 0) * 100)}%`
 const num = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : '—')
 
+/** 证据的出处行：文档标题优先，其次切片小标题，最后才退回内部 id。 */
+function mentionWhere(m: KgMention): string {
+  const doc = m.doc_title || m.doc_id || '未知文档'
+  const parts = [doc]
+  if (m.heading) parts.push(m.heading)
+  parts.push(`第 ${m.char_start}–${m.char_end} 字`)
+  return parts.join(' · ')
+}
+
+/** 跳到笺纸看原文：先关面板（它是 Teleport 到 body 的，切页后仍会盖在新页上）。 */
+function openDoc(docId: string) {
+  docFocus.focus(docId)
+  requestClose()
+}
+
 async function fetchDetail() {
   loading.value = true
   error.value = ''
@@ -262,12 +286,17 @@ async function fetchDetail() {
   mergeError.value = ''
   perspDraft.value = { role_id: '', stance: '' }
   try {
-    const res = await knowledgeGraphApi.entity(props.entityId)
-    entity.value = res.entity
-    mentions.value = res.mentions ?? []
-    relations.value = res.relations ?? []
-    perspectives.value = res.perspectives ?? []
-    audit.value = res.audit ?? []
+    await loadRoles()
+    const parts = await collectByRole(roles.value.map(r => r.id), roleId =>
+      knowledgeGraphApi.entity(props.entityId, roleId))
+    const first = parts[0]
+    entity.value = first.entity
+    mentions.value = unionByKey(parts.map(p => p.mentions ?? []),
+      m => `${m.chunk_id}:${m.offset}:${m.surface}`)
+    relations.value = unionById(parts.map(p => p.relations ?? []))
+    perspectives.value = first.perspectives ?? []
+    audit.value = unionByKey(parts.map(p => p.audit ?? []),
+      a => `${a.entity_id}:${a.action}:${a.created_at}:${a.reason}`)
   } catch (e) {
     entity.value = null
     error.value = toFriendlyMessage(e, '实体详情加载失败')
@@ -487,7 +516,7 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--spacing-8);
   padding: var(--spacing-12) var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 
 .kep-title {
@@ -515,7 +544,7 @@ onUnmounted(() => {
   color: var(--text-secondary);
   cursor: pointer;
   font-size: 1.3846rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
 }
 
 .kep-close:hover {
@@ -526,7 +555,7 @@ onUnmounted(() => {
 .kep-tag {
   flex: 0 0 auto;
   font-size: 0.7692rem;
-  line-height: 16px;
+  line-height: var(--line-height-relaxed);
   padding: 0 var(--spacing-6);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
@@ -618,7 +647,7 @@ onUnmounted(() => {
 .kep-input {
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: var(--control-h-sm);
   padding: 0 var(--spacing-8);
   border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
@@ -645,7 +674,7 @@ onUnmounted(() => {
 .kep-chip {
   font-size: 0.8462rem;
   padding: 0 var(--spacing-8);
-  line-height: 20px;
+  line-height: var(--line-height-pill);
   border-radius: var(--radius-pill);
   background: var(--bg-input);
   color: var(--text-secondary);
@@ -663,7 +692,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: var(--spacing-8);
   padding: var(--spacing-6) 0;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   font-size: 0.9231rem;
 }
 
@@ -707,7 +736,7 @@ onUnmounted(() => {
   justify-content: flex-end;
   gap: var(--spacing-8);
   padding: var(--spacing-12) var(--spacing-16);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
   background: color-mix(in srgb, var(--bg-base) 20%, transparent);
 }
 

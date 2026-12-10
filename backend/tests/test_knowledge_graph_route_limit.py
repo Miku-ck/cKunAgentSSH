@@ -17,9 +17,10 @@ from fastapi.testclient import TestClient
 
 from routes.knowledge_graph import router as knowledge_graph_router
 
-# 前端 src/composables/useKnowledgeGraph.ts 的 KG_MAX_NODES。改任一侧都要同步另一侧，
-# 这个常量就是两侧的锚点。
+# 前端 src/composables/useKnowledgeGraph.ts 的两个上限。改任一侧都要同步另一侧，
+# 这两个常量就是两侧的锚点。
 FRONTEND_MAX_NODES = 600
+FRONTEND_MAX_DOCS = 400
 
 
 @pytest.fixture
@@ -31,6 +32,10 @@ def client():
 
 def _status(client, **params) -> int:
     return client.get("/api/knowledge/graph", params=params).status_code
+
+
+def _doc_status(client, **params) -> int:
+    return client.get("/api/knowledge/graph/docs", params=params).status_code
 
 
 # ── 1. limit 上限必须容纳前端渲染上限 ────────────────────────────────────────
@@ -58,6 +63,24 @@ def test_graph_limit_cap_is_not_the_list_pagination_cap(client):
 
     src = inspect.getsource(knowledge_graph.get_knowledge_graph)
     assert "le=1000" in src, "图谱端点上限被改回了列表分页档，会重新触发 422"
+
+
+def test_doc_graph_accepts_frontend_render_cap(client):
+    """文档视角不能复用实体图上限：它的路由 cap 是 400，前端必须按 400 传。"""
+    assert _doc_status(client, limit=FRONTEND_MAX_DOCS) != 422
+    assert _doc_status(client, limit=FRONTEND_MAX_NODES) == 422
+
+
+def test_doc_graph_route_cap_matches_internal_doc_cap(client):
+    """路由 cap 与 doc_graph.MAX_DOCS 同档：放大到 1000 也只回 400 篇，没意义。"""
+    import inspect
+
+    from knowledge import doc_graph as doc_graph_mod
+    from routes import knowledge_graph
+
+    src = inspect.getsource(knowledge_graph.get_knowledge_doc_graph)
+    assert "le=400" in src
+    assert doc_graph_mod.MAX_DOCS == FRONTEND_MAX_DOCS
 
 
 # ── 2. hops 口径 ─────────────────────────────────────────────────────────────

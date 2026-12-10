@@ -97,6 +97,7 @@ async def embed_chunks(
     step = max(1, int(batch_size))
     model = getattr(client, "model", "")
     written = 0
+    dim_checked = False
     for start in range(0, len(ids), step):
         rows = await asyncio.to_thread(store.get_chunks, ids[start:start + step])
         if not rows:
@@ -106,6 +107,19 @@ async def embed_chunks(
         if not vecs:
             logger.debug("知识库 embedding 批次失败（%d 片），留 NULL 走 FTS-only", len(rows))
             continue
+        if not dim_checked:
+            # 第一批回来才知道新模型的维度：此刻把库里其他维度的旧向量一次性作废并重排，
+            # 否则它们既检索不到（长度不等）也不会被重算（has_embedding 仍为真）。
+            dim_checked = True
+            dim = len(vecs[0] or [])
+            stale_docs = await asyncio.to_thread(store.clear_stale_embeddings, dim)
+            if stale_docs:
+                logger.warning(
+                    "embedding 维度漂移（现 %d 维）：作废 %d 篇文档的旧向量并重排向量化",
+                    dim, len(stale_docs))
+                for doc_id in stale_docs:
+                    await asyncio.to_thread(
+                        store.enqueue_job, "embed", doc_id, {"doc_id": doc_id})
         for row, vec in zip(rows, vecs):
             if not vec:
                 continue

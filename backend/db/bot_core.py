@@ -16,6 +16,7 @@ def _bot_persona_dict(row: sqlite3.Row) -> dict:
     result["is_builtin"] = int(result.get("is_builtin") or 0)
     result["enable_thinking"] = int(result.get("enable_thinking") or 0)
     result["proactive_enabled"] = int(result.get("proactive_enabled") or 0)
+    result["knowledge_enabled"] = int(result.get("knowledge_enabled") or 0)
     result.setdefault("group_mode", "mention_only")
     # 不能用 `or 1`：关掉的 0 会被当成缺字段读成 1，等于开关拨了没反应。
     raw_mention = result.get("mention_sender")
@@ -62,6 +63,7 @@ def create_bot_persona(
     proactive_enabled: int = 0,
     group_mode: str = "mention_only",
     mention_sender: int = 1,
+    knowledge_enabled: int = 0,
 ) -> dict:
     persona_id = _new_id()
     now = _now()
@@ -73,15 +75,16 @@ def create_bot_persona(
             "reply_style, enable_thinking, expression_dna, reaction_style, "
             "refusal_style, address_user, relationship_speed, "
             "likes_landmines, memory_directive, dialogue_samples, advanced_play, "
-            "proactive_enabled, group_mode, mention_sender, "
+            "proactive_enabled, group_mode, mention_sender, knowledge_enabled, "
             "created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (persona_id, name, avatar, personality, background, greeting, model_id,
              reply_style, int(bool(enable_thinking)),
              json.dumps(expression_dna or {}, ensure_ascii=False),
              reaction_style, refusal_style, address_user, relationship_speed,
              likes_landmines, memory_directive, dialogue_samples, advanced_play,
              int(bool(proactive_enabled)), group_mode, int(bool(mention_sender)),
+             int(bool(knowledge_enabled)),
              now, now),
         )
         conn.commit()
@@ -116,7 +119,7 @@ def update_bot_persona(persona_id: str, **fields) -> Optional[dict]:
     allowed = {"name", "avatar", "personality", "background", "greeting", "model_id",
                "reply_style", "enable_thinking", "expression_dna", "reaction_style",
                "refusal_style", "address_user", "relationship_speed",
-               "proactive_enabled", "group_mode", "mention_sender",
+               "proactive_enabled", "group_mode", "mention_sender", "knowledge_enabled",
                *_PERSONA_TEXT_FIELDS}
     data = {key: value for key, value in fields.items() if key in allowed}
     # expression_dna 对外是对象、对内是 JSON 文本：入口统一序列化，
@@ -129,6 +132,8 @@ def update_bot_persona(persona_id: str, **fields) -> Optional[dict]:
         data["proactive_enabled"] = int(data["proactive_enabled"])
     if isinstance(data.get("mention_sender"), bool):
         data["mention_sender"] = int(data["mention_sender"])
+    if isinstance(data.get("knowledge_enabled"), bool):
+        data["knowledge_enabled"] = int(data["knowledge_enabled"])
     if not data:
         return get_bot_persona(persona_id)
     assignments = ", ".join(f"{key} = ?" for key in data)

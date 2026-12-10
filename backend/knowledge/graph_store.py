@@ -167,6 +167,9 @@ def upsert_entity(name: str, type: str = _ENTITY_TYPE_DEFAULT,
     """按 norm_key 确定性合并写入实体，返回实体 id（已存在则复用原 id）。冲突时：
     `mention_count += 入参`、`aliases` 取合并去重、`confidence` 取 MAX、`type` 只在原值是
     缺省 'concept' 时被更具体的类型覆盖、`status` 保持原样（驳回过的实体不该被抽取复活）。
+
+    墓碑不复活：已合并的实体按 `merged_into` 改挂到存活实体（同一名字的新证据属于活下来的
+    那个），已驳回的实体原样返回 id —— 后续 `add_mentions` 会拒绝往墓碑上挂提及。
     """
     key = norm_key(name)
     if not key:
@@ -177,8 +180,13 @@ def upsert_entity(name: str, type: str = _ENTITY_TYPE_DEFAULT,
     conn = _conn()
     try:
         row = conn.execute(
-            "SELECT id, aliases FROM kb_entities WHERE norm_key = ?", (key,)
+            "SELECT id, aliases, status, merged_into FROM kb_entities WHERE norm_key = ?", (key,)
         ).fetchone()
+        if row is not None and row["status"] in (STATUS_MERGED, STATUS_REJECTED):
+            if row["status"] == STATUS_MERGED and row["merged_into"]:
+                return row["merged_into"]
+            logger.debug("实体「%s」已驳回，丢弃本次抽取候选", name)
+            return row["id"]
         merged = _merge_aliases(_load_aliases(row["aliases"]) if row else [], list(aliases), name)
         if row is None:
             total = conn.execute("SELECT COUNT(*) AS n FROM kb_entities").fetchone()["n"]
@@ -209,11 +217,20 @@ def upsert_entity(name: str, type: str = _ENTITY_TYPE_DEFAULT,
 
 
 def add_mentions(entity_id: str, rows: "list[dict[str, Any]]") -> int:
-    """写实体提及；返回**新插入**行数并同步累加 mention_count（重放不翻倍）。"""
+    """写实体提及；返回**新插入**行数并同步累加 mention_count（重放不翻倍）。
+
+    墓碑实体（merged / rejected）一律拒绝：驳回是人工判断，合并后证据已改挂到目标实体，
+    往墓碑上补提及等于把人工结论悄悄推翻。丢弃是静默的（抽取流水线的正常分支）。
+    """
     if not rows:
         return 0
     conn = _conn()
     try:
+        ent = conn.execute("SELECT status FROM kb_entities WHERE id = ?", (entity_id,)).fetchone()
+        if ent is None or ent["status"] in (STATUS_MERGED, STATUS_REJECTED):
+            logger.debug("实体 %s 不可挂提及（status=%s），丢弃 %d 条",
+                         entity_id, ent["status"] if ent else "不存在", len(rows))
+            return 0
         inserted = 0
         for r in rows:
             cur = conn.execute(
@@ -353,36 +370,6 @@ def list_entities(q: "str | None" = None, status: "str | None" = None, limit: in
         conn.close()
 
 
-def entity_mentions(entity_id: str, limit: int = 50) -> "list[dict[str, Any]]":
-    """实体的出处切片（溯源用）：offset 是 surface 在切片正文里的起始下标。"""
-    conn = _conn()
-    try:
-        rows = conn.execute(
-            "SELECT m.chunk_id AS chunk_id, m.surface AS surface, m.offset AS offset, "
-            "m.doc_id AS doc_id, c.heading AS heading, c.char_start AS char_start, "
-            "c.char_end AS char_end, (c.embedding IS NOT NULL) AS has_embedding "
-            "FROM kb_mentions m JOIN kb_chunks c ON c.id = m.chunk_id "
-            "WHERE m.entity_id = ? ORDER BY m.id LIMIT ?",
-            (entity_id, limit),
-        ).fetchall()
-        return [{**dict(r), "has_embedding": bool(r["has_embedding"])} for r in rows]
-    finally:
-        conn.close()
-
-
-def entity_relations(entity_id: str, limit: int = 200) -> "list[dict[str, Any]]":
-    conn = _conn()
-    try:
-        rows = conn.execute(
-            "SELECT * FROM kb_relations WHERE src_id = ? OR dst_id = ? "
-            "ORDER BY weight DESC, id LIMIT ?",
-            (entity_id, entity_id, limit),
-        ).fetchall()
-        return [_relation_public(r) for r in rows]
-    finally:
-        conn.close()
-
-
 def entity_perspectives(entity_id: str) -> "list[dict[str, Any]]":
     conn = _conn()
     try:
@@ -392,28 +379,6 @@ def entity_perspectives(entity_id: str) -> "list[dict[str, Any]]":
             "JOIN kb_roles r ON r.id = p.role_id WHERE p.entity_id = ? "
             "ORDER BY p.weight DESC, p.role_id",
             (entity_id,),
-        ).fetchall()
-        return [dict(r) for r in rows]
-    finally:
-        conn.close()
-
-
-def list_audit(entity_type: "str | None" = None, entity_id: "str | None" = None,
-               limit: int = 50) -> "list[dict[str, Any]]":
-    conds = ["1=1"]
-    params: list[Any] = []
-    if entity_type:
-        conds.append("entity_type = ?")
-        params.append(entity_type)
-    if entity_id:
-        conds.append("entity_id = ?")
-        params.append(entity_id)
-    conn = _conn()
-    try:
-        rows = conn.execute(
-            f"SELECT entity_type, entity_id, action, actor, old_value, new_value, reason, "
-            f"created_at FROM kb_audit WHERE {' AND '.join(conds)} ORDER BY id DESC LIMIT ?",
-            (*params, limit),
         ).fetchall()
         return [dict(r) for r in rows]
     finally:
@@ -444,33 +409,20 @@ def list_relations(status: "str | None" = None, q: "str | None" = None, limit: i
         conn.close()
 
 
-def relation_evidence(relation_id: str, limit: int = 50) -> "list[dict[str, Any]]":
-    conn = _conn()
-    try:
-        rows = conn.execute(
-            "SELECT ev.chunk_id AS chunk_id, ev.snippet AS snippet, ev.confidence AS confidence, "
-            "c.doc_id AS doc_id, c.heading AS heading, c.char_start AS char_start, "
-            "c.char_end AS char_end, (c.embedding IS NOT NULL) AS has_embedding "
-            "FROM kb_relation_evidence ev JOIN kb_chunks c ON c.id = ev.chunk_id "
-            "WHERE ev.relation_id = ? ORDER BY ev.id LIMIT ?",
-            (relation_id, limit),
-        ).fetchall()
-        return [{**dict(r), "has_embedding": bool(r["has_embedding"])} for r in rows]
-    finally:
-        conn.close()
-
-
 def graph(hops: int = 1, limit: int = 200, acl_sql: str = "", acl_params: tuple = ()) -> dict:
     """角色可见范围内的图谱子图：`hops` 从 mention_count 最高的种子实体向外扩。实体要有一条
     可见 mention、关系要有一条可见证据；merged / rejected 是墓碑，不进图。
     """
     conn = _conn()
     try:
+        # hops > 0 时种子只占一半预算，剩下的由外扩填满 —— 否则种子自己就把 limit 吃光，
+        # `len(ids) >= limit` 立刻 break，hops 永远是死参数。
+        seed_limit = limit if int(hops) <= 0 else max(1, limit // 2)
         seeds = conn.execute(
             "SELECT e.id FROM kb_entities e WHERE e.status IN (?,?)"
             f"{_visible_entity_clause(acl_sql)} "
             "ORDER BY e.mention_count DESC, e.id LIMIT ?",
-            (STATUS_ACTIVE, STATUS_PENDING, *acl_params, limit),
+            (STATUS_ACTIVE, STATUS_PENDING, *acl_params, seed_limit),
         ).fetchall()
         ids: set[str] = {r["id"] for r in seeds}
         frontier = list(ids)
@@ -795,3 +747,15 @@ def counts() -> dict:
         return {"entities": int(ents), "relations": int(rels)}
     finally:
         conn.close()
+
+
+# 证据 / 审计读路径在 graph_reads.py（要接 acl_sql 裁剪可见性，本文件已贴 800 行门禁）。
+# 这里 re-export，`graph_store.entity_mentions(...)` 等旧调用点与测试照常可用。
+from .graph_reads import (  # noqa: E402,F401
+    entity_mentions,
+    entity_relations,
+    entity_visible,
+    list_audit,
+    relation_evidence,
+    relation_visible,
+)

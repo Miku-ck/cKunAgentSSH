@@ -1,5 +1,5 @@
 /**
- * 知识库组织结构 Store —— 文件夹 / 文档归属 / 画布。
+ * 知识库组织结构 Store —— 文件夹 / 文档归属。
  *
  * 与 `stores/knowledge.ts` 的分工：那边是文档与检索，这边是「怎么摆」。
  * 文件夹的文档计数由后端按当前角色可见性裁剪好再下发，这里不做二次过滤
@@ -10,9 +10,6 @@ import { defineStore } from 'pinia'
 import { toFriendlyMessage } from '@/api/base'
 import {
   knowledgeOrgApi,
-  type KnowledgeCanvas,
-  type KnowledgeCanvasNode,
-  type KnowledgeCanvasSummary,
   type KnowledgeFolder,
 } from '@/api/knowledge-org'
 import { useKnowledgeStore } from '@/stores/knowledge'
@@ -22,8 +19,6 @@ export const useKnowledgeOrgStore = defineStore('knowledge-org', () => {
   const folders = ref<KnowledgeFolder[]>([])
   /** doc_id → folder_id */
   const docFolders = ref<Record<string, string>>({})
-  const canvases = ref<KnowledgeCanvasSummary[]>([])
-  const currentCanvas = ref<KnowledgeCanvas | null>(null)
   const loading = ref(false)
   const error = ref('')
 
@@ -103,70 +98,10 @@ export const useKnowledgeOrgStore = defineStore('knowledge-org', () => {
     return true
   }
 
-  /** 画布的归属直接写在画布行上（folder_id），与文档的映射表不是一回事 */
-  async function fileCanvas(canvasId: string, folderId: string | null): Promise<boolean> {
-    const res = await run('移动画布', () => knowledgeOrgApi.updateCanvas(canvasId, {
-      ...(folderId ? { folder_id: folderId } : { move_to_top: true }),
-    }))
-    if (!res) return false
-    if (currentCanvas.value?.id === canvasId) currentCanvas.value = res
-    await Promise.all([loadCanvases(), loadFolders()])
-    return true
-  }
-
-  // ── 画布 ──
-
-  async function loadCanvases(): Promise<void> {
-    const res = await run('加载画布', () => knowledgeOrgApi.listCanvases())
-    if (res) canvases.value = res.items
-  }
-
-  async function loadCanvas(id: string): Promise<void> {
-    const res = await run('加载画布', () => knowledgeOrgApi.getCanvas(id))
-    if (res) currentCanvas.value = res
-  }
-
-  async function createCanvas(title: string, folderId?: string | null): Promise<KnowledgeCanvas | null> {
-    const created = await run('新建画布', () => knowledgeOrgApi.createCanvas({
-      title,
-      folder_id: folderId ?? null,
-      nodes: [{ id: `k${Date.now()}`, x: 24, y: 24, text: '' }],
-    }))
-    if (!created) return null
-    currentCanvas.value = created
-    await Promise.all([loadCanvases(), loadFolders()])
-    return created
-  }
-
-  async function saveCanvas(
-    id: string,
-    patch: { title?: string; nodes?: KnowledgeCanvasNode[] },
-  ): Promise<boolean> {
-    const res = await run('保存画布', () => knowledgeOrgApi.updateCanvas(id, patch))
-    if (!res) return false
-    currentCanvas.value = res
-    await loadCanvases()
-    return true
-  }
-
-  async function deleteCanvas(id: string): Promise<boolean> {
-    const res = await run('删除画布', () => knowledgeOrgApi.deleteCanvas(id))
-    if (!res) return false
-    if (currentCanvas.value?.id === id) currentCanvas.value = null
-    await Promise.all([loadCanvases(), loadFolders()])
-    return true
-  }
-
-  function resetCurrentCanvas(): void {
-    currentCanvas.value = null
-  }
-
   return {
     folders,
     folderById,
     docFolders,
-    canvases,
-    currentCanvas,
     loading,
     error,
     clearError,
@@ -176,12 +111,5 @@ export const useKnowledgeOrgStore = defineStore('knowledge-org', () => {
     toggleFolder,
     deleteFolder,
     fileDoc,
-    fileCanvas,
-    loadCanvases,
-    loadCanvas,
-    createCanvas,
-    saveCanvas,
-    deleteCanvas,
-    resetCurrentCanvas,
   }
 })

@@ -44,6 +44,11 @@ export default defineConfig({
         // 批次3：SFC 内联 <style> 外提为同目录 .css。这些规则原先在 .vue 里被 ?raw
         // 读到，外提后必须一并放行，否则「令牌消费方 / 空串」类守卫会静默失效。
         /(?:dashboard-view(?:-global)?|git-repo-detail-panel|models-panel|git-accel-panel|git-repos-panel|gpu-nvtop-panel|ssh-view|connection-modal)\.css/,
+        // 知识图谱视图样式（KnowledgeGraph.guards.test.ts 的线型/透明度断言打在它上）
+        /knowledge-graph-view\.css/,
+        // 稿纸书写面样式：--kb-row 的真实消费方在它里面；不放行的话「每条令牌都有
+        // 消费方」这条守卫对它是空模块恒真，画布下线后就直接报错
+        /knowledge-blocks\.css/,
       ],
     },
   },

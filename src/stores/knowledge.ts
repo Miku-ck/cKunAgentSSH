@@ -205,6 +205,25 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     return true
   }
 
+  /** 批量上传：逐个顺序入库 —— 服务端的同内容去重按落库先后生效，并发会撞去重窗口。
+   *  失败明细只返回不写 store.error：部分成功时由调用方（导入对话框）就近展示。 */
+  async function uploadDocs(
+    files: File[], visibility: KnowledgeVisibility, authorRoleId: string,
+  ): Promise<{ ok: number; failed: string[] }> {
+    const failed: string[] = []
+    let ok = 0
+    for (const f of files) {
+      try {
+        await knowledgeApi.uploadDoc(f, visibility, authorRoleId)
+        ok += 1
+      } catch (e) {
+        failed.push(`${f.name}：${toFriendlyMessage(e, '导入失败')}`)
+      }
+    }
+    if (ok > 0) await Promise.all([loadDocs(), loadStats(), loadJobs()])
+    return { ok, failed }
+  }
+
   async function importFromUrl(
     url: string, visibility: KnowledgeVisibility, authorRoleId: string,
   ): Promise<boolean> {
@@ -384,6 +403,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     deleteDoc,
     reindexDoc,
     uploadDoc,
+    uploadDocs,
     importFromUrl,
     importFromSession,
     search,

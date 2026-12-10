@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  cullToViewport, expandNeighbors, initLayout, isSettled, layerByRole, pinNode, stepLayout,
+  cullToViewport, expandNeighbors, initLayout, isSettled, colorIndexByGroup, pinNode, stepLayout,
   KG_LAYOUT_DEFAULTS,
   type KgEdge, type KgLayout, type KgNode,
 } from './knowledge-graph-layout'
@@ -119,6 +119,15 @@ describe('stepLayout', () => {
     const snapshot = JSON.parse(JSON.stringify(before)) as KgLayout
     stepLayout(before)
     expect(before).toEqual(snapshot)
+  })
+
+  it('只换节点对象，边数组原样透传（迭代不改边集，下游不必每帧重算）', () => {
+    // 逐帧深拷贝 1200 条边是纯浪费，而且会让「边集没变」被下游 computed 当成变化。
+    // 调用方每次整条换新数组、从不原地改边，所以共享引用是安全的。
+    const cur = initLayout(makeNodes(20), makeEdges(20))
+    const next = stepLayout(cur)
+    expect(next.edges).toBe(cur.edges)
+    expect(next.nodes).not.toBe(cur.nodes)
   })
 
   it('pinned 节点在迭代中不动，未钉住的节点照常移动', () => {
@@ -231,31 +240,24 @@ describe('cullToViewport', () => {
   })
 })
 
-describe('layerByRole', () => {
+describe('colorIndexByGroup', () => {
   const layout = initLayout(makeNodes(12), makeEdges(12))
 
-  it('只留下 group 命中 roleIds 的节点与两端都在的边', () => {
-    const r = layerByRole(layout, ['ops'])
-    expect(r.nodes.every(n => n.group === 'ops')).toBe(true)
-    expect(r.nodes).toHaveLength(4)
-    const kept = new Set(r.nodes.map(n => n.id))
-    expect(r.edges.every(e => kept.has(e.source) && kept.has(e.target))).toBe(true)
+  it('档位是 groups 的下标，同一顺序多次调用结果一致', () => {
+    const a = colorIndexByGroup(['ops', 'db', 'net'])
+    const b = colorIndexByGroup(['ops', 'db', 'net'])
+    expect(a).toEqual({ ops: 0, db: 1, net: 2 })
+    expect(b).toEqual(a)
   })
 
-  it('colorIndex 是 roleIds 的下标，同 roleId 多次调用档位不变', () => {
-    const a = layerByRole(layout, ['ops', 'db', 'net'])
-    const b = layerByRole(layout, ['ops', 'db', 'net'])
-    expect(a.colorIndex).toEqual({ ops: 0, db: 1, net: 2 })
-    expect(b.colorIndex).toEqual(a.colorIndex)
-    // 过滤掉一部分角色后，剩下的角色档位不漂移
-    expect(layerByRole(layout, ['ops']).colorIndex).toEqual({ ops: 0 })
+  it('重复 group 保留首次出现的下标', () => {
+    expect(colorIndexByGroup(['ops', 'db', 'ops'])).toEqual({ ops: 0, db: 1 })
   })
 
-  it('空 roleIds 给出空布局与空调色板', () => {
-    const r = layerByRole(layout, [])
-    expect(r.nodes).toEqual([])
-    expect(r.edges).toEqual([])
-    expect(r.colorIndex).toEqual({})
+  it('只管着色，不过滤节点：布局一个都不少', () => {
+    // 与被替换掉的 layerByRole 的关键差别 —— 图不再按分组少画节点
+    expect(layout.nodes).toHaveLength(12)
+    expect(colorIndexByGroup([])).toEqual({})
   })
 })
 

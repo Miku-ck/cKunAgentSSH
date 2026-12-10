@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 import database as db
 from db import knowledge_org as org
 from db.knowledge_schema import init_knowledge_schema
-from knowledge import ingest, store
+from knowledge import store
 from routes.knowledge import router as knowledge_router
 from routes.knowledge_org import router as knowledge_org_router
 

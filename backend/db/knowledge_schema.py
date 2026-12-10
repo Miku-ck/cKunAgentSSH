@@ -280,6 +280,10 @@ _INDEXES: tuple[tuple[str, str], ...] = (
     ("ix_kb_relations_dst", "CREATE INDEX IF NOT EXISTS ix_kb_relations_dst ON kb_relations(dst_id, status)"),
     ("ix_kb_mentions_chunk", "CREATE INDEX IF NOT EXISTS ix_kb_mentions_chunk ON kb_mentions(chunk_id)"),
     ("ix_kb_mentions_entity", "CREATE INDEX IF NOT EXISTS ix_kb_mentions_entity ON kb_mentions(entity_id)"),
+    # 文档视角的图谱查询按 doc_id 聚合 / 过滤（doc_graph 的共现 JOIN、doc_entities 的
+    # 「这篇文档提到哪些实体」），没有这个索引只能全表扫 kb_mentions。
+    ("ix_kb_mentions_doc", "CREATE INDEX IF NOT EXISTS ix_kb_mentions_doc ON kb_mentions(doc_id)"),
+    ("ix_kb_mentions_entity_doc", "CREATE INDEX IF NOT EXISTS ix_kb_mentions_entity_doc ON kb_mentions(entity_id, doc_id)"),
     ("ix_kb_relation_evidence_rel", "CREATE INDEX IF NOT EXISTS ix_kb_relation_evidence_rel ON kb_relation_evidence(relation_id)"),
     ("ix_kb_user_profile_kind", "CREATE INDEX IF NOT EXISTS ix_kb_user_profile_kind ON kb_user_profile(kind, score DESC)"),
     ("ix_kb_jobs_queue", "CREATE INDEX IF NOT EXISTS ix_kb_jobs_queue ON kb_jobs(status, priority, next_run_at)"),

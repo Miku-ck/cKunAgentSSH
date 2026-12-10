@@ -254,3 +254,56 @@ def test_embed_without_model_config_leaves_embedding_null(kb_db, monkeypatch):
 
     assert asyncio.run(KBWorker().run_once())["done"] == 1
     assert store.list_chunks(doc_id)[0]["has_embedding"] is False
+
+
+# ── 7. 换模型（维度漂移）后旧向量必须作废并重排 ──────────────────────────────
+
+def _first_chunk_id(doc_id: str) -> str:
+    return store.list_chunks(doc_id)[0]["id"]
+
+
+def test_dim_drift_invalidates_old_vectors_and_requeues(kb_db, monkeypatch):
+    """旧维度的向量检索召回不到（长度不等），又因 has_embedding=1 不会被重算 —— 必须作废。"""
+    monkeypatch.setattr(kb_embed, "resolve_embed_client", lambda: FakeEmbed(dim=16))
+    old_doc = _doc_with_chunk()
+    asyncio.run(kb_embed.embed_chunks([_first_chunk_id(old_doc)]))
+    assert store.list_chunks(old_doc)[0]["has_embedding"] is True
+
+    monkeypatch.setattr(kb_embed, "resolve_embed_client", lambda: FakeEmbed(dim=8))
+    new_doc = _doc_with_chunk()
+    asyncio.run(kb_embed.embed_chunks([_first_chunk_id(new_doc)]))
+
+    assert store.list_chunks(new_doc)[0]["has_embedding"] is True
+    assert store.list_chunks(old_doc)[0]["has_embedding"] is False
+    assert any(
+        j["kind"] == "embed" and j["doc_id"] == old_doc
+        for j in store.list_jobs(limit=100)
+    ), "旧文档该被重排向量化"
+
+
+def test_same_dim_keeps_existing_vectors(kb_db, monkeypatch):
+    monkeypatch.setattr(kb_embed, "resolve_embed_client", lambda: FakeEmbed(dim=16))
+    old_doc = _doc_with_chunk()
+    asyncio.run(kb_embed.embed_chunks([_first_chunk_id(old_doc)]))
+
+    new_doc = _doc_with_chunk()
+    asyncio.run(kb_embed.embed_chunks([_first_chunk_id(new_doc)]))
+
+    assert store.list_chunks(old_doc)[0]["has_embedding"] is True
+    assert not any(j["doc_id"] == old_doc for j in store.list_jobs(limit=100))
+
+
+def test_clear_stale_embeddings_only_touches_other_dims(kb_db):
+    from agent.memory.vec import pack_vec
+
+    keep_doc = _doc_with_chunk()
+    stale_doc = _doc_with_chunk()
+    store.set_chunk_embedding(_first_chunk_id(keep_doc), pack_vec([0.1] * 8), "m|x")
+    store.set_chunk_embedding(_first_chunk_id(stale_doc), pack_vec([0.1] * 4), "m|y")
+
+    assert store.clear_stale_embeddings(8) == [stale_doc]
+    assert store.list_chunks(keep_doc)[0]["has_embedding"] is True
+    assert store.list_chunks(stale_doc)[0]["has_embedding"] is False
+    # 维度非法时不碰任何数据
+    assert store.clear_stale_embeddings(0) == []
+    assert store.list_chunks(keep_doc)[0]["has_embedding"] is True

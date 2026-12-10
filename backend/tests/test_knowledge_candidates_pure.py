@@ -9,8 +9,10 @@ import ast
 import builtins
 import importlib.util
 import logging
+import math
 import socket
 import sys
+from collections import Counter
 from pathlib import Path
 from unittest import mock
 
@@ -323,3 +325,60 @@ def test_chunk_ids_point_back_to_source_chunks():
         assert set(entity.chunk_ids) <= known
     for pair in result.pairs:
         assert set(pair.chunk_ids) <= known
+
+
+# ── 串长归一化 ──────────────────────────────────────────────────────────────
+def test_pmi_is_normalized_by_candidate_length():
+    """未归一化的 PMI 随串长线性膨胀，长标识符等于免检；归一化后同一把尺。"""
+    unit_freq = Counter({"a": 100, "b": 100, "c": 10})
+    total = sum(unit_freq.values())
+
+    two = candidates._pmi("ab", 10, unit_freq, total)
+    three = candidates._pmi("abc", 10, unit_freq, total)
+
+    raw_two = math.log2(10) + math.log2(total) - 2 * math.log2(100)
+    raw_three = math.log2(10) + 2 * math.log2(total) - 2 * math.log2(100) - math.log2(10)
+    assert two == pytest.approx(raw_two)          # 2-gram：n-1 = 1，取值与归一化前一致
+    assert three == pytest.approx(raw_three / 2)
+    assert three < raw_three
+
+
+# ── 统计背景 ────────────────────────────────────────────────────────────────
+def test_background_feeds_statistics_but_not_evidence():
+    """跨文档各出现一次的术语：只拿单篇当语料永远够不到 min_freq。"""
+    primary = [("d1", "巡检")]
+    background = [("b1", "巡检"), ("b2", "巡检")]
+
+    alone = candidates.extract_candidates(primary, min_pmi=-100.0, min_entropy=0.0)
+    assert "巡检" not in _texts(alone)
+
+    with_bg = candidates.extract_candidates(
+        primary, background=background, min_pmi=-100.0, min_entropy=0.0
+    )
+    by_text = {e.text: e for e in with_bg.entities}
+    assert by_text["巡检"].freq == 3                 # 频次算上背景
+    assert by_text["巡检"].chunk_ids == ("d1",)      # 证据只落在正文切片
+    assert all(set(p.chunk_ids) <= {"d1"} for p in with_bg.pairs)
+
+
+def test_candidates_only_present_in_background_are_dropped():
+    """背景撑起来的候选在正文里一次都没出现：落库既无 mention 也无证据，不该造出来。"""
+    primary = [("d1", "巡检 巡检 巡检")]
+    background = [("b1", "扩容"), ("b2", "扩容"), ("b3", "扩容")]
+
+    result = candidates.extract_candidates(
+        primary, background=background, min_pmi=-100.0, min_entropy=0.0
+    )
+    assert "扩容" not in _texts(result)
+    assert "巡检" in _texts(result)
+
+
+def test_background_does_not_double_count_primary_chunks():
+    """背景里混进正文切片：它的出现次数只该算一遍。"""
+    primary = [("d1", "巡检")]
+    result = candidates.extract_candidates(
+        primary, background=[("d1", "巡检")],
+        min_freq=1, min_pmi=-100.0, min_entropy=0.0,
+    )
+    by_text = {e.text: e for e in result.entities}
+    assert by_text["巡检"].freq == 1

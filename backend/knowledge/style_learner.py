@@ -9,8 +9,8 @@
 画像只影响表达层（用词 / 句长 / 详略）：本模块只产出 `kb_user_profile` 行，
 不覆盖引用纪律与安全约束 —— 注入与否由 prompt 装配层决定，本模块不越权。
 
-依赖方向：只取 `agent.memory.text` 的字类正则与本包 `candidates` 的中文串/停用字
-口径，不 import bot.* / routes.* / agent.tools.*。
+依赖方向：只取 `agent.memory.text` 的字类正则、本包 `candidates` 的中文串/停用字口径
+与 `ingest.redact`（入库前脱敏），不 import bot.* / routes.* / agent.tools.*。
 """
 from __future__ import annotations
 
@@ -292,7 +292,11 @@ def observe(
     新证据时上升，重复投喂等于伪造新证据。
     """
     ts = now or _now()
-    bodies = [str(t or "").strip() for t in (texts or ())]
+    # 入库前脱敏：画像会原样留下偏好原句与词项，用户消息里的凭据 / 私钥 / 带口令的
+    # URL 不该因此变成长期存着的「画像」。
+    from .ingest import redact
+
+    bodies = [redact(str(t or "").strip()) for t in (texts or ())]
     bodies = [b for b in bodies if b and not b.startswith(_SYNTHETIC_PREFIX)]
     summary = {"messages": len(bodies), "applied": 0, "skipped": 0}
     if not bodies:

@@ -1,12 +1,10 @@
 /**
- * 知识库组织结构 store 回归 —— 文件夹 / 文档归属 / 画布。
+ * 知识库组织结构 store 回归 —— 文件夹 / 文档归属。
  *
  * 无组件测试环境（未装 @vue/test-utils），直接驱动 store（仓库先例：knowledge.test.ts）。
- * 钉住三件事：
+ * 钉住两件事：
  * 1. 文件夹列表请求带当前角色（计数由后端按可见性裁剪，前端不做二次过滤）；
- * 2. 移动文档时本地映射先更新，移回顶层要**删键**而不是写 null；
- * 3. 画布移动到顶层走 move_to_top（folder_id=null 在后端是「移回顶层」，
- *    漏了这个字段后端会当成「不修改」）。
+ * 2. 移动文档时本地映射先更新，移回顶层要**删键**而不是写 null。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
@@ -18,11 +16,6 @@ vi.mock('@/api/knowledge-org', () => ({
     updateFolder: vi.fn(),
     deleteFolder: vi.fn(),
     setDocFolder: vi.fn(),
-    listCanvases: vi.fn(),
-    getCanvas: vi.fn(),
-    createCanvas: vi.fn(),
-    updateCanvas: vi.fn(),
-    deleteCanvas: vi.fn(),
   },
 }))
 
@@ -57,7 +50,7 @@ function installStorage(): void {
 function folder(over: Record<string, unknown> = {}) {
   return {
     id: 'f1', name: '归档', open: 1, sort_order: 1,
-    created_at: '', updated_at: '', doc_count: 0, canvas_count: 0, ...over,
+    created_at: '', updated_at: '', doc_count: 0, ...over,
   }
 }
 
@@ -68,10 +61,6 @@ beforeEach(() => {
     folders: [folder()], doc_folders: { d1: 'f1' },
   })
   vi.mocked(knowledgeOrgApi.setDocFolder).mockReset().mockResolvedValue({ doc_id: 'd1', folder_id: 'f1' })
-  vi.mocked(knowledgeOrgApi.updateCanvas).mockReset().mockResolvedValue({
-    id: 'c1', title: '画布', folder_id: null, nodes: [], created_at: '', updated_at: '',
-  })
-  vi.mocked(knowledgeOrgApi.listCanvases).mockReset().mockResolvedValue({ items: [] })
 })
 
 describe('文件夹', () => {
@@ -128,50 +117,3 @@ describe('文件夹', () => {
   })
 })
 
-describe('画布', () => {
-  it('新建画布带一张空卡片，并成为当前画布', async () => {
-    vi.mocked(knowledgeOrgApi.createCanvas).mockResolvedValue({
-      id: 'c1', title: '未命名画布1', folder_id: null,
-      nodes: [{ id: 'k1', x: 24, y: 24, text: '' }], created_at: '', updated_at: '',
-    })
-    const org = useKnowledgeOrgStore()
-
-    const created = await org.createCanvas('未命名画布1')
-
-    expect(created?.id).toBe('c1')
-    expect(org.currentCanvas?.id).toBe('c1')
-    const payload = vi.mocked(knowledgeOrgApi.createCanvas).mock.calls.at(-1)?.[0]
-    expect(payload?.nodes).toHaveLength(1)
-  })
-
-  it('移回顶层发 move_to_top，而不是 folder_id: null', async () => {
-    const org = useKnowledgeOrgStore()
-
-    await org.fileCanvas('c1', null)
-
-    expect(vi.mocked(knowledgeOrgApi.updateCanvas).mock.calls.at(-1)?.[1])
-      .toEqual({ move_to_top: true })
-  })
-
-  it('移进文件夹发 folder_id', async () => {
-    const org = useKnowledgeOrgStore()
-
-    await org.fileCanvas('c1', 'f1')
-
-    expect(vi.mocked(knowledgeOrgApi.updateCanvas).mock.calls.at(-1)?.[1])
-      .toEqual({ folder_id: 'f1' })
-  })
-
-  it('删除当前画布后清空 currentCanvas', async () => {
-    vi.mocked(knowledgeOrgApi.getCanvas).mockResolvedValue({
-      id: 'c1', title: '画布', folder_id: null, nodes: [], created_at: '', updated_at: '',
-    })
-    vi.mocked(knowledgeOrgApi.deleteCanvas).mockResolvedValue({ deleted: true, id: 'c1' })
-    const org = useKnowledgeOrgStore()
-    await org.loadCanvas('c1')
-
-    await org.deleteCanvas('c1')
-
-    expect(org.currentCanvas).toBeNull()
-  })
-})

@@ -65,6 +65,8 @@ export interface KnowledgeDocCreatePayload {
   content: string
   visibility: KnowledgeVisibility
   author_role_id: string
+  /** 「创建副本」专用：显式落第二篇，跳过服务端同内容去重 */
+  allow_duplicate?: boolean
 }
 
 export interface KnowledgeDocPatch {

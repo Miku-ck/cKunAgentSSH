@@ -102,3 +102,28 @@ def test_sanitize_strips_marks_and_caps_length():
     assert "#" not in draft and "*" not in draft and ">" not in draft
     assert len(draft) <= 400
     assert _sanitize_draft("   ") == ""
+
+
+def test_role_style_hint_reads_kb_role_columns(client):
+    """文风提示必须读 kb_roles 真实存在的列（style / tone）。
+
+    曾读 personality / background —— 那是 cKunBot 人格的列，kb_roles 里没有，
+    于是提示恒为空串，续写从来没带过文风。
+    """
+    from routes.knowledge_ai import _role_style_hint
+
+    conn = db._get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO kb_roles (id, name, style, tone) VALUES (?,?,?,?)",
+            ("role-style", "笔友", "短句", "克制"),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    hint = _role_style_hint("role-style")
+    assert "笔友" in hint
+    assert "短句" in hint and "克制" in hint
+    assert _role_style_hint(None) == ""
+    assert _role_style_hint("role-missing") == ""

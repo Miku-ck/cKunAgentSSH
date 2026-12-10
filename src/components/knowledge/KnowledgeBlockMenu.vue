@@ -343,7 +343,7 @@ function onKeydown(e: KeyboardEvent): void {
 .row.danger:hover { color: var(--danger-text); }
 .row.ai { color: var(--kb-teng); }
 .row.ai:hover { color: var(--kb-teng); background: color-mix(in srgb, var(--kb-teng) 12%, transparent); }
-.row.reset { justify-content: center; border-top: 1px solid var(--border-subtle); border-radius: 0 0 var(--radius-xs) var(--radius-xs); }
+.row.reset { justify-content: center; border-top: 1px solid var(--divider-primary); border-radius: 0 0 var(--radius-xs) var(--radius-xs); }
 .label.center { flex: 1; text-align: center; color: var(--text-secondary); }
 
 .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -426,7 +426,7 @@ function onKeydown(e: KeyboardEvent): void {
   background: transparent;
   border-radius: var(--radius-xs);
   font-size: 1rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
   cursor: pointer;
 }
 .emoji-btn:hover { background: var(--bg-hover); }

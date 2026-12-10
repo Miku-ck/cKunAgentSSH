@@ -119,6 +119,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import type { KnowledgeVisibility } from '@/api/knowledge'
 import { knowledgeApi } from '@/api/knowledge'
 import { knowledgeGraphApi, type KgDocEntity } from '@/api/knowledge-graph'
+import { collectByRole, unionById } from '../../../shared/knowledge-graph-roles'
 import { useKnowledgeStore } from '@/stores/knowledge'
 import { useKnowledgeGraphFocusStore } from '@/stores/knowledge-graph-focus'
 import { useConfirm } from '@/composables/useConfirm'
@@ -344,9 +345,26 @@ function onEdit(md: string): void {
   markDirty()
 }
 
+/** 角色列表只拉一次：本文实体要按角色各取一份再合并（笔记可能只对部分角色可见）。 */
+let roleIds: string[] | null = null
+async function loadRoleIds(): Promise<string[]> {
+  if (roleIds) return roleIds
+  try {
+    roleIds = (await knowledgeGraphApi.roles()).roles.map(r => r.id)
+  } catch (e) {
+    // 拉不到角色就退化成「只放行 global」，与不给 role_id 的后端口径一致
+    logWarn('kb.sheet', '角色列表加载失败', e)
+    roleIds = []
+  }
+  return roleIds
+}
+
 async function loadEntities(id: string): Promise<void> {
   try {
-    entities.value = (await knowledgeGraphApi.docEntities(id)).entities
+    // 按角色各取一份再合并：本文可能只对部分角色可见，不给 role_id 后端只放行 global
+    const parts = await collectByRole(await loadRoleIds(), roleId =>
+      knowledgeGraphApi.docEntities(id, { role_id: roleId }))
+    entities.value = unionById(parts.map(p => p.entities))
   } catch (e) {
     // chip 只是写作页的增强：图谱接口挂了也不该挡住正文
     entities.value = []
@@ -522,8 +540,8 @@ onUnmounted(() => {
   background: transparent;
   border: none;
   color: var(--text-tertiary);
-  font-size: 0.6875rem;
-  line-height: 1.45;
+  font-size: 0.6923rem;
+  line-height: var(--line-height-snug);
   cursor: pointer;
   text-align: center;
 }
@@ -537,7 +555,7 @@ onUnmounted(() => {
 
 .outline-text {
   font-size: 0.8462rem;
-  line-height: 1.45;
+  line-height: var(--line-height-snug);
   /* 只占一行：超出省略，完整内容与首段预览悬浮时看药丸 */
   overflow: hidden;
   white-space: nowrap;
@@ -566,17 +584,17 @@ onUnmounted(() => {
   pointer-events: none;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--spacing-2);
 }
 .tip-title {
   font-size: 0.7692rem;
-  line-height: 1.6;
+  line-height: var(--line-height-relaxed);
   font-weight: 600;
   color: var(--kb-zhu);
 }
 .tip-preview {
   font-size: 0.7308rem;
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
   color: var(--text-secondary);
   overflow: hidden;
   display: -webkit-box;
@@ -602,7 +620,10 @@ onUnmounted(() => {
   letter-spacing: 0.01em;
 }
 .doc-title::placeholder { color: var(--text-tertiary); }
-.doc-title:focus-visible { outline: none; }
+.doc-title:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kb-zhu) 22%, transparent);
+}
 
 .meta {
   display: flex;
@@ -625,7 +646,7 @@ onUnmounted(() => {
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
   font-size: 1rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
   cursor: pointer;
 }
 .meta-more:hover,
@@ -638,7 +659,7 @@ onUnmounted(() => {
 .doc-error {
   margin: var(--spacing-8) 0 0;
   font-size: 0.8462rem;
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
   color: var(--status-error-text);
 }
 
@@ -684,10 +705,11 @@ onUnmounted(() => {
   font-size: 0.7692rem;
 }
 .more-actions { display: flex; gap: var(--spacing-8); }
+/* 带文字标签，属「统一带底」对象：底座 = 控件底 + 墨线（同 .row-btn） */
 .more-btn {
   flex: 1;
   height: var(--control-h-sm);
-  background: transparent;
+  background: var(--bg-input);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
@@ -698,7 +720,8 @@ onUnmounted(() => {
 .more-btn.danger:hover:not(:disabled) { color: var(--danger-text); border-color: var(--danger-text); }
 .more-btn:disabled { opacity: 0.55; cursor: default; }
 
-@media (max-width: 1100px) {
+/* 规范档 ≤992：中屏以下收起大纲，笺纸拿满宽度 */
+@media (max-width: 991.98px) {
   .outline { display: none; }
   .sheet { padding: var(--spacing-12) var(--spacing-16) var(--spacing-24); }
 }

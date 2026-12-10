@@ -17,6 +17,7 @@ import hashlib
 import json
 import logging
 import re
+import shutil
 from pathlib import Path
 
 from db import _conn as _conn_mod
@@ -147,16 +148,68 @@ async def _create_doc(**fields) -> str:
     return await asyncio.to_thread(store.create_document, **fields)
 
 
+def _dedup_existing(text: str, visibility: str,
+                    author_role_id: "str | None") -> "dict | None":
+    """同内容已入库时的去重：可见性/作者一致就直接复用那篇，不再重复切片与向量化。
+
+    可见性或作者不同则显式拒绝 —— 悄悄按新参数建第二篇，等于同一份内容出现两个可见范围，
+    用户改其中一篇时另一篇不会跟着变，比重复更难查。
+    """
+    existing = store.find_document_by_hash(content_hash(text))
+    if not existing:
+        return None
+    if (existing.get("visibility") or "global") != visibility or \
+            (existing.get("author_role_id") or None) != (author_role_id or None):
+        raise IngestError(
+            f"相同内容已作为文档「{existing.get('title') or existing['id']}」入库，"
+            "但可见性或作者角色不同；请先调整那篇，或换一份内容"
+        )
+    return existing
+
+
+def discard_document(doc_id: str) -> bool:
+    """删文档行并清掉 kb_uploads/<doc_id>/ 原件目录。
+
+    原件目录只属于这一篇文档；行没了目录还留着就是磁盘上的孤儿，所以一并清。
+    """
+    removed = store.delete_document(doc_id)
+    if removed:
+        shutil.rmtree(uploads_root() / doc_id, ignore_errors=True)
+    return removed
+
+
+def _dedup_after_create(doc_id: str, text: str, visibility: str,
+                        author_role_id: "str | None") -> "dict | None":
+    """先建行再解析的路径（上传 / 抓取）：撞到同内容时把自己刚建的行与原件清掉。
+
+    必须在 update_document 写 content_hash 之前调用 —— 否则 find_document_by_hash
+    会把刚建的这行当成「已入库的那篇」，去重把自己判成重复。
+    """
+    try:
+        dup = _dedup_existing(text, visibility, author_role_id)
+    except IngestError:
+        discard_document(doc_id)
+        raise
+    if dup:
+        discard_document(doc_id)
+    return dup
+
+
 # ── 手动录入 ──
 
 
 async def ingest_manual(
     *, title: str, content: str, visibility: str = "global",
     author_role_id: "str | None" = None,
+    allow_duplicate: bool = False,
 ) -> dict:
     text = content or ""
     if not text.strip():
         raise IngestError("正文不能为空")
+    # 同内容去重防的是「重复导入」；allow_duplicate=True 是显式创建副本，用户就是要两篇。
+    dup = None if allow_duplicate else _dedup_existing(text, visibility, author_role_id)
+    if dup:
+        return dup
     doc_id = await _create_doc(
         source_type=SOURCE_MANUAL,
         title=(title or "").strip() or "未命名文档",
@@ -199,6 +252,10 @@ async def ingest_upload(
     except ParseError as e:
         await asyncio.to_thread(store.mark_document_status, doc_id, "failed", str(e))
         return await asyncio.to_thread(store.get_document, doc_id) or {}
+    dup = await asyncio.to_thread(
+        _dedup_after_create, doc_id, text, visibility, author_role_id)
+    if dup:
+        return dup
     await asyncio.to_thread(
         store.update_document, doc_id, content=text, content_hash=content_hash(text)
     )
@@ -303,6 +360,9 @@ async def ingest_from_session(
     text, title = await asyncio.to_thread(_build_session_text, cid)
     if not text.strip():
         raise IngestError("该会话没有可抽取的内容（无对话消息、无已完成任务、无成功工具调用）")
+    dup = _dedup_existing(text, visibility, author_role_id)
+    if dup:
+        return dup
     doc_id = await _create_doc(
         source_type=SOURCE_SESSION,
         title=title,
@@ -407,6 +467,11 @@ async def ingest_from_url(
         await asyncio.to_thread(
             store.mark_document_status, doc_id, "failed", f"抓取失败：{redact(str(e))}")
         return await asyncio.to_thread(store.get_document, doc_id) or {}
+
+    dup = await asyncio.to_thread(
+        _dedup_after_create, doc_id, text, visibility, author_role_id)
+    if dup:
+        return dup
 
     await asyncio.to_thread(
         store.update_document, doc_id,

@@ -42,9 +42,9 @@
 .handle .badge-text {
   min-width: 1rem;
   color: var(--kb-zhu);
-  font-size: 0.625rem;
+  font-size: 0.6154rem;
   font-weight: 700;
-  line-height: 1;
+  line-height: var(--line-height-none);
   text-align: center;
   letter-spacing: 0.02em;
 }
@@ -76,7 +76,11 @@
   /* 行高仍以 --kb-row 为基准（版式节奏），但不再画稿纸横格 */
   font: 400 1.0625rem / 1.75 var(--kb-font-kai);
 }
-.kbk-ink:focus-visible { outline: none; }
+.kbk-ink:focus-visible {
+  outline: none;
+  /* 书写面是大面积可编辑区，硬描边会切版心；用朱丝内圈点出键盘焦点 */
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--kb-zhu) 45%, transparent);
+}
 .kbk-ink.is-blank::before {
   content: attr(data-placeholder);
   position: absolute;
@@ -84,9 +88,9 @@
   pointer-events: none;
 }
 
-.kbk-ink :deep(h1) { font-size: 1.625rem; line-height: calc(var(--kb-row) * 2); font-weight: 700; margin: 0; }
-.kbk-ink :deep(h2) { font-size: 1.375rem; line-height: calc(var(--kb-row) * 1.6); font-weight: 700; margin: 0; }
-.kbk-ink :deep(h3) { font-size: 1.125rem; line-height: var(--kb-row); font-weight: 700; margin: 0; }
+.kbk-ink :deep(h1) { font-size: 1.6923rem; line-height: calc(var(--kb-row) * 2); font-weight: 700; margin: 0; }
+.kbk-ink :deep(h2) { font-size: 1.3846rem; line-height: calc(var(--kb-row) * 1.6); font-weight: 700; margin: 0; }
+.kbk-ink :deep(h3) { font-size: 1.1538rem; line-height: var(--kb-row); font-weight: 700; margin: 0; }
 .kbk-ink :deep(h1),
 .kbk-ink :deep(h2),
 .kbk-ink :deep(h3),
@@ -127,9 +131,9 @@
 .kbk-ink :deep(li[data-indent='3']) { margin-left: calc(var(--kb-row) * 3); }
 
 .kbk-ink :deep(pre.code) {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 0.9231rem;
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
   padding: var(--spacing-8) var(--spacing-12);
   background: var(--bg-base);
   border: 1px solid var(--border-subtle);
@@ -139,9 +143,9 @@
 
 /* 公式块：与代码同骨架，记号自己会说话（∑ 徽章在手柄上） */
 .kbk-ink :deep(pre.math) {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 0.9231rem;
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
   padding: var(--spacing-8) var(--spacing-12);
   background: var(--bg-base);
   border: 1px dashed var(--border-default);
@@ -180,9 +184,9 @@
   gap: var(--spacing-8);
   color: var(--text-secondary);
 }
-.kbk-ink :deep(p[data-kind='date'])::before { content: '📅'; flex: none; font-size: 0.875rem; }
-.kbk-ink :deep(p[data-kind='file'])::before { content: '📎'; flex: none; font-size: 0.875rem; }
-.kbk-ink :deep(p[data-kind='link'])::before { content: '🔗'; flex: none; font-size: 0.875rem; }
+.kbk-ink :deep(p[data-kind='date'])::before { content: '📅'; flex: none; font-size: 0.8846rem; }
+.kbk-ink :deep(p[data-kind='file'])::before { content: '📎'; flex: none; font-size: 0.8846rem; }
+.kbk-ink :deep(p[data-kind='link'])::before { content: '🔗'; flex: none; font-size: 0.8846rem; }
 .kbk-ink :deep(p[data-kind='link']) { color: var(--kb-teng); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--kb-teng) 45%, transparent); text-underline-offset: 3px; }
 
 /* 字色 / 背景色：全部由语义令牌派生（会话内视觉，不落盘） */
@@ -231,7 +235,7 @@
 /* 实体 chip：正文里的名词可点跳图谱；contenteditable=false 保持原子 */
 .kbk-ink :deep(.kbk-ent) {
   display: inline;
-  padding: 0 4px;
+  padding: 0 var(--spacing-4);
   border: 1px dashed color-mix(in srgb, var(--kb-teng) 45%, transparent);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--kb-teng) 10%, transparent);

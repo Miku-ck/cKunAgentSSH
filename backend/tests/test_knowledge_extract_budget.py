@@ -107,7 +107,7 @@ def _legal_payload(block: str) -> str:
 
 
 def _install(monkeypatch, cset: CandidateSet, calls: list):
-    monkeypatch.setattr(graph_extract, "extract_candidates", lambda chunks: cset)
+    monkeypatch.setattr(graph_extract, "extract_candidates", lambda chunks, background=(): cset)
 
     async def _fake_llm(block: str, model_cfg: dict):
         calls.append(block)
@@ -178,7 +178,10 @@ async def test_deferred_batches_are_requeued_with_offset(kb, monkeypatch):
     pending = store.list_jobs(status="pending", limit=10)
     assert len(pending) == 1
     assert pending[0]["kind"] == graph_extract.JOB_EXTRACT
-    assert json.loads(pending[0]["payload"]) == {"offset": 10}
+    payload = json.loads(pending[0]["payload"])
+    assert payload["offset"] == 10
+    # 续跑必须钉住同一批统计背景（这里库里没有其它已抽取切片，所以是空）
+    assert payload["background_ids"] == []
     assert _chunks_extracted() == 0
 
 
@@ -241,7 +244,7 @@ async def test_llm_switch_off_never_calls_the_model(kb, monkeypatch):
     async def _boom(_block: str, _cfg: dict):
         raise AssertionError("extract_llm_enabled 为假时不得调模型")
 
-    monkeypatch.setattr(graph_extract, "extract_candidates", lambda chunks: _chain_candidates(3))
+    monkeypatch.setattr(graph_extract, "extract_candidates", lambda chunks, background=(): _chain_candidates(3))
     monkeypatch.setattr(graph_extract, "_call_llm", _boom)
 
     result = await graph_extract.extract_document(DOC_ID, model_cfg=MODEL_CFG, enabled=False)
@@ -256,7 +259,7 @@ async def test_llm_switch_reads_app_settings_and_keeps_job_pending(kb, monkeypat
     async def _boom(_block: str, _cfg: dict):
         raise AssertionError("开关关闭时不得调模型")
 
-    monkeypatch.setattr(graph_extract, "extract_candidates", lambda chunks: _chain_candidates(3))
+    monkeypatch.setattr(graph_extract, "extract_candidates", lambda chunks, background=(): _chain_candidates(3))
     monkeypatch.setattr(graph_extract, "_call_llm", _boom)
     assert graph_extract.llm_enabled() is True
 
@@ -291,7 +294,7 @@ async def test_contract_violation_drops_batch_and_bumps_attempts(kb, monkeypatch
             "relations": [],
         })
 
-    monkeypatch.setattr(graph_extract, "extract_candidates", lambda chunks: _chain_candidates(1))
+    monkeypatch.setattr(graph_extract, "extract_candidates", lambda chunks, background=(): _chain_candidates(1))
     monkeypatch.setattr(graph_extract, "_call_llm", _bad_llm)
     job_id = store.enqueue_job(graph_extract.JOB_EXTRACT, DOC_ID)
 
@@ -314,7 +317,7 @@ async def test_entity_count_mismatch_drops_batch(kb, monkeypatch):
     async def _short_llm(_block: str, _cfg: dict):
         return json.dumps({"entities": [], "relations": []})
 
-    monkeypatch.setattr(graph_extract, "extract_candidates", lambda chunks: _chain_candidates(1))
+    monkeypatch.setattr(graph_extract, "extract_candidates", lambda chunks, background=(): _chain_candidates(1))
     monkeypatch.setattr(graph_extract, "_call_llm", _short_llm)
 
     with pytest.raises(graph_extract.BatchRejected):
@@ -327,7 +330,7 @@ async def test_llm_unavailable_fails_job_without_writing(kb, monkeypatch):
     async def _dead_llm(_block: str, _cfg: dict):
         return None
 
-    monkeypatch.setattr(graph_extract, "extract_candidates", lambda chunks: _chain_candidates(1))
+    monkeypatch.setattr(graph_extract, "extract_candidates", lambda chunks, background=(): _chain_candidates(1))
     monkeypatch.setattr(graph_extract, "_call_llm", _dead_llm)
     job_id = store.enqueue_job(graph_extract.JOB_EXTRACT, DOC_ID)
 
@@ -359,3 +362,145 @@ def test_batch_never_exceeds_twenty_entities_and_thirty_pairs():
 def test_batches_are_deterministic():
     cset = _chain_candidates(40)
     assert graph_extract._build_batches(cset) == graph_extract._build_batches(cset)
+
+
+# ── 实体类型回落 ──
+
+
+def _one_entity_batch() -> "graph_extract.Batch":
+    return graph_extract.Batch(entities=(_chain_candidates(1).entities[0],), pairs=())
+
+
+def test_off_domain_type_falls_back_to_concept_and_warns(caplog):
+    """模型给了取值域外的 type（或干脆没给）→ 按 concept 落库，但必须留 warning。
+
+    没有这条日志的话，「实体全是 concept」这种坏数据在界面上只表现为「一个色的点」，
+    无从排查 —— 回落不能是静默的。
+    """
+    import logging
+
+    payload = {
+        "entities": [
+            {"idx": 0, "canonical": "svc0.conf", "type": "technology", "aliases": [], "drop": False},
+            {"idx": 1, "canonical": "svc1.conf", "type": "", "aliases": [], "drop": False},
+        ],
+        "relations": [],
+    }
+    batch = graph_extract.Batch(
+        entities=(_chain_candidates(1).entities[0], _chain_candidates(1).entities[1]), pairs=(),
+    )
+    with caplog.at_level(logging.WARNING, logger="knowledge.graph_extract"):
+        ents, _rels = graph_extract._validate(payload, batch)
+
+    assert [e["type"] for e in ents] == ["concept", "concept"]
+    warned = [r.getMessage() for r in caplog.records if "不在取值域" in r.getMessage()]
+    assert warned, "取值域外的 type 必须留一条 warning"
+    assert "technology" in warned[0] and "<缺 type>" in warned[0]
+
+
+def test_in_domain_type_is_kept_without_warning(caplog):
+    import logging
+
+    payload = {
+        "entities": [
+            {"idx": 0, "canonical": "svc0.conf", "type": "config", "aliases": [], "drop": False}
+        ],
+        "relations": [],
+    }
+    with caplog.at_level(logging.WARNING, logger="knowledge.graph_extract"):
+        ents, _rels = graph_extract._validate(payload, _one_entity_batch())
+
+    assert ents[0]["type"] == "config"
+    assert not [r for r in caplog.records if "不在取值域" in r.getMessage()]
+
+
+# ── 统计背景 ────────────────────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_background_sample_takes_only_extracted_chunks_of_other_docs(kb, monkeypatch):
+    """背景只取其它文档**已抽取**的切片：未抽取的将来会自己进正文语料，现在算进去等于数两遍。"""
+    conn = db._get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO kb_documents (id, title, source_type, status, visibility) "
+            "VALUES (?,?,?,?,?)",
+            ("doc-bg", "doc-bg", "manual", "ready", "global"),
+        )
+        conn.execute(
+            "INSERT INTO kb_chunks (id, doc_id, ord, content, extracted_at) "
+            "VALUES (?,?,?,?, datetime('now'))",
+            ("chunk-bg", "doc-bg", 0, "背景正文"),
+        )
+        conn.execute(
+            "INSERT INTO kb_chunks (id, doc_id, ord, content) VALUES (?,?,?,?)",
+            ("chunk-bg-raw", "doc-bg", 1, "尚未抽取的正文"),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    captured: dict = {}
+
+    def _spy(chunks, background=()):
+        captured["background"] = list(background)
+        return CandidateSet(entities=(), pairs=())
+
+    monkeypatch.setattr(graph_extract, "extract_candidates", _spy)
+
+    result = await graph_extract.extract_document(
+        DOC_ID, model_cfg=MODEL_CFG, enabled=True
+    )
+    assert captured["background"] == [("chunk-bg", "背景正文")]
+    assert result["background_ids"] == ["chunk-bg"]
+    assert result["skipped"] == "no_candidates"
+
+
+# ── 证据上限与片段定位 ──────────────────────────────────────────────────────
+
+def _seed_pair_chunks(n: int) -> "tuple[str, ...]":
+    ids = []
+    conn = db._get_conn()
+    try:
+        for i in range(n):
+            cid = f"{CHUNK_ID}-pair-{i}"
+            ids.append(cid)
+            conn.execute(
+                "INSERT INTO kb_chunks (id, doc_id, ord, content) VALUES (?,?,?,?)",
+                (cid, DOC_ID, i + 1, "前置说明。" * 40 + f" svc0.conf 与 svc1.conf 协同（第 {i} 片）"),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return tuple(ids)
+
+
+@pytest.mark.asyncio
+async def test_relation_evidence_is_capped_and_centered_on_the_pair(kb, monkeypatch):
+    """共现很多片时证据封顶；片段要对准关系两端，而不是切点头 200 字（那里多半没有这两个实体）。"""
+    chunk_ids = _seed_pair_chunks(8)
+    ents = tuple(
+        Cand(text=t, freq=8, pmi=5.0, entropy=2.0, chunk_ids=chunk_ids)
+        for t in ("svc0.conf", "svc1.conf")
+    )
+    pairs = (
+        CandPair(a="svc0.conf", b="svc1.conf", cooc=8, pmi=1.0, chunk_ids=chunk_ids),
+    )
+    calls: list[str] = []
+    _install(monkeypatch, CandidateSet(entities=ents, pairs=pairs), calls)
+
+    result = await graph_extract.extract_document(
+        DOC_ID, model_cfg=MODEL_CFG, enabled=True
+    )
+    assert result["relations"] == 1
+    assert result["evidence"] == graph_extract.MAX_EVIDENCE_PER_RELATION
+
+    conn = db._get_conn()
+    try:
+        rows = conn.execute("SELECT snippet FROM kb_relation_evidence").fetchall()
+        weight = conn.execute("SELECT weight FROM kb_relations").fetchone()["weight"]
+    finally:
+        conn.close()
+    assert len(rows) == graph_extract.MAX_EVIDENCE_PER_RELATION
+    assert all("svc0.conf" in r["snippet"] for r in rows)
+    # 权重仍按真实共现次数，不因证据封顶而缩水
+    assert weight == 8.0

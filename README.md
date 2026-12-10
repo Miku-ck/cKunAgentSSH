@@ -111,8 +111,6 @@ SSH 智能运维终端，将连接管理、远程 / 本地终端、SFTP、Docker
 
 ### cKunBot 个人机器人
 
-标题栏「Bot」入口（`Ctrl+Shift+9`）打开的虚拟陪伴角色子系统，与运维 Agent 完全隔离：它不执行命令、不调用工具，只在聊天里做一个有性格、有记性、有分寸的「人」。术语口径见 [CONTEXT.md](CONTEXT.md)，实现见 `backend/bot/` 与 `backend/routes/bot*.py`。
-
 **人格与表达**
 
 - **人格编辑器**：性格 / 背景 / 喜好雷区 / 记忆设定 / 互动示例 / 进阶玩法六个自由分区 + 头像、开场白、绑定模型；档位控件取值由服务端字典下发，前端不手抄文案。
@@ -142,8 +140,6 @@ SSH 智能运维终端，将连接管理、远程 / 本地终端、SFTP、Docker
 
 ### 知识库
 
-标题栏「知识库」入口（`Ctrl+Shift+K`）打开的独立知识层：文档入库、检索溯源、知识图谱与角色视角。任务台 Agent 与 cKunBot 都只读同一份知识，两者互不调用（术语见 [CONTEXT.md](CONTEXT.md)）。知识落在独立的 `kb_*` 表里，**与 `memories` 零写入关系** —— 记忆会衰减、会被池修剪、会被「清空记忆」一次抹掉，而知识是长期资产，不交给那条回收逻辑。
-
 **入库与切片**
 
 - 四条来源：手动 Markdown、文件上传（文本 10MB / 二进制 20MB）、网页 URL 抓取、从历史会话抽取。
@@ -152,6 +148,10 @@ SSH 智能运维终端，将连接管理、远程 / 本地终端、SFTP、Docker
 - PDF / Word 的可选依赖缺失时**显式失败**并给出可执行的错误文案，绝不静默产出空文档。
 - 切片按 Markdown 标题层级 → 段落 → 滑窗，标题路径本身成为检索特征与溯源锚；代码块整体保留 —— 切断命令等于知识失真。
 - 向量化失败时 `embedding` 留空、仅 FTS 可检，**不造伪向量**。
+
+**组织与文件夹**
+
+- 文件夹只管「怎么摆」：笔记拖进拖出，删文件夹不删内容（里面的东西回到顶层），折叠状态落库、换设备还是原样。
 
 **检索与溯源**
 
@@ -167,7 +167,7 @@ SSH 智能运维终端，将连接管理、远程 / 本地终端、SFTP、Docker
 - 合并与驳回一律写审计流水且**不物理删除**；全局实体 5000 / 关系 20000 硬上限，超限明确报错而不是静默丢弃。
 - 图谱是手写 SVG 的力导向布局（零图库依赖、GPU 全禁），点击节点增量展开邻居；节点按角色着色，边粗细按关系权重。
 
-**角色视角与画像（检索信号，知识库本身不做人格化）**
+**角色视角与画像**
 
 - **知识角色**是知识层的视角标注主体，独立于 cKunBot 的 `bot_personas`；「从人格复制」是一次性只读动作，运行时不建立依赖，所以零打通不被破坏。
 - 视角标注不改变事实本身：文档记「谁说的」，实体记「站在什么视角」（角色 + 立场 + 权重，实体面板可直接写入与删除），图谱按角色过滤与着色 —— 库里始终一条事实、多条视角。
@@ -229,10 +229,6 @@ SSH 智能运维终端，将连接管理、远程 / 本地终端、SFTP、Docker
 | LLM 客户端 | openai SDK | OpenAI 兼容协议（vLLM / Ollama / OpenAI 等） |
 | 存储 | SQLite | 会话、记忆（FTS5 + 向量）、知识库与图谱（`kb_*`）、技能与审计 |
 
-### 已知事项
-
-- `backend/requirements.txt` 将 `openai` 约束在 `>=1.30.0,<2.0`：CI 与内嵌运行时装 1.x，开发机可能装 2.x。`backend/tests/test_ai_loop_core_regression.py` 把 `AsyncOpenAI` 换成假客户端，2.x 的真实接口面没有被测到；需拿真实 LLM 端点验证后，再决定放宽上限还是锁定开发环境。
-- npm 审计要显式走官方源：仓库没有 `.npmrc`，用户级 registry 若指向未实现 `/-/npm/v1/security/*` 的镜像，`npm audit` 会返回 404；用 `npm audit --registry=https://registry.npmjs.org` 复现。发布面只有 `node-pty` 与 `ssh2`；dev 工具链升级单独安排，因为任何 `npm install` 都会触发 `scripts/rebuild-native.cjs` 的原生重编。
 
 ## 架构
 
@@ -381,15 +377,6 @@ npm run package
 ```bash
 npm run prepare:runtime
 ```
-
-它从 python-build-standalone 取 `install_only_stripped` 的可重定位 CPython、解压到 `runtime/`，按 `backend/requirements.lock` 安装依赖（锁文件不存在时回退到区间版 `backend/requirements.txt`），并把 site-packages 字节码预编译成 `checked-hash`（否则 electron-builder 拷贝重写 mtime 会让 `.pyc` 整批失效，目标机首启重新编译）。CI 的 `Prepare embedded Python runtime` 一步调的就是同一个脚本，本地与流水线不会出现两套口径。重复执行是幂等的：解释器已在则只重跑依赖与字节码，`-- -Force` 才会重新下载解压。
-
-GitHub 直连不稳（典型报错 `curl: (56) schannel: server closed abruptly`）时有两种走法：`npm run prepare:runtime -- -AssetUrl <镜像或代理地址>`，或先自己拿到资产再 `npm run prepare:runtime -- -Archive <本地 tar.gz>`。下载走 `curl -C -`，失败后直接重跑会接着续传。国内装的依赖可用 `PIP_INDEX_URL` 指向镜像。
-
-其他说明：
-
-- 图标：应用图标为 `resources/icon.png`；托盘优先使用 `resources/icon-tray.png`，缺失时回退整图。
-- 代码签名：当前未配置证书。
 
 ## 日志与排障
 

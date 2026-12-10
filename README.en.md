@@ -153,6 +153,10 @@ The independent knowledge layer opened by the "Knowledge base" entry (`Ctrl+Shif
 - Chunking follows Markdown heading levels → paragraphs → sliding window, so the heading path itself becomes a retrieval feature and a provenance anchor; fenced code blocks are kept whole — cutting a command in half is knowledge distortion.
 - When embedding fails, `embedding` stays NULL and only FTS can find the chunk; **no fake vectors are fabricated**.
 
+**Organization and folders**
+
+- Folders only decide "how things are arranged": notes are dragged in and out; deleting a folder deletes nothing (its contents return to the top level); collapsed state is persisted.
+
 **Retrieval and provenance**
 
 - Three-way recall: FTS5 BM25, vector KNN, and 1–2 hop graph neighbor expansion; fused with RRF, then truncated by a cosine floor and a relative gap, then trimmed to a token budget.

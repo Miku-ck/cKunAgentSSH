@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>知识图谱 UI 改进原型 · cKunAgentSSH</title>
+<style>
+  :root {
+    --bg-base: #f6f7f9;
+    --bg-elevated: #ffffff;
+    --bg-input: #eef0f3;
+    --bg-slider: #d8dee6;
+    --text-primary: #1f2328;
+    --text-secondary: #57606a;
+    --text-tertiary: #8b949e;
+    --border-default: #d0d7de;
+    --border-subtle: #e7eaee;
+    --accent-primary: #0078d4;
+    --accent-cyan: #0e7490;
+    --kb-zhu: #c8326b;
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 10px;
+    --shadow-lg: 0 10px 15px -3px rgba(0,0,0,.1), 0 4px 6px -4px rgba(0,0,0,.1);
+    --spacing-2: 2px; --spacing-4: 4px; --spacing-8: 8px; --spacing-12: 12px; --spacing-16: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 13px; color: var(--text-primary); background: var(--bg-base);
+    display: flex; flex-direction: column; height: 100vh;
+  }
+  .screen-tag {
+    padding: 6px 16px; font-size: 12px; color: var(--text-secondary);
+    background: var(--bg-input); border-bottom: 1px solid var(--border-subtle);
+  }
+  .screen-tag b { color: var(--accent-primary); font-weight: 500; }
+
+  .kgp { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-base); }
+  .kgp-head {
+    display: flex; align-items: center; gap: 8px; padding: 12px 16px;
+    border-bottom: 1px solid var(--border-subtle); position: relative;
+  }
+  .kgp-mark { position: relative; flex: none; width: 14px; height: 18px; }
+  .kgp-mark::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--kb-zhu); }
+  .kgp-mark::after {
+    content: ''; position: absolute; left: 5px; right: 0; top: 0; bottom: 0;
+    background: linear-gradient(var(--border-default), var(--border-default)) 0 20% / 100% 1px no-repeat,
+                linear-gradient(var(--border-default), var(--border-default)) 0 60% / 100% 1px no-repeat,
+                linear-gradient(var(--border-default), var(--border-default)) 0 100% / 100% 1px no-repeat;
+  }
+  .kgp-name { font-size: 14px; font-weight: 600; }
+  .kgp-count { font-size: 12px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+  .kgp-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .filter-box {
+    display: flex; align-items: center; gap: 6px; width: 180px; height: 24px;
+    padding: 0 8px; border: 1px solid var(--border-default); border-radius: var(--radius-md);
+    background: var(--bg-input); color: var(--text-tertiary); font-size: 12px;
+  }
+  .filter-box .q { color: var(--text-primary); }
+  .filter-box .x { margin-left: auto; color: var(--text-tertiary); }
+  .btn {
+    height: 24px; padding: 0 10px; border: 1px solid var(--border-default); border-radius: var(--radius-sm);
+    background: var(--bg-input); color: var(--text-primary); font-size: 12px; cursor: pointer;
+  }
+  .btn.on { color: var(--accent-primary); border-color: var(--accent-primary); background: var(--bg-elevated); }
+  .zoom { font-size: 12px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+
+  .kgv { flex: 1; position: relative; overflow: hidden;
+    background:
+      radial-gradient(circle at 16% 84%, rgba(0,120,212,.06), transparent 46%),
+      radial-gradient(circle at 82% 10%, rgba(122,63,143,.06), transparent 52%),
+      radial-gradient(circle at 58% 62%, rgba(14,116,144,.05), transparent 50%),
+      var(--bg-base);
+  }
+  .kgv-hints { position: absolute; left: 12px; bottom: 12px; max-width: 55%; display: flex; flex-direction: column; gap: 4px; }
+  .kgv-hint { font-size: 12px; color: var(--text-tertiary); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; padding: 0; margin: 0 0 4px; }
+  .legend li { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-tertiary); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot.folder { border: 2px solid var(--kb-zhu); background: rgba(200,50,107,.15); }
+  .dot.doc { border: 2px dashed var(--accent-cyan); background: rgba(14,116,144,.12); }
+  .dot.entity { background: var(--accent-primary); }
+
+  /* ── 显示面板（浮层，非模态） ─────────────────────────── */
+  .settings {
+    position: absolute; top: 8px; right: 16px; width: 240px;
+    background: var(--bg-elevated); border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 12px 14px;
+    z-index: 900;
+  }
+  .set-head { display: flex; align-items: center; margin-bottom: 8px; }
+  .set-title { font-size: 13px; font-weight: 600; }
+  .set-close { margin-left: auto; width: 20px; height: 20px; border: 0; background: none; color: var(--text-secondary); cursor: pointer; border-radius: var(--radius-sm); }
+  .set-sec { font-size: 11px; color: var(--text-tertiary); margin: 10px 0 6px; }
+  .set-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  .set-lbl { width: 64px; flex: none; font-size: 12px; color: var(--text-primary); }
+  .set-val { width: 28px; flex: none; text-align: right; font-size: 12px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+  input[type="range"] { flex: 1; height: 4px; appearance: none; background: var(--bg-slider); border-radius: 999px; }
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent-primary); border: 2px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2);
+  }
+  .switch { position: relative; width: 34px; height: 18px; border-radius: 999px; background: var(--accent-primary); flex: none; }
+  .switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+  .switch.off { background: var(--bg-slider); }
+  .switch.off::after { right: auto; left: 2px; background: #fff; border: 1px solid var(--border-default); box-sizing: border-box; }
+  .link-btn { border: 0; background: none; padding: 0; font-size: 12px; color: var(--accent-primary); cursor: pointer; }
+  .set-foot { border-top: 1px solid var(--border-subtle); margin-top: 10px; padding-top: 8px; font-size: 12px; color: var(--text-tertiary); }
+
+  /* ── 右键菜单 mock ─────────────────────────── */
+  .ctx {
+    position: absolute; width: 176px; background: var(--bg-elevated);
+    border: 1px solid var(--border-default); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg); padding: 4px; z-index: 9999;
+  }
+  .ctx button {
+    display: block; width: 100%; text-align: left; padding: 5px 8px; border: 0; border-radius: var(--radius-sm);
+    background: none; font-size: 12px; color: var(--text-primary); cursor: pointer;
+  }
+  .ctx button:hover { background: var(--bg-input); }
+  .ctx .sep { height: 1px; background: var(--border-subtle); margin: 4px 0; }
+
+  /* ── SVG 画布 mock ─────────────────────────── */
+  .kg-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .nd-text { font-size: 12px; fill: var(--text-primary); paint-order: stroke fill; stroke: rgba(255,255,255,.85); stroke-width: 4px; stroke-linejoin: round; }
+  .dim .nd-text, .dim text { opacity: .18; }
+  .edge { stroke: rgba(87,96,106,.3); stroke-width: 1; }
+  .edge.contain { stroke: rgba(87,96,106,.14); }
+  .edge.cooc { stroke-dasharray: 5 4; }
+  .edge.mention { stroke: #d7a010; stroke-dasharray: 2 4; }
+  .edge-label { font-size: 11px; fill: var(--text-tertiary); paint-order: stroke fill; stroke: rgba(255,255,255,.85); stroke-width: 3px; }
+
+  /* ── 文档信息面板（第二屏 mock） ─────────────────────────── */
+  .scrim { position: absolute; inset: 0; background: rgba(31,35,40,.34); backdrop-filter: blur(2px); z-index: 2000; display: flex; align-items: center; justify-content: center; }
+  .dialog {
+    width: 420px; background: var(--bg-base); border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .dlg-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); }
+  .dlg-title { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dlg-close { margin-left: auto; width: 26px; height: 26px; border: 0; background: none; color: var(--text-secondary); font-size: 16px; cursor: pointer; border-radius: var(--radius-sm); }
+  .dlg-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; }
+  .meta dt { font-size: 11px; color: var(--text-tertiary); }
+  .meta dd { font-size: 12px; margin: 2px 0 0; }
+  .sec-h { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .rows { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+  .rows li { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .rows .name { border: 0; background: none; padding: 0; font-size: 12px; color: var(--accent-primary); cursor: pointer; }
+  .rows .tag { flex: none; padding: 0 6px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font-size: 11px; color: var(--text-secondary); }
+  .rows .sub { font-size: 11px; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border-subtle); }
+  .btn.pri { color: var(--accent-primary); border-color: var(--accent-primary); background: var(--bg-elevated); }
+</style>
+</head>
+<body>
+
+<div class="screen-tag">状态 1 · <b>显示面板开启</b> + 右键菜单（P0/P1 全部控件） · 参数默认值 = 当前线上行为</div>
+
+<div class="kgp">
+  <header class="kgp-head">
+    <span class="kgp-mark" aria-hidden="true"></span>
+    <h2 class="kgp-name">知识图谱</h2>
+    <span class="kgp-count">文件夹 2 · 笔记 6 · 匹配 4 / 6</span>
+    <div class="kgp-tools">
+      <div class="filter-box"><span>⌕</span><span class="q">北极星</span><span class="x">×</span></div>
+      <button class="btn on">显示</button>
+      <button class="btn">适应画布</button>
+      <button class="btn">重新加载</button>
+      <span class="zoom">100%</span>
+    </div>
+  </header>
+
+  <div class="kgv">
+    <svg class="kg-svg" viewBox="0 0 980 560" preserveAspectRatio="xMidYMid meet">
+      <!-- 从属边（弱化细实线） -->
+      <line class="edge contain" x1="180" y1="120" x2="330" y2="200"/>
+      <line class="edge contain" x1="180" y1="120" x2="300" y2="330"/>
+      <line class="edge contain" x1="700" y1="110" x2="640" y2="300"/>
+      <line class="edge contain" x1="700" y1="110" x2="810" y2="290"/>
+      <!-- 共现边（虚线 + 标签） -->
+      <line class="edge cooc" x1="330" y1="200" x2="640" y2="300"/>
+      <text class="edge-label" x="485" y="245" text-anchor="middle">共现 2</text>
+      <line class="edge cooc" x1="300" y1="330" x2="640" y2="300"/>
+      <text class="edge-label" x="470" y="330" text-anchor="middle">共现 1</text>
+      <!-- 提及边（点线） -->
+      <line class="edge mention" x1="330" y1="200" x2="470" y2="450"/>
+      <text class="edge-label" x="395" y="335" text-anchor="middle">提及</text>
+      <line class="edge contain" x1="180" y1="120" x2="95" y2="360"/>
+      <!-- 筛选不匹配 → 整组降透明 -->
+      <g class="dim">
+        <line class="edge contain" x1="700" y1="110" x2="910" y2="480"/>
+        <circle cx="910" cy="480" r="14" fill="rgba(14,116,144,.28)" stroke="var(--accent-cyan)" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <circle cx="910" cy="480" r="6" fill="var(--accent-cyan)"/>
+        <text class="nd-text" x="910" y="510" text-anchor="middle">K8s 升级记录</text>
+      </g>
+
+      <!-- 文件夹节点：朱红实线环 -->
+      <g>
+        <circle cx="180" cy="120" r="17" fill="rgba(200,50,107,.14)" stroke="var(--kb-zhu)" stroke-width="2"/>
+        <circle cx="180" cy="120" r="7" fill="var(--kb-zhu)"/>
+        <text class="nd-text" x="180" y="155" text-anchor="middle">风控调研</text>
+      </g>
+      <g>
+        <circle cx="700" cy="110" r="15" fill="rgba(200,50,107,.14)" stroke="var(--kb-zhu)" stroke-width="2"/>
+        <circle cx="700" cy="110" r="6" fill="var(--kb-zhu)"/>
+        <text class="nd-text" x="700" y="143" text-anchor="middle">选型评估</text>
+      </g>
+
+      <!-- 笔记节点：青色虚线环 -->
+      <g>
+        <circle cx="330" cy="200" r="15" fill="rgba(14,116,144,.22)" stroke="var(--accent-cyan)" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <circle cx="330" cy="200" r="6" fill="var(--accent-cyan)"/>
+        <text class="nd-text" x="330" y="233" text-anchor="middle">北极星风控清单</text>
+      </g>
+      <g>
+        <circle cx="300" cy="330" r="13" fill="rgba(14,116,144,.22)" stroke="var(--accent-cyan)" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <circle cx="300" cy="330" r="5" fill="var(--accent-cyan)"/>
+        <text class="nd-text" x="300" y="361" text-anchor="middle">北极星展会纪要</text>
+      </g>
+      <g>
+        <circle cx="640" cy="300" r="14" fill="rgba(14,116,144,.22)" stroke="var(--accent-cyan)" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <circle cx="640" cy="300" r="6" fill="var(--accent-cyan)"/>
+        <text class="nd-text" x="640" y="332" text-anchor="middle">数据库选型</text>
+      </g>
+      <g>
+        <circle cx="810" cy="290" r="13" fill="rgba(14,116,144,.22)" stroke="var(--accent-cyan)" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <circle cx="810" cy="290" r="5" fill="var(--accent-cyan)"/>
+        <text class="nd-text" x="810" y="321" text-anchor="middle">Postgres 调优记录</text>
+      </g>
+      <g class="dim">
+        <circle cx="95" cy="360" r="13" fill="rgba(14,116,144,.22)" stroke="var(--accent-cyan)" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <circle cx="95" cy="360" r="5" fill="var(--accent-cyan)"/>
+        <text class="nd-text" x="95" y="391" text-anchor="middle">可视化选型</text>
+      </g>
+
+      <!-- 实体节点：实心球 -->
+      <g>
+        <circle cx="470" cy="450" r="10" fill="rgba(0,120,212,.6)"/>
+        <circle cx="470" cy="450" r="4" fill="var(--accent-primary)"/>
+        <text class="nd-text" x="470" y="478" text-anchor="middle">风控引擎</text>
+      </g>
+    </svg>
+
+    <!-- 右键菜单（挂在「北极星风控清单」节点上） -->
+    <div class="ctx" style="left: 360px; top: 200px;">
+      <button>打开这篇笔记</button>
+      <button>展开实体到图</button>
+      <div class="sep"></div>
+      <button>按文件夹筛选</button>
+      <button>按名称筛选</button>
+    </div>
+
+    <!-- 图谱显示面板 -->
+    <aside class="settings">
+      <div class="set-head">
+        <span class="set-title">图谱显示</span>
+        <button class="set-close" title="关闭" aria-label="关闭">×</button>
+      </div>
+      <div class="set-sec">显示设置</div>
+      <div class="set-row">
+        <span class="set-lbl">孤立节点</span>
+        <span class="switch off" role="switch" aria-checked="false"></span>
+        <span class="set-val">关</span>
+      </div>
+      <div class="set-row">
+        <span class="set-lbl">节点大小</span>
+        <input type="range" min="0" max="100" value="50">
+        <span class="set-val">50</span>
+      </div>
+      <div class="set-row">
+        <span class="set-lbl">文本透明度</span>
+        <input type="range" min="0" max="100" value="50">
+        <span class="set-val">50</span>
+      </div>
+      <div class="set-sec">布局调节（规划中）</div>
+      <div class="set-row">
+        <span class="set-lbl">连线粗细</span>
+        <input type="range" min="0" max="100" value="50" disabled>
+        <span class="set-val">50</span>
+      </div>
+      <div class="set-row" style="margin-top: 2px;">
+        <button class="link-btn">还原默认</button>
+      </div>
+      <div class="set-foot">实体 12 · 关系 8 · 已隐藏 3</div>
+    </aside>
+
+    <div class="kgv-hints">
+      <ul class="legend">
+        <li><span class="dot folder"></span>文件夹 2</li>
+        <li><span class="dot doc"></span>笔记 6</li>
+        <li><span class="dot entity"></span>概念 1</li>
+      </ul>
+      <p class="kgv-hint">默认按文件夹与笔记成图：点笔记节点查看它提到的实体，点实体节点展开提及它的笔记。虚线「共现 n」是统计相似度，不是语义关系。</p>
+    </div>
+  </div>
+</div>
+
+<div class="screen-tag" style="margin-top: 2px;">状态 2 · <b>文档信息面板</b>（点笔记节点弹出，列出提到的实体；行点实体 → 实体详情）</div>
+
+<div class="kgp" style="height: 420px; position: relative;">
+  <div class="scrim">
+    <div class="dialog" role="dialog" aria-modal="true" aria-label="文档信息">
+      <div class="dlg-head">
+        <h2 class="dlg-title">北极星风控清单</h2>
+        <button class="dlg-close" title="关闭" aria-label="关闭">×</button>
+      </div>
+      <div class="dlg-body">
+        <dl class="meta">
+          <div><dt>文件夹</dt><dd>风控调研</dd></div>
+          <div><dt>切片</dt><dd>4</dd></div>
+          <div><dt>更新</dt><dd>2026-12-07</dd></div>
+        </dl>
+        <section>
+          <h3 class="sec-h">提到的实体（4）</h3>
+          <ul class="rows" style="margin-top: 8px;">
+            <li><button class="name">风控引擎</button><span class="tag">概念</span><span class="sub">风控引擎、风控</span></li>
+            <li><button class="name">规则引擎</button><span class="tag">产品</span><span class="sub">规则引擎</span></li>
+            <li><button class="name">华东节点</button><span class="tag">主机</span><span class="sub">华东节点</span></li>
+            <li><button class="name">灰度发布</button><span class="tag">概念</span><span class="sub">灰度、灰度发布</span></li>
+          </ul>
+        </section>
+      </div>
+      <div class="dlg-foot">
+        <button class="btn">打开这篇笔记</button>
+        <button class="btn pri">展开实体到图</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

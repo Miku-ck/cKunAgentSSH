@@ -5,7 +5,7 @@
       ref="menuRef"
       class="knm"
       role="menu"
-      aria-label="新建"
+      aria-label="新增"
       :style="style"
       @keydown="onKeydown"
     >
@@ -28,13 +28,13 @@
 /**
  * 头部「＋」点开的新建菜单。
  *
- * 图标是本项目「菜单项不配图标」规则的一处显式例外：这四项是**类型指示**
- * （笔记 / 画布 / 文件夹 / 导入），与目录面的文件夹图标同源，去掉图标后四项
- * 只剩文字，扫读时分辨不出谁是谁。例外登记在 DESIGN.md。
+ * 图标是本项目「菜单项不配图标」规则的一处显式例外：这几项是**类型指示**
+ * （笔记 / 文件夹 / 导入），与目录面的文件夹图标同源，去掉图标后只剩文字，
+ * 扫读时分辨不出谁是谁。例外登记在 DESIGN.md。
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
-export type NewKind = 'note' | 'canvas' | 'folder' | 'import'
+export type NewKind = 'note' | 'folder' | 'import'
 
 const props = defineProps<{
   open: boolean
@@ -49,15 +49,13 @@ const emit = defineEmits<{
 
 const ICON = {
   note: '<svg viewBox="0 0 16 16"><path d="M4 2.5h5.5L12.5 5.5v8H4z"/><path d="M9.5 2.5v3h3M6 8.5h4.5M6 11h3"/></svg>',
-  canvas: '<svg viewBox="0 0 16 16"><path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3"/><path d="M8 6v4M6 8h4"/></svg>',
   folder: '<svg viewBox="0 0 16 16"><path d="M2.5 4.5h4l1.5 1.5h5.5v7h-11z"/></svg>',
   upload: '<svg viewBox="0 0 16 16"><path d="M2.5 4.5h4l1.5 1.5h5.5v7h-11z"/><path d="M8 12V7.5M6.2 9.2L8 7.4l1.8 1.8"/></svg>',
 }
 
 const ITEMS: { key: NewKind; label: string; icon: string }[] = [
-  { key: 'note', label: '新建笔记', icon: ICON.note },
-  { key: 'canvas', label: '新建画布', icon: ICON.canvas },
-  { key: 'folder', label: '新建文件夹', icon: ICON.folder },
+  { key: 'note', label: '新增笔记', icon: ICON.note },
+  { key: 'folder', label: '新增文件夹', icon: ICON.folder },
   { key: 'import', label: '导入文件', icon: ICON.upload },
 ]
 

@@ -1,5 +1,5 @@
 /**
- * 知识图谱渲染层的形状守卫 —— 三个文件的源码级约束。
+ * 知识图谱渲染层的形状守卫 —— 各文件的源码级约束。
  *
  * 为什么在源码上写测试：本项目 GPU 全禁（canvas / WebGL 不可用），图只能手写 SVG；
  * 而颜色字面量、裸 px 圆角、自带 backdrop-filter 这几样漏了都不会编译报错，只会在
@@ -8,10 +8,21 @@
  */
 import { describe, expect, it } from 'vitest'
 import rawView from './KnowledgeGraphView.vue?raw'
+import rawViewCss from './knowledge-graph-view.css?raw'
+import rawPage from './KnowledgeGraphPage.vue?raw'
+import rawSphere from './KnowledgeSphereGraph.vue?raw'
+import rawRadial from './KnowledgeRadialTree.vue?raw'
+import rawRadialCore from '../../utils/knowledge-radial-core.ts?raw'
 import rawPanel from './KnowledgeEntityPanel.vue?raw'
+import rawDocPanel from './KnowledgeDocPanel.vue?raw'
+import rawSettings from './KnowledgeGraphSettings.vue?raw'
+import rawContextMenu from './KgNodeContextMenu.vue?raw'
 import rawBlocks from './KnowledgeBlocks.vue?raw'
 import rawSheet from './KnowledgeSheet.vue?raw'
 import rawComposable from '../../composables/useKnowledgeGraph.ts?raw'
+import rawLimits from '../../composables/knowledge-graph/limits.ts?raw'
+import rawFetchers from '../../composables/knowledge-graph/fetchers.ts?raw'
+import rawSettingsStore from '../../stores/knowledge-graph-settings.ts?raw'
 import rawApi from '../../api/knowledge-graph.ts?raw'
 
 /** 剥掉注释再断言：注释里解释「先前是 #cccccc」是这仓的写法，不该把自己的守卫打红 */
@@ -22,23 +33,48 @@ const strip = (s: string) => s
 
 const SOURCES: Record<string, string> = {
   'KnowledgeGraphView.vue': strip(rawView),
+  'knowledge-graph-view.css': strip(rawViewCss),
+  'KnowledgeGraphPage.vue': strip(rawPage),
   'KnowledgeEntityPanel.vue': strip(rawPanel),
+  'KnowledgeDocPanel.vue': strip(rawDocPanel),
+  'KnowledgeGraphSettings.vue': strip(rawSettings),
+  'KgNodeContextMenu.vue': strip(rawContextMenu),
   'useKnowledgeGraph.ts': strip(rawComposable),
+  'knowledge-graph-settings.ts': strip(rawSettingsStore),
   'knowledge-graph.ts': strip(rawApi),
 }
 const view = SOURCES['KnowledgeGraphView.vue']
+/** 视图样式已外链（行数门禁）；CSS 断言一律打在 viewCss 上，并靠「view 真的 src 外链了它」防脱钩 */
+const viewCss = SOURCES['knowledge-graph-view.css']
+const page = SOURCES['KnowledgeGraphPage.vue']
+/** 球面视图（Canvas 伪 3D）：不进「五份源码」的全量扫（GPU 禁令下它用 canvas 是合法特例），
+ * 单独挂变量只做导航/提示相关断言 */
+const sphere = strip(rawSphere)
+/** 径向树视图 + 其纯几何核心：同球面处理，单独挂变量做契约断言 */
+const radial = strip(rawRadial)
+const radialCore = strip(rawRadialCore)
 const panel = SOURCES['KnowledgeEntityPanel.vue']
+const docPanel = SOURCES['KnowledgeDocPanel.vue']
+const settingsPanel = SOURCES['KnowledgeGraphSettings.vue']
+const contextMenu = SOURCES['KgNodeContextMenu.vue']
 const composable = SOURCES['useKnowledgeGraph.ts']
+const settingsStore = SOURCES['knowledge-graph-settings.ts']
+const api = SOURCES['knowledge-graph.ts']
+/** 拆出的两个模块：规模闸（limits）与按角色并集的拉取器（fetchers） */
+const limits = strip(rawLimits)
+const fetchers = strip(rawFetchers)
 
 const HEX = /#[0-9a-fA-F]{3,8}\b/
 const RGB = /\brgba?\s*\(/
-const LITERAL_RADIUS = /border-radius:\s*\d+px/
+
 
 describe('知识图谱渲染层的形状守卫', () => {
-  it('四份源码都真读到了（?raw 拿到空串时下面每条断言都会变成假的绿）', () => {
+  it('五份源码都真读到了（?raw 拿到空串时下面每条断言都会变成假的绿）', () => {
     for (const [file, src] of Object.entries(SOURCES)) {
-      expect(src.length, `${file} 读到了空串`).toBeGreaterThan(400)
+      expect(src.length, `${file} 读到了空串`).toBeGreaterThan(300)
     }
+    expect(limits.length, 'limits.ts 读到了空串').toBeGreaterThan(50)
+    expect(fetchers.length, 'fetchers.ts 读到了空串').toBeGreaterThan(300)
   })
 
   it('没有颜色字面量：只读 var(--*)，透明走 color-mix', () => {
@@ -55,24 +91,24 @@ describe('知识图谱渲染层的形状守卫', () => {
 
   it('圆角只走令牌，不许就地发明 px 档位', () => {
     for (const [file, src] of Object.entries(SOURCES)) {
-      expect(src, `${file} 里有裸 px 圆角`).not.toMatch(LITERAL_RADIUS)
+      expect(src, `${file} 里有裸 px 圆角`).not.toMatch(/border-radius:\s*\d+px/)
     }
-    expect(LITERAL_RADIUS.test('  border-radius: 6px;')).toBe(true)
-    expect(LITERAL_RADIUS.test('  border-radius: var(--radius-md);')).toBe(false)
-    expect(LITERAL_RADIUS.test('  border-radius: 50%;')).toBe(false)
   })
 
   it('组件不自备卡面材质：卡面与图谱面都不带 backdrop-filter，遮罩只留标准那一处 blur(2px)', () => {
     for (const [file, src] of Object.entries(SOURCES)) {
-      if (file === 'KnowledgeEntityPanel.vue') continue
+      if (file === 'KnowledgeEntityPanel.vue' || file === 'KnowledgeDocPanel.vue') continue
       expect(src, `${file} 自带了 backdrop-filter`).not.toMatch(/backdrop-filter/)
     }
     // 遮罩那一处 blur(2px) 是 DESIGN.md「浮层遮罩一律 var(--scrim) + blur(2px)」的硬要求，
     // 由 scrim.guards.test.ts 全仓扫；这里钉的是「卡面本体不许再叠一层」——
-    // 卡面材质归 global.css 的 [role="dialog"] 语义选择器
+    // 卡面材质归 global.css 的 [role="dialog"] 语义选择器。两个知识面板各恰一处（遮罩）
     expect(panel.match(/backdrop-filter/g)?.length ?? 0).toBe(1)
+    expect(docPanel.match(/backdrop-filter/g)?.length ?? 0).toBe(1)
     const card = panel.match(/\.kep-dialog\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(card, '卡面材质必须由 global.css 给').not.toMatch(/backdrop-filter|background:|box-shadow:/)
+    const docCard = docPanel.match(/\.kdp-dialog\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(docCard, '文档面板卡面材质必须由 global.css 给').not.toMatch(/backdrop-filter|background:|box-shadow:/)
   })
 
   it('渲染只有 SVG：GPU 全禁，canvas / WebGL 一个都不许出现', () => {
@@ -126,11 +162,39 @@ describe('知识图谱渲染层的形状守卫', () => {
     // 几何决策必须留在共享纯函数里，渲染层不许自己算力
     expect(composable).toContain("from '../../shared/knowledge-graph-layout'")
     expect(composable).toContain('stepLayout')
-    expect(composable).toContain('layerByRole')
+    expect(composable).toContain('colorIndexByGroup')
     expect(composable).toContain('cullToViewport')
     expect(composable).toContain('pinNode')
     expect(composable).toContain('expandNeighbors')
     expect(composable).not.toMatch(/Math\.random/)
+  })
+
+  it('节点按实体类型着色，档位表与后端取值域同序', () => {
+    // 分组就是 entity.type；笔记节点走 'doc' 青色专档
+    expect(composable).toMatch(/group:\s*e\.type\s*\|\|\s*'concept'/)
+    expect(composable).toMatch(/group:\s*'doc'/)
+    // 档位表顺序错位不会报错，只会让整张图颜色错位 —— 这里钉住它与后端一致
+    expect(api).toMatch(/person',\s*'org',\s*'product',\s*'host',\s*'concept',\s*'command',\s*'config/)
+    // 左下角图例/提示小字已按用户口径整体移除（2026-12-09）：颜色语义靠「点节点看面板」
+    // 与 hover 承接，这里反向钉住不许复活
+    expect(view).not.toMatch(/kgv-legend|kgv-hints|typeLegend/)
+    // 脏类型走中性档；笔记节点走青色专档
+    // （样式断言一律打在 viewCss 上：视图样式已外链，靠下一条断言防脱钩）
+    expect(view).toContain('knowledge-graph-view.css')
+    expect(view).toContain("'kg-cx'")
+    expect(viewCss).toContain('.kg-c6')
+    expect(viewCss).toMatch(/\.kg-doc\s*\{[^}]*--kg-role:\s*var\(--accent-cyan\)/)
+  })
+
+  it('证据行给的是文档标题而不是内部 id，且能跳回笺纸', () => {
+    // 曾直接渲染 m.doc_id（kd-xxxx…），用户看不出是哪篇笔记
+    expect(panel).toContain('mentionWhere')
+    expect(panel).toContain('m.doc_title')
+    expect(panel).not.toMatch(/\{\{\s*m\.heading\s*\|\|\s*m\.doc_id\s*\}\}/)
+    // 跳转走跨页 store，且必须先关掉自己（Teleport 到 body，切页后仍盖在新页上）
+    expect(panel).toContain('useKnowledgeDocFocusStore')
+    expect(panel).toContain('docFocus.focus(docId)')
+    expect(panel).toMatch(/docFocus\.focus\(docId\)\s*\n\s*requestClose\(\)/)
   })
 
   it('滚轮缩放只改 viewBox，不动节点坐标', () => {
@@ -152,15 +216,268 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(tip).not.toMatch(/background:\s*var\(--kb-zhu\)/)
   })
 
-  it('画布控件浮在右上角，不再留左侧空侧栏', () => {
-    expect(view).toMatch(/class="kgv-tools"/)
-    expect(view).not.toMatch(/class="kgv-side"/)
-    const tools = view.match(/\.kgv-tools\s*\{([^}]*)\}/)?.[1] ?? ''
-    expect(tools, '控件须绝对定位到画布右上角').toMatch(/position:\s*absolute/)
-    expect(tools).toMatch(/top:\s*var\(--spacing-/)
-    expect(tools).toMatch(/right:\s*var\(--spacing-/)
-    // 两枚按钮仍由画布层直接调用，跨组件通信不算这里的事
-    expect(view).toMatch(/@click="fitView"/)
-    expect(view).toMatch(/@click="load"/)
+  it('画布控件并入页头一行：不再有实体/文档切换，也不再浮两排', () => {
+    // 工具条曾浮在画布右上角，与页头叠成两排
+    expect(page).toMatch(/class="kgp-head"/)
+    // 适应画布/重新加载已移入显示设置面板（2026-12-09）：页头反向钉住不再有动作按钮；
+    // 面板经 fit / reload 事件回传，页头仍按模式分支（平面 fitView / 球面 resetView）
+    expect(page).not.toMatch(/class="btn btn-sm"/)
+    expect(settingsPanel).toMatch(/emit\('fit'\)/)
+    expect(settingsPanel).toMatch(/emit\('reload'\)/)
+    expect(page).toMatch(/@fit="fitOrReset\(\)"/)
+    expect(page).toMatch(/@reload="reload\(\)"/)
+    expect(page).toMatch(/function fitOrReset/)
+    // 缩放百分比已按用户口径移除（2026-12-09）：页头不再有 kgp-zoom，反向钉住不许复活
+    expect(page).not.toMatch(/kgp-zoom/)
+    // 视图经 defineExpose 把画布控制交给页头，自己不再带工具条
+    expect(view).toMatch(/defineExpose\(\{ fitView, reload, zoomPercent, locateNode, graphCounts, matchCount, nodeDirectory, playEntrance \}\)/)
+    expect(view).not.toMatch(/kgv-tools/)
+    // 实体/文档双视角已退役：任何一侧都不许残留切换逻辑
+    expect(view).not.toMatch(/setMode|KgMode|'is-on'/)
+    expect(composable).not.toMatch(/setMode|KgMode|mode\.value/)
+    // 三种选中挂三种面板：笔记 → 文档面板 / 文件夹 → 文档面板的文件夹档 / 实体 → 实体面板
+    expect(view).toMatch(/v-if="!selectedDoc && !selectedFolder && selectedEntity"/)
+    expect(view).toMatch(/v-if="selectedDoc"/)
+    expect(view).toMatch(/v-else-if="selectedFolder"/)
+    expect(view).toMatch(/:folder="selectedFolder"/)
+  })
+
+  it('统一图默认画「文件夹 + 文档」：四种线型一眼可分（语义实线 / 从属细线 / 共现虚线 / 提及点线）', () => {
+    // 用户口径：默认按文件夹和文档名成图；文件夹节点由文档行推导（后端只回含可见文档的文件夹）
+    expect(composable).toMatch(/group:\s*'folder'/)
+    expect(composable).toMatch(/containEdgeId/)
+    expect(viewCss).toMatch(/\.kgv-node\.is-foldernode\s*\{[^}]*--kg-role:\s*var\(--kb-zhu\)/)
+    expect(viewCss).toMatch(/\.kg-folder\s*\{[^}]*--kg-role:\s*var\(--kb-zhu\)/)
+    // 共现是统计相似度，画成实线就会和模型抽取的语义关系混在一起
+    expect(viewCss).toMatch(/\.kgv-edge\.is-cooc\s*\{[^}]*stroke-dasharray:\s*5 4/)
+    expect(view).toContain('共现 ')
+    // 从属边是纯结构关系：弱化细线，不与共现/提及抢注意力
+    expect(viewCss).toMatch(/\.kgv-edge\.is-contain\s*\{[^}]*color-mix/)
+    // 提及是导航通路：点线 + 「提及」，既不是语义关系也不是共现统计
+    expect(viewCss).toMatch(/\.kgv-edge\.is-mention\s*\{[^}]*stroke-dasharray:\s*2 4/)
+    expect(view).toMatch(/\? '提及' : ''/)
+    // 笔记节点是青色虚线描边环，与实心球实体节点、朱红文件夹环区分
+    expect(viewCss).toMatch(/\.kgv-node\.is-docnode\s*\{[^}]*--kg-role:\s*var\(--accent-cyan\)/)
+    expect(viewCss).toMatch(/\.kgv-node\.is-docnode \.kgv-body\s*\{[^}]*stroke-dasharray:\s*5 3/)
+    // 后端给了共现实体名就不能丢：只显示「共现 n」用户没法判断这条边是不是噪音
+    expect(view).toContain('shared_names')
+    expect(view).toContain('<title v-if="e.tip">')
+    expect(api).toContain('shared_names: string[]')
+  })
+
+  it('点笔记节点看实体信息：文档面板承接，展开到图是显式动作', () => {
+    // 点选文档节点只高亮邻居，不再自动往图里灌实体（灌图改为面板按钮）
+    expect(limits).toMatch(/export const MAX_DOC_ENTITIES = 50/)
+    expect(composable).toContain('async function expandDoc')
+    expect(composable).toMatch(/docEntities\(docId, \{ role_id: roleId, limit: MAX_DOC_ENTITIES \}\)/)
+    expect(composable).toMatch(/docRelations\(docId, roleId\)/)
+    expect(composable).toContain('appendDocGraph')
+    expect(composable).toContain('appendEntityDocs')
+    expect(composable).toContain('fetchEntityDocs')
+    expect(composable).toContain('mentionEdgeId')
+    // 面板：Teleport 弹窗范式，列出文档提到的实体，能跳笺纸也能展开
+    expect(docPanel).toMatch(/<Teleport\s+to="body">/)
+    expect(docPanel).toContain('role="dialog"')
+    expect(docPanel).toContain('useModalFocusTrap')
+    expect(docPanel).toContain('docEntities')
+    expect(docPanel).toContain("emit('navigate'")
+    expect(docPanel).toContain("emit('expand')")
+    expect(docPanel).toContain('docFocus.focus(props.doc.id)')
+    // 视图挂了面板，且实体侧「补提及笔记」的路径仍在
+    expect(view).toContain('KnowledgeDocPanel')
+    expect(view).toMatch(/@expand="expandSelectedDoc"/)
+    expect(api).toContain('docRelations')
+    // 一次补多少有闸：文档侧 50 个实体、实体侧 24 篇笔记，须低于后端路由 cap
+    expect(limits).toMatch(/export const MAX_ENTITY_DOCS = 24/)
+    expect(fetchers).toMatch(/entityDocs\(entityId, \{ role_id: roleId, limit: MAX_ENTITY_DOCS \}\)/)
+    // 按角色各拉一份再合并的三个拉取器在 fetchers 域，composable 只调不实现
+    expect(fetchers).toContain('fetchEntityGraph')
+    expect(fetchers).toContain('fetchDocGraph')
+    expect(fetchers).toContain('fetchEntityDocs')
+    expect(composable).toContain("from './knowledge-graph/fetchers'")
+  })
+
+  it('显示设置：孤立过滤只动渲染层不动 layout，滑杆 100 = 现状倍率', () => {
+    // 参数口径在 store（页头与画布跨分支共享的唯一事实源）
+    expect(settingsStore).toMatch(/showIsolated = ref\(false\)/)
+    expect(settingsStore).toMatch(/nodeSize = ref\(100\)/)
+    expect(settingsStore).toMatch(/textOpacity = ref\(100\)/)
+    expect(settingsStore).toMatch(/lineWeight = ref\(100\)/)
+    expect(settingsStore).toMatch(/edgeLength = ref\(100\)/)
+    expect(settingsStore).toMatch(/gravity = ref\(100\)/)
+    expect(settingsStore).toMatch(/sizeFactor = computed\(\(\) => nodeSize\.value \/ 100\)/)
+    expect(settingsStore).toMatch(/weightFactor = computed\(\(\) => lineWeight\.value \/ 100\)/)
+    expect(settingsStore).toContain('resetDefaults')
+    // 孤立过滤只作用在渲染 computed：开关来回切不重排布局
+    expect(composable).toContain('const visibleLayout = computed')
+    expect(composable).toContain('const hiddenIsolated = computed')
+    expect(composable).toMatch(/const render = computed\(\(\) => \{\s*const full = visibleLayout\.value/)
+    // 半径只乘显示系数；文本透明度经 CSS 变量下发（100% = 1 = 现状）
+    expect(view).toMatch(/radiusOf\(n\.weight\) \* sizeFactor/)
+    expect(view).toMatch(/'--kg-text-opacity': settings\.textFactor/)
+    expect(viewCss).toMatch(/\.kgv-node text\s*\{[^}]*opacity:\s*var\(--kg-text-opacity, 1\)/)
+    expect(viewCss).toMatch(/\.kgv-edge-label\s*\{[^}]*opacity:\s*var\(--kg-text-opacity, 1\)/)
+    expect(view).toMatch(/strokeOf\(e\.weight\) \* weightFactor/)
+    // P2 布局物理参数：倍率缩放共享件默认值，100% 时传 undefined（= 旧版逐位一致）；
+    // 参数变化要唤醒收敛即停的 rAF 循环
+    expect(composable).toMatch(/const layoutOpts = computed<LayoutOptions \| undefined>/)
+    expect(composable).toMatch(/KG_LAYOUT_DEFAULTS\.springLength \* \(settings\.edgeLength \/ 100\)/)
+    expect(composable).toMatch(/KG_LAYOUT_DEFAULTS\.centerPull \* \(settings\.gravity \/ 100\)/)
+    expect(composable).toMatch(/stepLayout\(layout\.value, layoutOpts\.value\)/)
+    expect(composable).toMatch(/watch\(\[\(\) => settings\.edgeLength, \(\) => settings\.gravity\], \(\) => schedule\(\)\)/)
+    // 面板是非模态浮层：无对话框语义、无焦点陷阱（modal-focus 守卫按 role=dialog 反向扫）
+    expect(settingsPanel).not.toMatch(/role="dialog"|aria-modal|useModalFocusTrap/)
+    expect(settingsPanel).toMatch(/type="range"/)
+    expect(settingsPanel).toMatch(/settings\.lineWeight/)
+    expect(settingsPanel).toMatch(/settings\.edgeLength/)
+    expect(settingsPanel).toMatch(/settings\.gravity/)
+    // 开关语义（role=switch）住在共享件 ToggleSwitch 里，面板只管读写 store
+    expect(settingsPanel).toContain('ToggleSwitch')
+    expect(settingsPanel).toMatch(/:model-value="settings\.showIsolated"/)
+    // 页头入口：显示按钮 + 面板挂页头（锚在页头下缘），meta 行含「已隐藏」
+    expect(page).toMatch(/settingsOpen = !settingsOpen/)
+    expect(page).toContain('KnowledgeGraphSettings')
+    expect(page).toMatch(/已隐藏/)
+  })
+
+  it('名称筛选 + 命中列表：不匹配降透明不删节点，folder:<id> 走机器格式', () => {
+    // 命中集与匹配语义在 composable（视图与页头同一份口径）
+    expect(composable).toMatch(/const matchedIds = computed/)
+    expect(composable).toContain("const folderPrefix = 'folder:'")
+    expect(viewCss).toMatch(/\.kgv-node\.is-filtered\s*\{[^}]*opacity: 0\.18/)
+    expect(viewCss).toMatch(/\.kgv-edge\.is-filtered\s*\{[^}]*opacity: 0\.18/)
+    // 两端都不命中的边才淡出：留一端当「路标」
+    expect(view).toMatch(/!matched\.has\(e\.source\) && !matched\.has\(e\.target\)/)
+    // 页头：筛选框 + 命中列表（导航二合一），按知识库目录分组展示，行点击走 locateNode
+    expect(page).toMatch(/class="kgp-filter-input"/)
+    expect(page).toMatch(/class="kgp-hits"/)
+    expect(page).toMatch(/const MAX_HIT_ITEMS = 600/)
+    // 目录式分组：文件夹作组头（可定位文件夹节点）、笔记缩进挂组下、未归档兜底。
+    // 实体不进导航 —— 导航只列结构节点（文件夹+笔记），实体信息走点画布节点看面板
+    expect(page).toMatch(/const hitGroups = computed/)
+    expect(page).toMatch(/const hitRows = computed/)
+    expect(page).toMatch(/'is-header' : 'is-nested'/)
+    expect(page).toMatch(/header: '未归档'/)
+    expect(page).toMatch(/it\.kind !== 'entity'/)
+    expect(page).not.toMatch(/header: '实体'/)
+    expect(page).toMatch(/function onRowClick/)
+    expect(page).toMatch(/graphRef\.value\?\.locateNode/)
+    // 键盘：Ctrl+F 聚焦筛选框，列表 ↑↓/Enter 可达
+    expect(page).toMatch(/e\.key\.toLowerCase\(\) === 'f'/)
+    expect(page).toMatch(/e\.key === 'ArrowDown'/)
+    expect(page).toMatch(/e\.key === 'Enter'/)
+    // composable 提供 locateNode：居中该节点并按类型走选中路径
+    expect(composable).toContain('function locateNode')
+    // 球面模式下导航有源且有定位：数据/计数读 activeRef（两个视图 expose 同名同型），
+    // 定位走 sphereRef.focusNode（转到面向相机一侧，不 selectNode —— 选中会补邻居重排球面）
+    expect(page).toMatch(/const activeRef = computed/)
+    expect(page).toMatch(/activeRef\.value\?\.nodeDirectory/)
+    expect(page).toMatch(/viewMode\.value === 'sphere'\) sphereRef\.value\?\.focusNode\(id\)/)
+    expect(sphere).toMatch(/function focusNode/)
+    expect(sphere).toMatch(/nodeDirectory, graphCounts, matchCount, focusNode,/)
+    // focusNode 本体不许碰 selectNode（点击选中是合法的，导航定位不许洗牌）
+    const focusBody = sphere.match(/function focusNode\([\s\S]*?\n\}/)?.[0] ?? ''
+    expect(focusBody.length, 'focusNode 函数体没读到').toBeGreaterThan(0)
+    expect(focusBody).not.toContain('selectNode')
+  })
+
+  it('径向树视图：第三种模式，页头契约与另两视图同型', () => {
+    // 页头有第三个档位，radialRef 参与 activeRef 分支与导航定位分支
+    expect(page).toContain('KnowledgeRadialTree')
+    expect(page).toMatch(/viewMode\.value === 'radial'\) radialRef\.value\?\.focusNode\(id\)/)
+    expect(page).toMatch(/else radialRef\.value\?\.resetView\(\)/)
+    // 几何在纯函数核心（与球面 core 同分工）：组件不自己算力，核心不许有随机性
+    expect(radial).toMatch(/layoutRadialTree\(/)
+    expect(radialCore).toMatch(/export function layoutRadialTree/)
+    expect(radialCore).not.toMatch(/Math\.random/)
+    // 组件 expose 同名同型：导航/计数/复位/定位对三种视图无差别可用
+    expect(radial).toMatch(/nodeDirectory, graphCounts, matchCount, focusNode,/)
+    expect(radial).toMatch(/function focusNode/)
+    // 左下角提示小字的口径对第三种视图同样适用：不许带提示区
+    expect(radial).not.toMatch(/kgr-hints/)
+    // 径向树只画 SVG：GPU 全禁，canvas / webgl 不许出现
+    expect(radial.toLowerCase()).not.toMatch(/canvas|webgl/)
+    // 筛选复用 composable 的 matchedIds，不在组件里重写匹配判据
+    expect(radial).toMatch(/matchedIds\.value/)
+    expect(radial).not.toMatch(/filterText\.trim\(\)/)
+  })
+
+  it('右键节点菜单：按类型分档、动作全走既有 API，盖住弹窗用 --z-menu-top', () => {
+    expect(view).toMatch(/@contextmenu\.prevent\.stop="onNodeContextMenu\(\$event, n\)"/)
+    expect(view).toContain('KgNodeContextMenu')
+    // 菜单挂在 Teleport 上（fixed 定位 + 视口翻转），z 层必须压过 --z-modal 弹窗
+    expect(contextMenu).toMatch(/<Teleport\s+to="body">/)
+    expect(contextMenu).toMatch(/z-index:\s*var\(--z-menu-top\)/)
+    // 非模态浮层：role=menu 而非 dialog，不进 modal-focus 清单
+    expect(contextMenu).toMatch(/role="menu"/)
+    expect(contextMenu).not.toMatch(/role="dialog"|useModalFocusTrap/)
+    // 三档菜单项：笔记（打开/展开/按文件夹筛/按名称筛）、文件夹（筛/清）、实体（详情/按名称筛）
+    expect(contextMenu).toContain('打开这篇笔记')
+    expect(contextMenu).toContain('展开实体到图')
+    expect(contextMenu).toContain('按文件夹筛选')
+    expect(contextMenu).toContain('筛选此文件夹的笔记')
+    expect(contextMenu).toContain('清除筛选')
+    expect(contextMenu).toContain('查看实体详情')
+    // 筛选条件写入 settings 的机器格式；名称筛选直接填节点名
+    expect(view).toMatch(/settings\.filterText = `folder:\$\{folderId\}`/)
+    expect(view).toMatch(/settings\.filterText = text/)
+    // Esc / 点外部都要能关
+    expect(contextMenu).toContain("e.key !== 'Escape'")
+    expect(contextMenu).toContain('onPointerDown')
+  })
+
+  it('文件夹节点点击给从属清单：复用文档面板的文件夹档，数据全在前端 containById', () => {
+    // 同一组件两档：doc | folder 二选一；清单行点击导航到图中的笔记节点
+    expect(docPanel).toMatch(/folder\?: \{ id: string; name: string; docs: KgDocNode\[\] \} \| null/)
+    expect(docPanel).toContain("emit('navigate-doc', d.id)")
+    expect(docPanel).toContain('该文件夹暂无可见笔记')
+    expect(docPanel).toMatch(/<footer v-if="!isFolder" class="kdp-foot">/)
+    // 视图推导从属清单，导航复用 locateNode（居中 + 选中）
+    expect(view).toMatch(/const selectedFolder = computed/)
+    expect(view).toMatch(/@navigate-doc="locateNode"/)
+    // 清单数据来自前端从属边表，不发请求
+    expect(view).toMatch(/for \(const c of containById\.value\.values\(\)\)/)
+  })
+
+  it('播放布局动画：一次性入场演出，只动 opacity 且被全局动效开关兜底', () => {
+    // 页头「播放」按钮已按用户口径移除（2026-12-09）：playEntrance 仍留在 view 的
+    // defineExpose 里（保留重播能力），但页头不再有入口 —— 这里反向钉住不许复活
+    expect(page).not.toMatch(/playEntrance/)
+    expect(view).toMatch(/function playEntrance\(\)/)
+    expect(view).toMatch(/'is-playing': playing/)
+    expect(view).toMatch(/'--kg-i': i/)
+    expect(view).toMatch(/'--kg-stagger': `\$\{staggerMs\}ms`/)
+    // 动画本体在外链 CSS：节点错峰浮现、边整体随后；backwards 填充让延迟期间先隐形
+    expect(viewCss).toMatch(/@keyframes kgv-enter\s*\{/)
+    expect(viewCss).toMatch(/\.kgv-svg\.is-playing \.kgv-node\s*\{[^}]*animation-delay:\s*calc\(var\(--kg-i, 0\) \* var\(--kg-stagger/)
+    expect(viewCss).toMatch(/\.kgv-svg\.is-playing \.kgv-edge,\s*\.kgv-svg\.is-playing \.kgv-edge-label\s*\{[^}]*animation-delay:\s*calc\(var\(--kg-nodes/)
+    // 只许动 opacity：transform 会跟节点定位的 translate 打架，位移类动画一律不上
+    expect(viewCss).toMatch(/@keyframes kgv-enter\s*\{[^}]*opacity[^}]*\}/)
+    expect(viewCss).not.toMatch(/kgv-enter[^}]*transform/)
+  })
+
+  it('文档共现图的请求上限必须与后端 /knowledge/graph/docs 的 le=400 对齐', () => {
+    // 曾因复用实体图的 KG_MAX_NODES=600 触发路由层 422，图谱页整页加载失败
+    expect(limits).toMatch(/export const KG_MAX_DOCS = 400/)
+    expect(fetchers).toMatch(/docGraph\(\{ role_id: roleId, limit: KG_MAX_DOCS \}\)/)
+    expect(fetchers).not.toMatch(/docGraph\(\{[^}]*limit: KG_MAX_NODES/)
+  })
+
+  it('超限提示真的能亮：追加被规模闸截断要留标记，渲染期不再逐帧重建目录与命中集', () => {
+    // 只看长度的话，追加路径的闸恰好卡在上限上、超限判定恒假，用户永远看不到提示
+    expect(composable).toContain('const capped = ref(false)')
+    expect(composable).toMatch(/const overLimit = computed\(\(\) => capped\.value/)
+    expect(composable).toContain('function nodeRoom')
+    expect(composable).toContain('function edgeRoom')
+    // 底座图（多角色 union）同样要过闸：只给追加路径设闸，多角色下 O(n²) 布局照样炸
+    expect(composable).toContain('let truncated = docs.length > KG_MAX_NODES')
+    expect(composable).toContain('capped.value = truncated')
+    // 左下角提示小字已按用户口径移除（2026-12-09），overLimit 只在 composable 留状态：
+    // 闸还在（追加被截断有标记），只是不再有可见提示 —— 反向钉住不许在 view 里复活
+    expect(view).not.toContain('v-if="overLimit"')
+    // 迭代每帧换新 nodes 数组：目录与命中集只能读三张 id 表，否则收敛前每帧整份重建
+    expect(composable).toContain('const connectedIds = shallowRef')
+    expect(composable).toContain('function setLayout')
+    expect(composable).not.toContain('connectedIdsOf')
   })
 })

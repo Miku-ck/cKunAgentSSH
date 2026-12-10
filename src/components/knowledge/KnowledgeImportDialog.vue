@@ -33,13 +33,16 @@
               <input
                 class="kid-file"
                 type="file"
-                aria-label="选择要上传的文件"
+                multiple
+                accept=".pdf,.docx,.md,.markdown,.txt,.rst,.log,.text,.html,.htm,.xhtml,.json,.yaml,.yml,.toml,.csv,.tsv,.xml"
+                aria-label="选择要上传的文件（可多选）"
                 @change="onFile"
               />
               <p class="kid-hint">
-                文本 10MB、二进制 20MB 以内。PDF 与 docx 需要后端装好解析依赖，缺依赖时文档会标成失败并写明原因，不会静默产出空文档。
+                支持 PDF、Word(.docx)、Markdown、纯文本、HTML、JSON/YAML、CSV 等，可一次多选。
+                文本 10MB、二进制 20MB 以内；解析失败的文件会单独写明原因，不会静默产出空文档。
               </p>
-              <p v-if="fileName" class="kid-picked">已选择：{{ fileName }}</p>
+              <p v-if="pickedLabel" class="kid-picked">{{ pickedLabel }}</p>
             </div>
 
             <div v-else-if="kind === 'url'" class="kid-pane">
@@ -104,7 +107,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, useId } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useId } from 'vue'
 import type { Conversation } from '@/api/core'
 import { api } from '@/api/core'
 import { toFriendlyMessage } from '@/api/base'
@@ -136,8 +139,7 @@ const TABS: { key: ImportKind; label: string }[] = [
 
 const visible = ref(true)
 const kind = ref<ImportKind>('file')
-const file = ref<File | null>(null)
-const fileName = ref('')
+const files = ref<File[]>([])
 const url = ref('')
 const conversationId = ref('')
 const conversations = ref<Conversation[]>([])
@@ -148,11 +150,15 @@ const submitting = ref(false)
 const localError = ref('')
 
 function onFile(e: Event): void {
-  const picked = (e.target as HTMLInputElement).files?.[0] ?? null
-  file.value = picked
-  fileName.value = picked?.name ?? ''
+  files.value = Array.from((e.target as HTMLInputElement).files ?? [])
   localError.value = ''
 }
+
+const pickedLabel = computed(() => {
+  const list = files.value
+  if (!list.length) return ''
+  return list.length === 1 ? `已选择：${list[0].name}` : `已选择 ${list.length} 个文件`
+})
 
 function isHttpUrl(value: string): boolean {
   try {
@@ -172,12 +178,22 @@ async function onSubmit(): Promise<void> {
   }
   let ok = false
   if (kind.value === 'file') {
-    if (!file.value) {
+    if (!files.value.length) {
       localError.value = '先选一个文件'
       return
     }
     submitting.value = true
-    ok = await store.uploadDoc(file.value, visibility.value, authorRoleId.value)
+    const res = await store.uploadDocs(files.value, visibility.value, authorRoleId.value)
+    submitting.value = false
+    if (res.failed.length) {
+      // 部分成功也留在对话框里：失败明细要连着「已入库 N 篇」一起看才明白
+      localError.value = res.ok > 0
+        ? `已入库 ${res.ok} 篇，${res.failed.length} 篇失败：${res.failed.join('；')}`
+        : res.failed.join('；')
+      return
+    }
+    emit('imported')
+    visible.value = false
   } else if (kind.value === 'url') {
     const trimmed = url.value.trim()
     if (!isHttpUrl(trimmed)) {
@@ -258,7 +274,7 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: var(--spacing-12);
   padding: var(--spacing-12) var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 
 .kid-title {
@@ -275,7 +291,7 @@ onUnmounted(() => {
   background: transparent;
   color: var(--text-tertiary);
   font-size: 1.2308rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -286,7 +302,7 @@ onUnmounted(() => {
   display: flex;
   gap: var(--spacing-4);
   padding: var(--spacing-8) var(--spacing-16);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
 }
 
 .kid-body {
@@ -310,7 +326,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: var(--spacing-12);
   padding-top: var(--spacing-12);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
 }
 
 .kid-field {
@@ -348,7 +364,7 @@ onUnmounted(() => {
 .kid-hint {
   margin: 0;
   font-size: 0.8077rem;
-  line-height: 1.6;
+  line-height: var(--line-height-relaxed);
   color: var(--text-tertiary);
 }
 
@@ -369,7 +385,7 @@ onUnmounted(() => {
   justify-content: flex-end;
   gap: var(--spacing-8);
   padding: var(--spacing-12) var(--spacing-16);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--divider-primary);
 }
 
 .kid-fade-enter-active,

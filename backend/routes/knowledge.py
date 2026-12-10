@@ -36,6 +36,9 @@ class DocCreateRequest(BaseModel):
     content: str
     visibility: str = "global"
     author_role_id: Optional[str] = None
+    # 「创建副本」用：显式要求落第二篇，跳过同内容去重（去重口径防的是重复导入，
+    # 不是用户明确的复制动作）。只有前端副本动作会传 True。
+    allow_duplicate: bool = False
 
 
 class DocPatchRequest(BaseModel):
@@ -131,6 +134,21 @@ def _detail_or_404(doc_id: str) -> dict:
     if detail is None:
         raise HTTPException(status_code=404, detail="文档不存在")
     return detail
+
+
+def _doc_visible(doc_id: str, role_id: "Optional[str]") -> bool:
+    """文档是否在该角色可见范围内。详情与切片上下文必须与列表同一口径 —— 正文全文比
+    标题更能泄露内容，不可见的文档一律按「不存在」回 404。
+    """
+    clause, params = _acl(role_id)
+    conn = db._get_conn()
+    try:
+        row = conn.execute(
+            f"SELECT 1 FROM kb_documents d WHERE d.id = ? AND {clause}", (doc_id, *params)
+        ).fetchone()
+        return row is not None
+    finally:
+        conn.close()
 
 
 def _kb_stats(role_id: "Optional[str]") -> dict:
@@ -280,6 +298,7 @@ async def create_knowledge_doc(req: DocCreateRequest):
         doc = await ingest.ingest_manual(
             title=req.title, content=req.content,
             visibility=req.visibility, author_role_id=req.author_role_id,
+            allow_duplicate=req.allow_duplicate,
         )
     except ingest.IngestError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -339,7 +358,9 @@ async def create_knowledge_doc_from_session(req: DocFromSessionRequest):
 
 
 @router.get("/knowledge/docs/{doc_id}")
-async def get_knowledge_doc(doc_id: str):
+async def get_knowledge_doc(doc_id: str, role_id: Optional[str] = None):
+    if not await asyncio.to_thread(_doc_visible, doc_id, role_id):
+        raise HTTPException(status_code=404, detail="文档不存在")
     return _detail_or_404(doc_id)
 
 
@@ -371,7 +392,7 @@ async def patch_knowledge_doc(doc_id: str, req: DocPatchRequest):
 
 @router.delete("/knowledge/docs/{doc_id}")
 async def delete_knowledge_doc(doc_id: str):
-    if not await asyncio.to_thread(store.delete_document, doc_id):
+    if not await asyncio.to_thread(ingest.discard_document, doc_id):
         raise HTTPException(status_code=404, detail="文档不存在")
     return {"deleted": True, "id": doc_id}
 
@@ -387,7 +408,10 @@ async def reindex_knowledge_doc(doc_id: str):
 
 
 @router.get("/knowledge/docs/{doc_id}/context")
-async def knowledge_doc_context(doc_id: str, chunk_id: str = Query(...)):
+async def knowledge_doc_context(doc_id: str, chunk_id: str = Query(...),
+                                role_id: Optional[str] = None):
+    if not await asyncio.to_thread(_doc_visible, doc_id, role_id):
+        raise HTTPException(status_code=404, detail="切片不存在或不属于该文档")
     ctx = await asyncio.to_thread(_chunk_context, doc_id, chunk_id)
     if ctx is None:
         raise HTTPException(status_code=404, detail="切片不存在或不属于该文档")

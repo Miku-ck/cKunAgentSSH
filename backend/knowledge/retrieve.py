@@ -195,18 +195,31 @@ def _graph_hits(query: str, acl_sql: str, acl_params: tuple) -> "list[tuple[str,
         frontier = list(seeds)
         for hop in range(1, MAX_HOPS + 1):
             weight = HOP_DECAY ** hop
+            if not frontier:
+                break
+            # 每跳一条 SQL，而不是每个实体一条：2 跳下来最坏 8 + 80 个实体 = 88 次查询，
+            # 图谱一大就是检索路径上最贵的一段。扇出上限改在 Python 里按实体计数，
+            # 取的仍是该实体 weight 最高的前 FANOUT 条（行序 weight DESC, id 不变）。
+            placeholders = ",".join("?" * len(frontier))
+            rows = conn.execute(
+                "SELECT src_id, dst_id FROM kb_relations WHERE status = 'active' "
+                f"AND (src_id IN ({placeholders}) OR dst_id IN ({placeholders})) "
+                "ORDER BY weight DESC, id",
+                (*frontier, *frontier),
+            ).fetchall()
+            in_frontier = set(frontier)
+            fanout_used: "dict[str, int]" = {}
             nxt: "list[str]" = []
-            for eid in frontier:
-                rows = conn.execute(
-                    "SELECT src_id, dst_id FROM kb_relations WHERE status = 'active' "
-                    "AND (src_id = ? OR dst_id = ?) ORDER BY weight DESC, id LIMIT ?",
-                    (eid, eid, FANOUT),
-                ).fetchall()
-                for r in rows:
-                    other = r["dst_id"] if r["src_id"] == eid else r["src_id"]
-                    if other not in best:
-                        best[other] = (weight, hop)
-                        nxt.append(other)
+            for r in rows:
+                for near, far in ((r["src_id"], r["dst_id"]), (r["dst_id"], r["src_id"])):
+                    if near not in in_frontier:
+                        continue
+                    if fanout_used.get(near, 0) >= FANOUT:
+                        continue
+                    fanout_used[near] = fanout_used.get(near, 0) + 1
+                    if far not in best:
+                        best[far] = (weight, hop)
+                        nxt.append(far)
             if not nxt:
                 break
             frontier = nxt

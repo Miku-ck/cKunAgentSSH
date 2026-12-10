@@ -87,6 +87,19 @@ def test_observe_is_deterministic(kb):
     assert first == second
 
 
+def test_observe_redacts_credentials_before_storing(kb):
+    """画像会原样留下偏好原句与词项 —— 凭据 / 私钥 / 带口令的 URL 不能因此长期存着。"""
+    sl.observe([
+        "以后都用 password=hunter2 这个口令连数据库。",
+        "我喜欢连 https://ops:s3cret@example.com/panel 看面板。",
+    ], now=NOW)
+
+    blob = json.dumps(sl.list_profile(limit=500), ensure_ascii=False)
+    assert "hunter2" not in blob
+    assert "s3cret" not in blob
+    assert "***" in blob
+
+
 def test_no_new_evidence_never_raises_score(kb):
     sl.observe(TEXTS, now=NOW)
     before = _snapshot()

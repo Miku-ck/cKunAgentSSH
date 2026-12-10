@@ -98,6 +98,7 @@ import { blockHtmlWithEntities } from './kb-entity-chips'
 import type { KgDocEntity } from '@/api/knowledge-graph'
 import { handleBadge, type KbBadgeSpec } from './kb-icons'
 import { logWarn } from '@/utils/logger'
+import { useConfirm } from '@/composables/useConfirm'
 import KnowledgeBlockMenu, { type KbMenuState } from './KnowledgeBlockMenu.vue'
 
 const props = defineProps<{
@@ -130,6 +131,7 @@ const placeholder = '写下第一个想法，或点段落左侧的手柄选格�
 
 const menuOpen = ref(false)
 const menuIndex = ref(-1)
+const { confirm } = useConfirm()
 const menuPos = ref<Record<string, string>>({})
 /** 鼠标当前悬在哪个块上：手柄只亮这一枚，不整列弹出 */
 const hoverIndex = ref(-1)
@@ -442,7 +444,10 @@ function onCut(): void {
   })
 }
 
-function onDelete(): void {
+/** 删除不可撤销（本页没有 undo 栈），先问一声再删 */
+async function onDelete(): Promise<void> {
+  const ok = await confirm({ title: '删除段落', message: '删除后无法恢复。确定删除这个段落吗？', confirmText: '删除', danger: true })
+  if (!ok) return
   withBlock((_block, i) => removeBlockAt(i))
 }
 

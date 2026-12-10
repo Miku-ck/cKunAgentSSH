@@ -61,9 +61,11 @@ def _role_style_hint(role_id: str | None) -> str:
     if not role:
         return ""
     name = str(role.get("name") or "").strip()
+    # kb_roles 没有 personality / background（那是 cKunBot 人格的列）：文风看 style 与 tone，
+    # 读不存在的列只会恒为空串，等于文风提示从来没生效过。
     style = "；".join(
         str(role.get(key) or "").strip()
-        for key in ("personality", "background")
+        for key in ("style", "tone")
     ).strip("；")
     if not name and not style:
         return ""

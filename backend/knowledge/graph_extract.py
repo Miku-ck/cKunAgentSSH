@@ -5,7 +5,8 @@
 - 成本闸：`app_settings('knowledge.extract_llm_enabled')` 为假时**一次模型都不调**，
   切片停在未抽取（`extracted_at` 为空），开关打开后原样重跑即可，不丢候选。
 - 预算闸：每文档最多 `MAX_BATCHES_PER_DOC` 批；超出部分不丢，投一条带 `offset` 的新 job
-  下次接着跑（候选是纯函数，同一批切片重算得到同一批切分，offset 才有意义）。
+  下次接着跑（候选是纯函数，同一批切片 + 同一批统计背景重算得到同一批切分，offset 才有
+  意义 —— 续跑的 job 因此把背景切片 id 钉在 payload 里）。
 - 水位闸：只取 `extracted_at` 为空的切片，全部批次跑完才 `mark_chunks_extracted`。
 
 失败语义与 `agent/memory/reconcile.py` 同口径：
@@ -35,6 +36,13 @@ BATCH_ENTITIES = 20
 BATCH_PAIRS = 30
 MAX_BATCHES_PER_DOC = 10
 SNIPPET_CHARS = 200
+# 每条关系最多留几条证据：共现 300 次的关系写 300 行 200 字片段既撑爆 kb_relation_evidence
+# 又没人会翻到第 300 条；权重仍按真实共现次数给（pair.cooc），证据只是「看得见的依据」。
+MAX_EVIDENCE_PER_RELATION = 5
+# 证据片段从命中位置往前留多少字符：片段要能看出「这两个实体确实挨在一起」。
+_SNIPPET_LEAD = 60
+# 统计背景：其它文档已抽取的切片只参与候选统计（频次 / PMI / 边界熵），不产出证据。
+BACKGROUND_CHUNKS = 300
 # 单文档切片上限按 chunker 的 2000 片设计；这里留一倍余量，超限只记 warning 不静默截断。
 _CHUNK_SCAN_LIMIT = 5000
 
@@ -49,18 +57,23 @@ _PROMPT = """\
 （idx 从 0 起）。对每个候选实体给一个规范名与类型；对每个候选关系对判断是否存在真实语义关系。
 
 - canonical: 该实体最常见的写法（保留大小写与内部符号，如 nginx.conf）。
-- type: person / org / product / host / concept / command / config 之一。
+- type: 只能取 person / org / product / host / concept / command / config 之一，\
+不要自造「technology」「人物」这类取值域外的词。各档含义：person=人名/角色，org=组织/团队/公司，\
+product=产品/项目/技术栈，host=主机/服务/域名/地址，command=命令/指令/操作，config=配置文件/配置项/参数，\
+concept=确实无法归入以上任何档的抽象主题。每个实体挑最具体的一档；\
+「看什么都填 concept」是错误输出，人名填 person、服务名填 host、软件名填 product。
 - aliases: 同一实体的其它写法（候选串本身也放进来），没有就给 []。
 - drop: 候选是碎片、虚词串或无意义串时为 true（该候选不入库）。
-- 关系 src / dst 用候选实体 idx；type 用简短动词短语（依赖 / 属于 / 部署于 / 配置于 …）；\
+- 关系 src / dst 用候选实体 idx；type 用简短动词短语，挑最具体的行为\
+（部署于 / 配置于 / 负责 / 属于 / 依赖 …），笼统的「相关」只在确实说不清时使用；\
 confidence 取 0..1，证据不足就不要输出这条关系。
 - evidence_idx: 支撑该关系的候选关系对 idx；关系不来自任何候选对时给 -1。
 
 约束：不要凭空造候选里没有的实体；拿不准的实体宁可 drop=true 也不要给一个错的规范名。
 
 严格输出 JSON，无其他内容：
-{"entities":[{"idx":0,"canonical":"...","type":"concept","aliases":["..."],"drop":false}],\
-"relations":[{"src":0,"dst":1,"type":"依赖","confidence":0.8,"evidence_idx":0}]}
+{"entities":[{"idx":0,"canonical":"...","type":"host","aliases":["..."],"drop":false}],\
+"relations":[{"src":0,"dst":1,"type":"部署于","confidence":0.8,"evidence_idx":0}]}
 entities 数量必须等于候选实体数量且 idx 连续不重复；relations 可以是空数组。
 """
 
@@ -161,6 +174,14 @@ def _snippet(cand: Cand, texts: "dict[str, str]") -> str:
     return (texts.get(best_id) or "")[:SNIPPET_CHARS]
 
 
+def _evidence_snippet(body: str, a: str, b: str) -> str:
+    """关系证据片段对准关系两端：切点头 200 字多半压根不含这两个实体，点了也看不出依据。"""
+    low = body.lower()
+    hits = [pos for pos in (low.find(a), low.find(b)) if pos >= 0]
+    start = max(0, min(hits) - _SNIPPET_LEAD) if hits else 0
+    return body[start:start + SNIPPET_CHARS]
+
+
 def _batch_block(batch: Batch, texts: "dict[str, str]") -> str:
     lines = ["候选实体:"]
     for i, cand in enumerate(batch.entities):
@@ -249,6 +270,7 @@ def _validate(payload: dict, batch: Batch) -> "tuple[list[dict[str, Any]], list[
         )
     out_ents: list[dict[str, Any]] = []
     seen: set[int] = set()
+    off_type: list[str] = []
     for item in ents:
         if not isinstance(item, dict):
             raise BatchRejected("entities 元素不是对象")
@@ -264,6 +286,9 @@ def _validate(payload: dict, batch: Batch) -> "tuple[list[dict[str, Any]], list[
             raise BatchRejected(f"实体 idx={idx} 缺 canonical 且未标记 drop")
         etype = str(item.get("type") or "").strip()
         if etype not in _ENTITY_TYPES:
+            # 回落本身是对的（不让整批作废），但必须留痕：类型全被吞成 concept 时，
+            # 图谱就退化成「一个色的点」，而这正是最难从界面上看出来的那种坏数据。
+            off_type.append(etype or "<缺 type>")
             etype = "concept"
         aliases = item.get("aliases") or []
         if not isinstance(aliases, list):
@@ -272,6 +297,12 @@ def _validate(payload: dict, batch: Batch) -> "tuple[list[dict[str, Any]], list[
             "idx": idx, "canonical": canonical, "type": etype,
             "aliases": [str(a) for a in aliases], "drop": drop,
         })
+    if off_type:
+        logger.warning(
+            "本批 %d 个实体的 type 不在取值域 %s 内（收到 %s），已按 concept 落库",
+            len(off_type), "/".join(_ENTITY_TYPES),
+            "、".join(sorted(set(off_type)))[:120],
+        )
 
     rels = payload.get("relations") or []
     if not isinstance(rels, list):
@@ -371,14 +402,20 @@ def _apply_batch(batch: Batch, ents: "list[dict[str, Any]]", rels: "list[dict[st
         )
         ev_rows = []
         if pair:
-            for cid in pair.chunk_ids:
+            for cid in pair.chunk_ids[:MAX_EVIDENCE_PER_RELATION]:
                 body = texts.get(cid)
                 if body is None:
                     continue
                 ev_rows.append({
-                    "chunk_id": cid, "snippet": body[:SNIPPET_CHARS],
+                    "chunk_id": cid,
+                    "snippet": _evidence_snippet(body, pair.a, pair.b),
                     "confidence": item["confidence"],
                 })
+            if len(pair.chunk_ids) > MAX_EVIDENCE_PER_RELATION:
+                logger.debug(
+                    "关系 %s 共现 %d 片，证据只留前 %d 片（权重仍按真实共现次数）",
+                    rid, len(pair.chunk_ids), MAX_EVIDENCE_PER_RELATION,
+                )
         counters["evidence"] += graph_store.add_relation_evidence(rid, ev_rows)
         counters["relations"] += 1
     return counters
@@ -397,6 +434,17 @@ def _pending_chunks(doc_id: str) -> "list[dict[str, Any]]":
     return [r for r in rows if not r.get("extracted_at")]
 
 
+def _background_chunks(doc_id: str, ids: "list[str] | None") -> "list[tuple[str, str]]":
+    """统计背景：默认现取一批已抽取的其它文档切片；续跑时用 job 里钉住的那一批。
+
+    续跑必须复用同一批背景 —— 背景一变，候选集与切批就变了，`offset` 也就失去意义。
+    """
+    if ids is None:
+        return store.sample_extracted_chunks(doc_id, BACKGROUND_CHUNKS)
+    rows = store.get_chunks([str(i) for i in ids])
+    return [(r["id"], r.get("content") or "") for r in rows]
+
+
 async def extract_document(
     doc_id: str,
     *,
@@ -404,6 +452,7 @@ async def extract_document(
     enabled: "bool | None" = None,
     max_batches: int = MAX_BATCHES_PER_DOC,
     offset: int = 0,
+    background_ids: "list[str] | None" = None,
 ) -> dict:
     """对一篇文档跑抽取。`offset` 续跑上次因预算闸没跑完的批次。
 
@@ -414,7 +463,7 @@ async def extract_document(
         "doc_id": doc_id, "chunks": 0, "batches_total": 0, "batches_run": 0,
         "offset": int(offset), "remaining": 0, "entities": 0, "mentions": 0,
         "relations": 0, "evidence": 0, "dropped": 0, "skipped_relations": 0,
-        "deferred": False, "skipped": "",
+        "deferred": False, "skipped": "", "background": 0, "background_ids": [],
     }
     chunks = await asyncio.to_thread(_pending_chunks, doc_id)
     result["chunks"] = len(chunks)
@@ -428,8 +477,13 @@ async def extract_document(
         return result
 
     texts = {c["id"]: (c.get("content") or "") for c in chunks}
+    background = await asyncio.to_thread(_background_chunks, doc_id, background_ids)
+    result["background"] = len(background)
+    result["background_ids"] = [cid for cid, _text in background]
     cset = await asyncio.to_thread(
-        extract_candidates, [(cid, texts[cid]) for cid in texts]
+        extract_candidates,
+        [(cid, texts[cid]) for cid in texts],
+        background=background,
     )
     batches = _build_batches(cset)
     result["batches_total"] = len(batches)
@@ -493,9 +547,13 @@ async def run_extract_job(
         offset = int(payload.get("offset") or 0)
     except (TypeError, ValueError):
         offset = 0
+    bg_ids = payload.get("background_ids")
+    if not isinstance(bg_ids, list):
+        bg_ids = None
     try:
         result = await extract_document(
-            doc_id, model_cfg=model_cfg, enabled=enabled, offset=max(0, offset)
+            doc_id, model_cfg=model_cfg, enabled=enabled, offset=max(0, offset),
+            background_ids=bg_ids,
         )
     except Exception as e:
         logger.warning("知识图谱抽取 job %s 失败: %s", job.get("id"), e)
@@ -506,7 +564,11 @@ async def run_extract_job(
         return result
     if result["deferred"]:
         store.enqueue_job(
-            JOB_EXTRACT, doc_id, {"offset": result["offset"] + result["batches_run"]}
+            JOB_EXTRACT, doc_id, {
+                "offset": result["offset"] + result["batches_run"],
+                # 续跑钉住同一批统计背景，否则候选集与切批会变、offset 失去意义
+                "background_ids": result["background_ids"],
+            }
         )
     store.finish_job(job["id"])
     return result

@@ -6,6 +6,7 @@
       :open="drawerOpen"
       @select="onSelect"
       @create="onCreate"
+      @deleted="onDeleted"
     />
 
     <main class="kb-desk">
@@ -24,13 +25,8 @@
         <button type="button" class="btn btn-sm" @click="clearErrors">知道了</button>
       </p>
 
-      <KnowledgeCanvas
-        v-if="activeKind === 'canvas' && activeId"
-        :canvas-id="activeId"
-        @deleted="onDeleted"
-      />
       <KnowledgeSheet
-        v-else-if="activeId"
+        v-if="activeId"
         :doc-id="activeId"
         @deleted="onDeleted"
       />
@@ -57,17 +53,18 @@
  * 队列面板整体下线 —— 它是「后台机器在干什么」的运维视角，混在写作页里只会让
  * 页内状态多出一层「我现在在看什么」。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useKnowledgeStore } from '@/stores/knowledge'
 import { useKnowledgeOrgStore } from '@/stores/knowledge-org'
+import { useKnowledgeDocFocusStore } from '@/stores/knowledge-doc-focus'
 import KnowledgeDrawer, { type ItemKind } from './KnowledgeDrawer.vue'
 import KnowledgeSheet from './KnowledgeSheet.vue'
-import KnowledgeCanvas from './KnowledgeCanvas.vue'
 import KnowledgeImportDialog from './KnowledgeImportDialog.vue'
 import type { NewKind } from './KnowledgeNewMenu.vue'
 
 const store = useKnowledgeStore()
 const org = useKnowledgeOrgStore()
+const docFocus = useKnowledgeDocFocusStore()
 
 const activeId = ref('')
 const activeKind = ref<ItemKind>('doc')
@@ -93,10 +90,7 @@ function onSelect(id: string, kind: ItemKind): void {
 
 function nextTitle(prefix: string): string {
   let n = 1
-  const taken = new Set([
-    ...store.docs.map(d => d.title),
-    ...org.canvases.map(c => c.title),
-  ])
+  const taken = new Set(store.docs.map(d => d.title))
   while (taken.has(`${prefix}${n}`)) n += 1
   return `${prefix}${n}`
 }
@@ -108,11 +102,6 @@ async function onCreate(kind: NewKind): Promise<void> {
   }
   if (kind === 'import') {
     importOpen.value = true
-    return
-  }
-  if (kind === 'canvas') {
-    const created = await org.createCanvas(nextTitle('未命名画布'))
-    if (created) onSelect(created.id, 'canvas')
     return
   }
   const title = nextTitle('未命名笔记')
@@ -130,9 +119,7 @@ function onDeleted(id: string): void {
   if (activeId.value !== id) return
   activeId.value = ''
   const nextDoc = store.docs[0]
-  const nextCanvas = org.canvases[0]
   if (nextDoc) onSelect(nextDoc.id, 'doc')
-  else if (nextCanvas) onSelect(nextCanvas.id, 'canvas')
 }
 
 function onImported(): void {
@@ -141,6 +128,11 @@ function onImported(): void {
   if (first) onSelect(first.id, 'doc')
 }
 
+/** 图谱页点证据 → 打开那篇笔记。页面已挂载时走 watch，首次挂载走 onMounted。 */
+watch(() => docFocus.navSeq, () => {
+  if (docFocus.focusDocId) onSelect(docFocus.focusDocId, 'doc')
+})
+
 onMounted(async () => {
   // 抽屉只负责渲染；数据统一由页面拉一次（它自己也会在切角色后重拉）
   await Promise.all([
@@ -148,10 +140,12 @@ onMounted(async () => {
     store.loadStats(),
     store.loadDocs(),
     org.loadFolders(),
-    org.loadCanvases(),
   ])
+  // 有跨页打开请求就听它的，别用「列表第一篇」把人家的意图盖掉
+  const pending = docFocus.focusDocId
   const first = store.docs[0]
-  if (first) onSelect(first.id, 'doc')
+  if (pending) onSelect(pending, 'doc')
+  else if (first) onSelect(first.id, 'doc')
 })
 </script>
 
@@ -205,7 +199,7 @@ onMounted(async () => {
   flex: 0 0 auto;
   padding: var(--spacing-6) var(--spacing-20);
   background: var(--bg-base);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--divider-primary);
   font-size: 0.7692rem;
   color: var(--text-tertiary);
 }
@@ -235,6 +229,8 @@ onMounted(async () => {
 
 .kb-backdrop { display: none; }
 
+/* 规范明文例外（DESIGN.md「唯一例外：知识库页窄屏 ≤860」）：
+   左卡片盒收成盖在笺纸上的浮层列表，不是抽屉。 */
 @media (max-width: 860px) {
   .kb { grid-template-columns: minmax(0, 1fr); }
   .kb-topbar { display: none; }
@@ -243,7 +239,6 @@ onMounted(async () => {
     inset: 0 auto 0 0;
     z-index: 2;
     width: min(19rem, 86%);
-    background: var(--bg-base);
     transform: translateX(-100%);
     transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
@@ -253,7 +248,7 @@ onMounted(async () => {
     align-items: center;
     gap: var(--spacing-8);
     padding: var(--spacing-8) var(--spacing-16);
-    border-bottom: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--divider-primary);
   }
   .kb-mobile-bar strong { font-size: 0.9231rem; color: var(--text-primary); }
   .kb-backdrop {

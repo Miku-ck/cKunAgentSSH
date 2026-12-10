@@ -9,11 +9,15 @@ LLM 只在下一段做它擅长的归一化与关系判别，本段绝不参与�
   1. 候选串抽取：运维标识符 + 中文 2-gram / 3-gram
   2. 频次剪枝：`min_freq`，缺省 `max(3, ceil(total_chunks / 500))` 随库规模自适应
   3. 停用字剪枝：候选串含任一停用字即丢
-  4. 凝固度剪枝：PMI ≥ `min_pmi`（默认 2.0）
+  4. 凝固度剪枝：PMI（按串长归一化）≥ `min_pmi`（默认 2.0）
   5. 边界熵剪枝：`min(左邻字熵, 右邻字熵)` ≥ `min_entropy`（默认 1.0）
   6. 硬上限：`max_entities` / `max_pairs`，超限按频次降序截断并 `logger.warning`
      （不静默丢弃 —— AGENTS.md 的降级纪律）
   7. 共现候选对：同 chunk 内两个候选串距离 ≤ `_COOC_WINDOW` 个候选位，共现 ≥ `min_cooc`
+
+统计语料 = 本次要抽取的切片 + `background`（其它文档已抽取的切片，只参与统计、 不产出
+证据）：只拿单篇文档当全部语料时，跨文档各出现一次的真术语永远够不到 `min_freq`，PMI 与
+邻字熵也会因为样本太薄而忽高忽低。
 
 依赖方向铁律：`knowledge/*` 不得 import `bot.*` / `agent.tools.*` / `routes.*`。
 本模块只取 `agent.memory.text` 的 CJK 字类（与记忆检索同一份口径）；停用字表自己抄一份
@@ -125,7 +129,7 @@ def _scan_lowered(low: str) -> list[tuple[str, int, int]]:
 
 
 def _pmi(cand: str, freq: int, unit_freq: Counter[str], total_units: int) -> float:
-    """凝固度 PMI，剪掉偶然共现的碎片。
+    """凝固度 PMI（按串长归一化），剪掉偶然共现的碎片。
 
     公式：PMI(s) = log2( P(s) / Π P(c_i) )，其中 P(x) = count(x) / N
         => log2( freq(s) * N^(n-1) / Π unit_freq(c_i) )，n 为候选串长度。
@@ -137,6 +141,11 @@ def _pmi(cand: str, freq: int, unit_freq: Counter[str], total_units: int) -> flo
 
     实现走对数域（log2(freq) + (n-1)·log2(N) − Σlog2(unit_freq)）：长标识符的 N^(n-1)
     直接算会溢出成 inf，对数域既不溢出也不丢精度。
+
+    **按 (n-1) 归一化**：未归一化的 PMI 随串长线性膨胀（17 字的 systemd-resolved 动辄
+    70+ bit，而 2 字中文词只有个位数），min_pmi 这个阈值对长串等于形同虚设、对短串才是
+    真门槛。归一化后取值是「每个字平均提供多少 bit 的共现信息」，同一阈值对 2-gram、
+    3-gram 与长标识符才是同一把尺（2-gram 的 n-1=1，取值与归一化前完全一致）。
     """
     n = len(cand)
     if n < 2 or freq <= 0 or total_units <= 0:
@@ -147,7 +156,7 @@ def _pmi(cand: str, freq: int, unit_freq: Counter[str], total_units: int) -> flo
         if f <= 0:
             return 0.0
         acc -= math.log2(f)
-    return acc
+    return acc / (n - 1)
 
 
 def _entropy(counts: Counter[str]) -> float:
@@ -201,6 +210,7 @@ def _boundary_entropy(
 def extract_candidates(
     chunks: Sequence[tuple[str, str]],
     *,
+    background: Sequence[tuple[str, str]] = (),
     min_freq: int | None = None,
     min_pmi: float = 2.0,
     min_entropy: float = 1.0,
@@ -209,6 +219,11 @@ def extract_candidates(
     max_pairs: int = 400,
 ) -> CandidateSet:
     """从 `[(chunk_id, text), ...]` 里抽候选实体与候选关系对。
+
+    `background` 是**只参与统计、不产出证据**的其它文档切片：频次 / 单字频次 / 边界熵
+    都在「正文 + 背景」上算，否则一篇小文档自己就是全部语料 —— 一个跨 5 篇各出现 1 次的
+    术语永远够不到 min_freq，PMI 与邻字熵也因为样本太薄而忽高忽低。背景切片不进
+    `chunk_ids`、不参与共现配对，所以 mention 与关系证据仍然只落在本次要抽取的切片上。
 
     参数默认值理由：
       min_pmi=2.0     凝固度阈值：低于 2 bit 说明串内共现接近随机，多半是碎片
@@ -219,22 +234,19 @@ def extract_candidates(
     输出确定性：实体按 `(-freq, text)`、关系对按 `(-cooc, a, b)` 排序，
     不依赖 dict / set 的迭代顺序。
     """
-    total_chunks = len(chunks)
-    # 缺省 min_freq 随库规模自适应：切片越多偶然高频串越多，阈值跟着抬，防候选膨胀。
-    eff_min_freq = (
-        min_freq if min_freq is not None else max(3, math.ceil(total_chunks / 500))
-    )
-
     freq: Counter[str] = Counter()
     chunk_ids: dict[str, dict[str, None]] = {}  # 保序去重（dict 插入序 = 首次出现序）
     unit_freq: Counter[str] = Counter()
     total_units = 0
     per_chunk: list[tuple[str, str, list[tuple[str, int, int]]]] = []
+    stat_chunks: list[tuple[str, str, list[tuple[str, int, int]]]] = []
+    seen_ids: set[str] = set()
 
     for chunk_id, text in chunks:
         low = (text or "").lower()
         if not low.strip():
-            continue  # 全空白切片：既不出候选也不参与共现，但照样计入自适应基数
+            continue  # 全空白切片：既不出候选也不参与共现，也不进统计语料
+        seen_ids.add(chunk_id)
         total_units += _count_units(low, unit_freq)
         # 停用字剪枝提前到扫描期：与其他剪枝是合取关系，提前剪只省算力，不改变输出集合。
         occs = [o for o in _scan_lowered(low) if not _has_stop_char(o[0])]
@@ -242,14 +254,34 @@ def extract_candidates(
             freq[cand] += 1
             chunk_ids.setdefault(cand, {})[chunk_id] = None
         per_chunk.append((chunk_id, low, occs))
+        stat_chunks.append((chunk_id, low, occs))
+
+    for chunk_id, text in background:
+        if chunk_id in seen_ids:
+            continue  # 背景里混进正文切片会把它的出现次数算两遍
+        low = (text or "").lower()
+        if not low.strip():
+            continue
+        total_units += _count_units(low, unit_freq)
+        occs = [o for o in _scan_lowered(low) if not _has_stop_char(o[0])]
+        for cand, _start, _end in occs:
+            freq[cand] += 1
+        stat_chunks.append((chunk_id, low, occs))
 
     if not per_chunk:
         return CandidateSet((), ())
 
-    kept = [c for c, f in freq.items() if f >= eff_min_freq]
+    # 缺省 min_freq 随语料规模自适应：切片越多偶然高频串越多，阈值跟着抬，防候选膨胀。
+    eff_min_freq = (
+        min_freq if min_freq is not None else max(3, math.ceil(len(stat_chunks) / 500))
+    )
+
+    # 只在正文里出现过至少一次的串才留下：背景撑起来的候选若在正文里一次都没有，
+    # 落库时既没有 mention 可挂也没有证据可给，等于凭空造实体。
+    kept = [c for c, f in freq.items() if f >= eff_min_freq and chunk_ids.get(c)]
     pmi_of = {c: _pmi(c, freq[c], unit_freq, total_units) for c in kept}
     kept = [c for c in kept if pmi_of[c] >= min_pmi]
-    ent_of = _boundary_entropy(kept, per_chunk)
+    ent_of = _boundary_entropy(kept, stat_chunks)
     kept = [c for c in kept if ent_of[c] >= min_entropy]
 
     kept.sort(key=lambda c: (-freq[c], c))
