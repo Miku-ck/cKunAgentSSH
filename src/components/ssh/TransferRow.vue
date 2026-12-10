@@ -131,6 +131,7 @@ import {
   formatEta,
   formatRate,
   isIndeterminate,
+  isTransferFinalizing,
   progressPercent,
   truncatePath,
   UNKNOWN,
@@ -164,6 +165,7 @@ const progress = computed(() => ({
 
 const percent = computed(() => progressPercent(progress.value))
 const indeterminate = computed(() => isIndeterminate(progress.value))
+const finalizing = computed(() => isTransferFinalizing(progress.value))
 const speed = computed(() => averageSpeed(progress.value, props.now))
 
 /** 只有真正在跑的行才谈"暂停"：copy 类是单条 cp -r / fsCopy 循环，没有中途暂停语义 */
@@ -195,6 +197,7 @@ const fillClass = computed(() => ({
 }))
 
 const speedText = computed(() => {
+  if (finalizing.value) return UNKNOWN
   if (v.value.status === 'running') return indeterminate.value ? UNKNOWN : formatRate(speed.value)
   if (v.value.status === 'paused') return '0 B/s'
   return UNKNOWN
@@ -220,7 +223,7 @@ const eta = computed(() => {
 const statusText = computed(() => {
   const s: Record<TransferStatus, string> = {
     pending: '排队',
-    running: indeterminate.value ? '复制中' : '传输中',
+    running: finalizing.value ? '收尾中' : (indeterminate.value ? '复制中' : '传输中'),
     paused: '已暂停',
     done: '完成',
     error: '失败',

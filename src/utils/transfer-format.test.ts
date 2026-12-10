@@ -18,6 +18,7 @@ import {
   formatEta,
   formatRate,
   isIndeterminate,
+  isTransferFinalizing,
   progressPercent,
   remainingSeconds,
   truncatePath,
@@ -50,6 +51,20 @@ describe('progressPercent / isIndeterminate', () => {
   it('已暂停的未知总量任务不算不确定：条该停在原地，不该继续跑动画', () => {
     expect(isIndeterminate(item({ status: 'paused', total: 0 }))).toBe(false)
     expect(isIndeterminate(item({ status: 'done', total: 0 }))).toBe(false)
+  })
+})
+
+describe('isTransferFinalizing', () => {
+  it('running 且字节已传满 = 收尾中，不是 0 B/s 的卡死', () => {
+    expect(isTransferFinalizing(item({ transferred: 100, total: 100 }))).toBe(true)
+    expect(isTransferFinalizing(item({ transferred: 120, total: 100 }))).toBe(true)
+  })
+
+  it('未传满、总量未知、非 running 都不算收尾', () => {
+    expect(isTransferFinalizing(item({ transferred: 99, total: 100 }))).toBe(false)
+    expect(isTransferFinalizing(item({ total: 0 }))).toBe(false)
+    expect(isTransferFinalizing(item({ transferred: 100, status: 'done' }))).toBe(false)
+    expect(isTransferFinalizing(item({ transferred: 100, status: 'paused' }))).toBe(false)
   })
 })
 

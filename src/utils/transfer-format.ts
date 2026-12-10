@@ -56,6 +56,13 @@ export function isIndeterminate(t: TransferProgress): boolean {
   return t.status === 'running' && t.total <= 0
 }
 
+/** 字节已全部上报、但传输调用还没 resolve：主进程正在做 `.part → 正式文件` 的
+ *  收尾和回执。此时速率按累计平均会被摊成 0 B/s，剩余时间也会是「—」，
+ *  两项叠在一起看起来像卡死；用独立的收尾态把原因说清楚。 */
+export function isTransferFinalizing(t: TransferProgress): boolean {
+  return t.status === 'running' && t.total > 0 && t.transferred >= t.total
+}
+
 /** 本段平均速率（字节/秒）。非 running 返回 0 —— 暂停与已完成不该显示一个还在跳的速度。
  *  用累计平均而非瞬时值：渲染侧没有历史采样，主进程 100ms 一条进度事件也不足以定窗口。 */
 export function averageSpeed(t: TransferProgress, now: number): number {
