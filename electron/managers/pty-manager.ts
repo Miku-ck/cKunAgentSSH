@@ -7,7 +7,9 @@ import { safeSend as sendToWindow } from '../utils/safe-send'
 import { BrowserWindow } from 'electron'
 import { homedir } from 'os'
 import { promises as fsPromises } from 'fs'
+import { dirname } from 'path'
 import { LS_COLORS_NO_BACKGROUND } from '../utils/ls-colors'
+import { findGitBashFromRegistry } from '../utils/git-registry'
 
 // node-pty 的 require 含原生 .node 二进制加载（实测 ~290ms），静态导入会把
 // 这笔开销挂在主进程模块评估期——窗口 show 之前。挪到首次 spawn 时动态加载，
@@ -71,10 +73,13 @@ export function isAllowedShell(shellRaw: string, allowed: string[], ctx: ShellTr
   })
 }
 
-/** 从主进程环境构造受信任目录集合（渲染进程的输入进不了这里）。 */
+/** 从主进程环境构造受信任目录集合（渲染进程的输入进不了这里）。
+ *  extraDirs：主进程自己解析出的可信目录（如注册表探测的 Git bin），
+ *  用于「解析与放行同源」——渲染层只会拿到主进程给它的路径。 */
 export function buildShellTrustContext(
   platform: NodeJS.Platform = process.platform,
   env: NodeJS.ProcessEnv = process.env,
+  extraDirs: string[] = [],
 ): ShellTrustContext {
   const win = platform === 'win32'
   const systemRoot = env.SystemRoot || (win ? 'C:\\Windows' : '')
@@ -87,7 +92,10 @@ export function buildShellTrustContext(
     : ['/bin', '/usr/bin', '/usr/local/bin', '/sbin', '/usr/sbin']
   return {
     caseInsensitive: win || platform === 'darwin',
-    pathDirs: (env.PATH || env.Path || '').split(win ? ';' : ':').filter(Boolean),
+    pathDirs: [
+      ...(env.PATH || env.Path || '').split(win ? ';' : ':').filter(Boolean),
+      ...extraDirs,
+    ],
     systemRoots: roots,
   }
 }
@@ -178,7 +186,17 @@ export class PtyManager {
     const platform = process.platform
     const allowed = ALLOWED_SHELLS[platform] || []
     let shellBase = shell.toLowerCase()
-    const isAllowed = isAllowedShell(shell, allowed, buildShellTrustContext(platform))
+    let isAllowed = isAllowedShell(shell, allowed, buildShellTrustContext(platform))
+    // 白名单与 fsResolveProgram 的注册表解析对齐：Git 装在非 PATH/ProgramFiles
+    // 目录（如 D:\Program Files\Git）时，渲染层经注册表解析出的 bash.exe 会被
+    // 信任目录判据拒掉，静默回退 cmd.exe（main.log 2026-12-10 09:37:53 实例）。
+    // 注册表路径由主进程亲自读出，可信度等同 PATH —— 仅 bash 类首轮被拒时补查。
+    if (!isAllowed && /(?:^|[\\/])(?:bash|git-bash)(?:\.exe)?$/i.test(shell)) {
+      const gitBash = findGitBashFromRegistry()
+      if (gitBash) {
+        isAllowed = isAllowedShell(shell, allowed, buildShellTrustContext(platform, process.env, [dirname(gitBash)]))
+      }
+    }
     let finalArgs = args
     if (!isAllowed) {
       console.warn(`[PtyManager] shell "${shell}" 不在白名单中，回退到默认: ${defaultShell}`)

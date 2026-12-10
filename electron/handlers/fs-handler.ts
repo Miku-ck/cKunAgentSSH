@@ -17,11 +17,16 @@ import { join, basename, extname, dirname } from 'path'
 import { readdir, readFile, writeFile, stat, lstat, mkdir, rename, rm, realpath, copyFile } from 'fs/promises'
 import { existsSync } from 'fs'
 import { homedir } from 'os'
-import { execFile, execFileSync } from 'child_process'
+import { execFile } from 'child_process'
 import { assertSafePath, allowDialogKeyPath, isCopyTargetSelfNested, rejectSymlinkTarget } from '../utils/path-guard'
 import { beginCopy, endCopy } from '../utils/copy-cancel'
 import { resolvePowerShell } from '../utils/powershell-path'
+import { findGitBashFromRegistry } from '../utils/git-registry'
 import type { IpcInvokeHandler } from '../utils/ipc-handler'
+
+// 原模块符号保持可用（拆分纪律）：解析逻辑在 utils/git-registry.ts，与
+// PtyManager 白名单共用同一份注册表探测。
+export { findGitBashFromRegistry }
 
 export interface FsHandlerDeps {
   /** 带 sender 校验 + SSHError 序列化的 handler 注册器（main.ts 的 handleTrusted） */
@@ -109,38 +114,6 @@ function rethrowIfSensitivePath(err: unknown, logWarn: (d: string, m: string) =>
     logWarn('fs', `敏感路径访问被拒绝: ${message}`)
     throw err
   }
-}
-
-/** 读取 Git for Windows 安装路径（优先 HKLM，fallback HKCU） */
-function findGitBashFromRegistry(): string | null {
-  if (process.platform !== 'win32') return null
-  // 注册表读取走 PowerShell Get-ItemProperty（与 utils/proxy.ts 同口径），不再
-  // spawn reg.exe：reg.exe 是安全软件/命令黑名单的高频盯防对象，被拦时整棵
-  // Electron 进程树会被连带终止。仍用 argv 数组形式 execFileSync（不经 cmd.exe
-  // 拼接解析），resolvePowerShell 出绝对路径避免 PATH 裁剪环境下裸名 ENOENT。
-  const psKeys = ['HKLM:\\SOFTWARE\\GitForWindows', 'HKCU:\\SOFTWARE\\GitForWindows']
-  for (const key of psKeys) {
-    try {
-      const output = execFileSync(
-        resolvePowerShell(),
-        ['-NoProfile', '-NonInteractive', '-Command',
-          `(Get-ItemProperty -Path '${key}' -ErrorAction Stop).InstallPath`],
-        {
-          encoding: 'utf-8',
-          stdio: ['pipe', 'pipe', 'ignore'],
-          timeout: 3000,
-          windowsHide: true,
-        },
-      )
-      const installPath = String(output ?? '').trim()
-      if (!installPath) continue
-      const bashPath = join(installPath, 'bin', 'bash.exe')
-      if (existsSync(bashPath)) return bashPath
-    } catch {
-      // ignore registry errors
-    }
-  }
-  return null
 }
 
 export function setupFSIPC(deps: FsHandlerDeps): void {
