@@ -706,13 +706,16 @@ onUnmounted(() => { stopRemotePolling(); store.stopGenerating(); clearStaging() 
 </script>
 
 <style scoped>
-.bot-view { --bubble-radius: calc(var(--radius-lg) * 2); --send-grad-hi: #ffffff; /* 发送钮渐变高光端：纯白，跨主题不变（局部令牌，改色只改这里） */ height: 100%; display: flex; flex-direction: column; background: var(--canvas-bg); color: var(--text-primary); overflow: hidden; }
+.bot-view {
+  --bubble-radius: calc(var(--radius-lg) * 2);
+  --send-grad-hi: #ffffff; /* 发送钮渐变高光端：纯白，跨主题不变，改色只改这里 */
+  height: 100%; display: flex; flex-direction: column; background: var(--canvas-bg); color: var(--text-primary); overflow: hidden;
+}
 .bot-header { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-16); padding: var(--spacing-20) var(--padding) var(--spacing-12); border-bottom: 1px solid var(--divider-primary); }
 .brand { min-width: 0; display: flex; align-items: center; gap: var(--spacing-10); }
 /* 窄屏抽屉开关：默认不渲染（宽屏侧栏常驻），≤700px 才由媒体查询放出 */
 .sidebar-toggle { display: none; }
-/* 品牌名读 --page-title-size：variables.css 里它是「版面」令牌（主题不得覆盖），
-   全站页面标题都收敛到它，bot 的 22px 是漏迁移的那一个。 */
+/* 品牌名读 --page-title-size：variables.css 里它是「版面」令牌（主题不得覆盖），全站页面标题都收敛到它，bot 的 22px 是漏迁移的那一个。 */
 h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spacing: -.5px; } .bot-tabs { display: flex; gap: var(--spacing-2); padding: 3px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-input); }
 .bot-tabs button { border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); padding: var(--spacing-6) var(--padding); font-size: inherit; cursor: pointer; transition: color var(--transition-fast), background var(--transition-fast); }
 .bot-tabs button:hover { color: var(--text-primary); }
@@ -727,8 +730,7 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .channel-switch button.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: var(--shadow-sm); }
 .new-chat { width: 100%; margin: 0 0 var(--spacing-16); justify-content: center; border-radius: var(--radius-pill); }
 .new-chat:hover:not(:disabled) { border-color: var(--accent-primary); }
-/* 与 .conversation-main 的水平 padding 对齐：标签和它下方列表项的文字左缘同一垂线，
-   各抄 6px 时标签会比列表项更靠左 6px。 */
+/* 与 .conversation-main 的水平 padding 对齐：标签和它下方列表项的文字左缘同一垂线，各抄 6px 时标签会比列表项更靠左 6px。 */
 .history-label { padding: 0 var(--spacing-12) var(--spacing-8); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
 .conversation-list { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: var(--spacing-2); }
 .conversation { display: flex; align-items: center; border-radius: var(--radius-lg); transition: background var(--transition-fast), box-shadow var(--transition-fast); }
@@ -741,8 +743,7 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .conv-title-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 群聊/私聊分组标题：只在两组都有时才出现，轻到不抢会话名。 */
 .conv-group-label { padding: var(--spacing-6) var(--spacing-12) var(--spacing-2); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
-/* 远端行收成一行：名字吃剩余宽度。代号与最后消息时间不进正文 ——
-   250px 窄栏里第二段必然折行，行高忽高忽低，挪进 title。 */
+/* 远端行收成一行：名字吃剩余宽度。代号与最后消息时间不进正文 —— 250px 窄栏里第二段必然折行，行高忽高忽低，挪进 title。 */
 .conversation-main.conv-single { flex-direction: row; align-items: center; gap: var(--spacing-6); }
 /* 侧栏会话的对方头像：只显示自定义上传图，没设就留空 —— 圆裁、不暴露真实资料、不自造图案。 */
 .conv-peer-avatar { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; }
@@ -753,8 +754,7 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .chat-main { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .chat-main::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 240px; background: radial-gradient(78% 100% at 50% 0%, color-mix(in srgb, var(--accent-primary) 14%, transparent), transparent 70%); pointer-events: none; }
 .chat-main > * { position: relative; }
-/* 标题栏与消息区、输入框共用同一个 760px 居中公式：三者必须对齐成同一列，
-   否则宽屏下标题靠左 24px、气泡靠左 100px，视觉上是错位的。 */
+/* 标题栏与消息区、输入框共用同一个 760px 居中公式：三者必须对齐成同一列，否则宽屏下标题靠左 24px、气泡靠左 100px，视觉上是错位的。 */
 .chat-titlebar { display: flex; align-items: center; gap: var(--spacing-10); padding: var(--spacing-12) max(var(--spacing-24), calc((100% - 760px) / 2)) var(--spacing-8); }
 .chat-titlebar .persona-avatar { width: 32px; height: 32px; flex: 0 0 32px; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-spec); font-size: 1.1538rem; }
 .chat-titlebar div { display: flex; flex-direction: column; gap: var(--spacing-2); } .chat-titlebar strong { font-family: var(--font-spec); font-size: 1rem; } .chat-titlebar small { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
