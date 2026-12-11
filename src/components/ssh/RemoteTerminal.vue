@@ -435,7 +435,7 @@ defineExpose({
 }
 
 .reconnect-btn:disabled {
-  opacity: 0.5;
+  opacity: .45;
   cursor: not-allowed;
 }
 

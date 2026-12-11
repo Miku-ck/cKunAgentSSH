@@ -14,7 +14,7 @@
             <h2 id="kep-title" class="kep-title">{{ title }}</h2>
             <span v-if="entity" class="kep-tag" :class="entity.status">{{ STATUS_TEXT[entity.status] }}</span>
             <span v-if="entity && entity.confidence < 0.5" class="kep-tag weak">待确认</span>
-            <button type="button" class="kep-close" title="关闭" aria-label="关闭" @click="requestClose">×</button>
+            <button type="button" class="modal-close" title="关闭" aria-label="关闭" @click="requestClose">×</button>
           </header>
 
           <div class="kep-body">
@@ -98,42 +98,6 @@
               </section>
 
               <section class="kep-sec">
-                <h3 class="kep-h">视角（{{ perspectives.length }}）</h3>
-                <p v-if="!perspectives.length" class="kep-hint">还没有角色表达过观点</p>
-                <ul v-else class="kep-list">
-                  <li v-for="p in perspectives" :key="p.role_id" class="kep-row">
-                    <span class="kep-rel">{{ p.role_name }}</span>
-                    <span class="kep-sub">{{ p.stance || '（无立场）' }} · 权重 {{ num(p.weight) }}</span>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-danger"
-                      :disabled="busy"
-                      @click="askDeletePerspective(p)"
-                    >删除</button>
-                  </li>
-                </ul>
-                <div class="kep-merge">
-                  <select v-model="perspDraft.role_id" class="kep-input">
-                    <option value="">选择角色</option>
-                    <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option>
-                  </select>
-                  <input
-                    v-model="perspDraft.stance"
-                    class="kep-input"
-                    placeholder="这个角色怎么看它"
-                    @keydown.enter="savePerspective"
-                  >
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    :disabled="busy || !perspDraft.role_id"
-                    @click="savePerspective"
-                  >保存视角</button>
-                </div>
-                <p v-if="!roles.length" class="kep-hint">还没有知识角色，先到角色设置里建一个</p>
-              </section>
-
-              <section class="kep-sec">
                 <h3 class="kep-h">合并到其他实体</h3>
                 <div class="kep-merge">
                   <input
@@ -203,18 +167,14 @@ import { useConfirm } from '../../composables/useConfirm'
 import { useToastStore } from '@/stores/toast'
 import { useKnowledgeDocFocusStore } from '@/stores/knowledge-doc-focus'
 import { toFriendlyMessage } from '@/api/base'
-import { logWarn } from '@/utils/logger'
 import {
   knowledgeGraphApi,
   type KgAuditEntry,
   type KgEntity,
   type KgMention,
-  type KgPerspective,
   type KgRelation,
-  type KgRole,
   type KgStatus,
 } from '@/api/knowledge-graph'
-import { collectByRole, unionById, unionByKey } from '../../../shared/knowledge-graph-roles'
 
 const props = defineProps<{ entityId: string; nameOf?: (id: string) => string }>()
 const emit = defineEmits<{ close: []; changed: []; navigate: [id: string]; renamed: [entity: KgEntity] }>()
@@ -235,7 +195,6 @@ const error = ref('')
 const entity = ref<KgEntity | null>(null)
 const mentions = ref<KgMention[]>([])
 const relations = ref<KgRelation[]>([])
-const perspectives = ref<KgPerspective[]>([])
 const audit = ref<KgAuditEntry[]>([])
 const editing = ref(false)
 const draft = ref({ name: '', type: '', aliases: '' })
@@ -244,13 +203,11 @@ const confirming = ref(false)
 const mergeQuery = ref('')
 const mergeError = ref('')
 const targets = ref<KgEntity[]>([])
-const roles = ref<KgRole[]>([])
-const perspDraft = ref({ role_id: '', stance: '' })
 
 const toast = useToastStore()
 const docFocus = useKnowledgeDocFocusStore()
 const { confirm } = useConfirm()
-const { activate, deactivate, suspend, resume } = useModalFocusTrap(dialogRef, { initialFocus: '.kep-close' })
+const { activate, deactivate, suspend, resume } = useModalFocusTrap(dialogRef, { initialFocus: '.modal-close' })
 
 const title = computed(() => entity.value?.name ?? '实体详情')
 const canReject = computed(() => entity.value?.status === 'active' || entity.value?.status === 'pending')
@@ -284,37 +241,19 @@ async function fetchDetail() {
   targets.value = []
   mergeQuery.value = ''
   mergeError.value = ''
-  perspDraft.value = { role_id: '', stance: '' }
   try {
-    await loadRoles()
-    const parts = await collectByRole(roles.value.map(r => r.id), roleId =>
-      knowledgeGraphApi.entity(props.entityId, roleId))
-    const first = parts[0]
-    entity.value = first.entity
-    mentions.value = unionByKey(parts.map(p => p.mentions ?? []),
-      m => `${m.chunk_id}:${m.offset}:${m.surface}`)
-    relations.value = unionById(parts.map(p => p.relations ?? []))
-    perspectives.value = first.perspectives ?? []
-    audit.value = unionByKey(parts.map(p => p.audit ?? []),
-      a => `${a.entity_id}:${a.action}:${a.created_at}:${a.reason}`)
+    // 卡片只读图谱展示所需的详情：单次取回，不做多角色并集。
+    // 不给 role_id 时后端按 global 可见性返回，与图谱底座之外的展示口径一致。
+    const detail = await knowledgeGraphApi.entity(props.entityId)
+    entity.value = detail.entity
+    mentions.value = detail.mentions ?? []
+    relations.value = detail.relations ?? []
+    audit.value = detail.audit ?? []
   } catch (e) {
     entity.value = null
     error.value = toFriendlyMessage(e, '实体详情加载失败')
   } finally {
     loading.value = false
-  }
-}
-
-/** 角色列表只拉一次：视角下拉需要它，但每次开面板都重拉是白跑一趟。 */
-async function loadRoles() {
-  if (roles.value.length) return
-  try {
-    const res = await knowledgeGraphApi.roles()
-    roles.value = res.roles
-  } catch (e) {
-    // 拉不到角色只让视角下拉为空，不挡实体详情本身
-    roles.value = []
-    logWarn('knowledge-graph', '角色列表加载失败', e)
   }
 }
 
@@ -420,40 +359,6 @@ async function askRejectRelation(r: KgRelation) {
   }
 }
 
-async function savePerspective() {
-  if (!entity.value || !perspDraft.value.role_id) return
-  busy.value = true
-  try {
-    const res = await knowledgeGraphApi.setPerspective(entity.value.id, {
-      role_id: perspDraft.value.role_id,
-      stance: perspDraft.value.stance.trim(),
-    })
-    perspectives.value = res.perspectives ?? []
-    perspDraft.value = { role_id: '', stance: '' }
-    toast.success('已保存视角')
-  } catch (e) {
-    toast.error(`保存视角失败：${toFriendlyMessage(e)}`)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function askDeletePerspective(p: KgPerspective) {
-  if (!entity.value) return
-  const ok = await ask('删除视角', `删除「${p.role_name}」对「${entity.value.name}」的视角？`, '删除')
-  if (!ok) return
-  busy.value = true
-  try {
-    await knowledgeGraphApi.deletePerspective(entity.value.id, p.role_id)
-    perspectives.value = perspectives.value.filter(x => x.role_id !== p.role_id)
-    toast.success('已删除视角')
-  } catch (e) {
-    toast.error(`删除视角失败：${toFriendlyMessage(e)}`)
-  } finally {
-    busy.value = false
-  }
-}
-
 function requestClose() {
   visible.value = false
 }
@@ -477,7 +382,6 @@ onMounted(() => {
   visible.value = true
   activate()
   window.addEventListener('keydown', onKeydown, true)
-  void loadRoles()
   void fetchDetail()
 })
 
@@ -530,27 +434,7 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-.kep-close {
-  margin-left: auto;
-  flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 1.3846rem;
-  line-height: var(--line-height-none);
-}
 
-.kep-close:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
 
 .kep-tag {
   flex: 0 0 auto;
@@ -760,4 +644,7 @@ onUnmounted(() => {
   transform: scale(0.96);
   opacity: 0;
 }
+
+/* 全局 .modal-close 的组件内定位覆写（几何与悬停以 button.css 为准） */
+.modal-close { margin-left: auto; }
 </style>

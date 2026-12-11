@@ -13,7 +13,7 @@
           <!-- Header -->
           <header class="settings-header">
             <h2 id="settings-dialog-title">设置</h2>
-            <button class="close-btn" @click="close" aria-label="关闭">×</button>
+            <button class="modal-close" @click="close" aria-label="关闭">×</button>
           </header>
 
           <!-- Body -->
@@ -236,12 +236,10 @@ defineExpose({ open, close })
   height: clamp(640px, 88vh, 860px);
   max-width: 96vw;
   max-height: 94vh;
-  /* 设置窗是「窗口」不是卡片：与主窗口 .ssh-view / .titlebar 同一层结构画布。
-     先前这里画 --bg-elevated（卡片层），而侧栏那一列单独画了 --canvas-bg ——
-     同一个弹窗里两种材质，右侧整片底色也和全 app 的结构背景对不上。
-     收归 shell 一处上色：--canvas-bg = --bg-base，等于侧栏原先那一片颜色，
-     只是把整窗统一到它上面；浮起关系仍由 border + box-shadow 负责。 */
-  background: var(--canvas-bg);
+  /* 卡面材质交给 global.css 的 [role="dialog"] 统一规则（--bg-base / liquid 玻璃）：
+     设置窗是模态弹窗，与其余弹窗共用一套皮。此处曾声明 --canvas-bg，但被那条
+     !important 覆盖，属死声明；且会让设置窗在全 app 里成为唯一带画布纹理的弹窗。
+     浮起关系由 border + box-shadow 负责。 */
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
@@ -277,26 +275,6 @@ defineExpose({ open, close })
   -webkit-app-region: no-drag;
 }
 
-.close-btn {
-  -webkit-app-region: no-drag;
-  width: 28px;
-  height: var(--control-h-sm);
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s ease;
-  font-size: 1.3846rem;
-  line-height: var(--line-height-none);
-}
-.close-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
 
 .settings-body {
   flex: 1;
@@ -380,4 +358,7 @@ defineExpose({ open, close })
 .settings-fade-leave-to {
   opacity: 0;
 }
+
+/* 全局 .modal-close 的组件内定位覆写（几何与悬停以 button.css 为准） */
+.modal-close { -webkit-app-region: no-drag; }
 </style>

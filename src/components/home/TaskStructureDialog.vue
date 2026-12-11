@@ -12,7 +12,7 @@
         <div class="ts-head">
           <h2 id="ts-title" class="ts-title">长任务结构化</h2>
           <span class="ts-sub">对照原文 · 未采用不会改动输入框</span>
-          <button type="button" class="ts-close" title="关闭" aria-label="关闭" @click="$emit('close')">×</button>
+          <button type="button" class="modal-close" title="关闭" aria-label="关闭" @click="$emit('close')">×</button>
         </div>
 
         <div class="ts-body">
@@ -129,7 +129,7 @@ const fieldRows = computed(() => {
 
 const dialogRef = ref<HTMLElement | null>(null)
 // 这份弹窗原先只管 Esc：Tab 会跑到背后的输入框，关掉后焦点也留在 body 上。
-const { activate, deactivate } = useModalFocusTrap(dialogRef, { initialFocus: '.ts-close' })
+const { activate, deactivate } = useModalFocusTrap(dialogRef, { initialFocus: '.modal-close' })
 
 function onWindowKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
@@ -199,23 +199,7 @@ onUnmounted(() => {
   color: var(--text-tertiary);
 }
 
-.ts-close {
-  margin-left: auto;
-  width: 26px;
-  height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 1.3846rem;
-  line-height: var(--line-height-none);
-}
 
-.ts-close:hover { background: var(--bg-hover); color: var(--text-primary); }
 .ts-body {
   flex: 1;
   min-height: 0;
@@ -258,7 +242,7 @@ onUnmounted(() => {
   margin-bottom: var(--spacing-12);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  background: var(--bg-base);
+  background: var(--bg-input);
 }
 
 .ts-host {
@@ -343,4 +327,7 @@ onUnmounted(() => {
 @media (prefers-reduced-motion: reduce) {
   .ts-overlay, .ts-dialog { animation: none; }
 }
+
+/* 全局 .modal-close 的组件内定位覆写（几何与悬停以 button.css 为准） */
+.modal-close { margin-left: auto; }
 </style>

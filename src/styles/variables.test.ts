@@ -384,10 +384,12 @@ describe('atelier（手记）主题的令牌覆盖', () => {
     // `'JetBrains Mono', 'Fira Code', Consolas, monospace` 就绕过了它 —— 米纸衬线版面上
     // 独独一处工具名/模型 ID 是 Windows 控制台字。和颜色同一条病：漏了不报错，只是不跟主题。
     // 只认两种写法：`inherit`（跟着父级，本轮 .htt-btn 立的口径）与读字族令牌。
+    // 所以按「令牌名里带 font」放行，字面量与回落仍拦。
+    const FONT_TOKEN = /^(?:inherit|var\(--[a-z0-9-]*font[a-z0-9-]*\))$/
     const offenders: string[] = []
     for (const [file, src] of scopedSources()) {
       for (const value of fontFamilies(src)) {
-        if (!/^(?:inherit|var\(--font-[a-z0-9-]+\))$/.test(value)) offenders.push(`${file} font-family: ${value}`)
+        if (!FONT_TOKEN.test(value)) offenders.push(`${file} font-family: ${value}`)
       }
     }
     expect(offenders).toEqual([])
@@ -395,9 +397,10 @@ describe('atelier（手记）主题的令牌覆盖', () => {
     // 变异自检：字面量与带回落的写法都要红（回落是 :root 那条声明的第二份副本）
     expect(fontFamilies('.a { font-family: ui-monospace, Consolas, monospace; }')).toEqual(['ui-monospace, Consolas, monospace'])
     expect(fontFamilies('.a { font-family: var(--font-mono, monospace); }')).toEqual(['var(--font-mono, monospace)'])
-    expect(/^(?:inherit|var\(--font-[a-z0-9-]+\))$/.test('inherit')).toBe(true)
-    expect(/^(?:inherit|var\(--font-[a-z0-9-]+\))$/.test('var(--font-mono)')).toBe(true)
-    expect(/^(?:inherit|var\(--font-[a-z0-9-]+\))$/.test('monospace')).toBe(false)
+    expect(FONT_TOKEN.test('inherit')).toBe(true)
+    expect(FONT_TOKEN.test('var(--font-mono)')).toBe(true)
+    expect(FONT_TOKEN.test('var(--font-display)')).toBe(true)
+    expect(FONT_TOKEN.test('monospace')).toBe(false)
   })
 
   it('历史弹窗遮罩读 --scrim：各主题自持色温，不许再借终端深底', () => {
@@ -541,9 +544,13 @@ describe('液态玻璃主题（liquid）：浅色材质 + 受控折射 + 动态�
     expect(border).toContain('color-mix')
   })
 
-  it('动态机制令牌齐全：高光 / 阴影 / 折射强度 / 卡面磨砂', () => {
-    for (const token of ['--liquid-sheen', '--sheen-x', '--sheen-y', '--shadow-dyn', '--liquid-card-blur', '--liquid-saturate']) {
+  it('动态机制与棱镜边缘令牌齐全：高光 / 阴影 / 折射强度 / 卡面磨砂 / 收边亮线', () => {
+    for (const token of ['--liquid-sheen', '--sheen-x', '--sheen-y', '--shadow-dyn', '--liquid-card-blur', '--liquid-saturate', '--glass-edge-hi', '--glass-edge-low']) {
       expect(valueOf(liquid, token), `${token} 缺失`).toBeTruthy()
+    }
+    // 收边令牌必须在全局玻璃规则里真实消费（白定义 = 假厚度）
+    for (const token of ['--glass-edge-hi', '--glass-edge-low']) {
+      expect(globalCss, `${token} 无消费方`).toContain(`var(${token})`)
     }
   })
 
@@ -553,9 +560,18 @@ describe('液态玻璃主题（liquid）：浅色材质 + 受控折射 + 动态�
     const cardRules = rules.filter(([, selector, body]) => body.includes('--liquid-card-blur') && !selector.includes('-overlay'))
     expect(cardRules.length).toBeGreaterThan(0)
     for (const [, selector] of cardRules) {
-      for (const s of ['.hcc', '.ap-card']) expect(selector).toContain(s)
+      // L2 名单是显式 roster：新增页面级静态卡必须同时进 global.css 与这里，
+      // 漏一边这条就会红（只改 CSS 不改 roster = 名单漂移无人知）。
+      for (const s of ['.hcc', '.ap-card', '.dash-cards .card', '.dash-section', '.persona-card', '.channel-card',
+        '.gp-panel', '.chat-composer', '.audit-table-wrap', '.art-table-wrap']) {
+        expect(selector, `L2 名单缺 ${s}`).toContain(s)
+      }
+      // 精确到「单个选择器」比对而不是子串：.gp-panel 含 ".panel" 子串，
+      // 但它不是布局容器 .panel；子串匹配会把正常入列的卡误判成违规
+      const items = selector.split(',').map((s) => s.trim()
+        .replace(/^\[data-theme="liquid"\]\s*/, '').replace(/::before$/, '').trim())
       for (const forbidden of ['.terminal', 'table', 'nvtop', '.hcc-menu', '.hcc-suggest', '.panel']) {
-        expect(selector, `${forbidden} 不得有卡面 blur`).not.toContain(forbidden)
+        expect(items.some((s) => s === forbidden || s.endsWith(` ${forbidden}`)), `${forbidden} 不得有卡面 blur`).toBe(false)
       }
       // blur 只能挂在 ::before 上：卡面本体带 backdrop-filter 就成为 Backdrop Root，
       // 卡内浮层菜单自己的 blur 整个失效（2026-11-29 实测：＋菜单底下输入框占位一字不糊地透上来）
@@ -603,6 +619,21 @@ describe('液态玻璃主题（liquid）：浅色材质 + 受控折射 + 动态�
     expect(alpha).toBeLessThan(90)
     // 浮层不走卡面那档轻磨砂（8px 挡不住正下方的文字）
     expect(parseFloat(valueOf(liquid, '--liquid-float-blur')!)).toBeGreaterThan(parseFloat(valueOf(liquid, '--liquid-card-blur')!))
+  })
+
+  it('锚定浮层名单齐全：知识库 / 设置 / 终端与文件页菜单和 Composer 菜单同档材质', () => {
+    // roster 与 global.css 的 L1 扩面规则互锁：漏一边这条就红
+    const rule = globalCss.match(/\[data-theme="liquid"\] \.ctx-menu,([\s\S]*?)\{([^}]*)\}/)
+    expect(rule, 'L1 锚定浮层规则缺失').toBeTruthy()
+    for (const s of ['.tab-ctx-menu', '.qc-ctx-menu', '.tof-menu', '.mru-switcher', '.ntm-menu',
+      '.completion-popup', '.kgcm', '.kdm', '.knm', '.kbm .pane', '.kgp-hits', '.kgp-head .kgs',
+      '.more-pop', '.outline-tip', '.df-panel', '.toast-item']) {
+      expect(rule![1], `L1 名单缺 ${s}`).toContain(s)
+    }
+    expect(rule![2]).toContain('blur(var(--liquid-float-blur))')
+    // 实时刷新区与控件下拉不入名单（前者零 blur，后者是控件不是卡）
+    expect(rule![1]).not.toContain('.term-search-bar')
+    expect(rule![1]).not.toContain('provider-dropdown')
   })
 
   it('动态规则只挂在浮层类上，不扩散到实时刷新区', () => {

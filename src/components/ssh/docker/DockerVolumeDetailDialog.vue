@@ -11,7 +11,7 @@
           class="badge"
           :class="volumeUsageInfo.refCount === 0 ? 'warn' : 'ok'"
         >{{ volumeUsageInfo.refCount === 0 ? '未使用' : volumeUsageInfo.refCount + ' 个容器' }}</span>
-        <button class="icon-btn dp-close" title="关闭" aria-label="关闭" @click="emit('close')">×</button>
+        <button class="modal-close" title="关闭" aria-label="关闭" @click="emit('close')">×</button>
       </div>
       <div class="dp-body dp-body-auto">
         <div v-if="inspectLoading" class="load-band">docker volume inspect…</div>

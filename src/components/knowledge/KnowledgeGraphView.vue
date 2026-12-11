@@ -110,16 +110,14 @@
 // 这里只做「业务字段 → 形状与样式」的映射和指针交互。
 // 画布控件（适应画布 / 重新加载 / 缩放）由 KnowledgeGraphPage 的页头承载 —— 工具条
 // 曾经浮在画布右上角，与页头叠成两排，2026-12-08 起并入页头一行。
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useKnowledgeGraph } from '../../composables/useKnowledgeGraph'
-import { useKnowledgeGraphFocusStore } from '@/stores/knowledge-graph-focus'
-import { useKnowledgeDocFocusStore } from '@/stores/knowledge-doc-focus'
+import { useKnowledgeGraphPanels } from '../../composables/useKnowledgeGraphPanels'
 import { useKnowledgeGraphSettingsStore } from '@/stores/knowledge-graph-settings'
 import { KG_ENTITY_TYPES } from '@/api/knowledge-graph'
-import type { KgDocNode } from '@/api/knowledge-graph'
 import KnowledgeEntityPanel from './KnowledgeEntityPanel.vue'
 import KnowledgeDocPanel from './KnowledgeDocPanel.vue'
-import KgNodeContextMenu, { type KgContextMenuTarget } from './KgNodeContextMenu.vue'
+import KgNodeContextMenu from './KgNodeContextMenu.vue'
 import type { KgNodePos } from '../../../shared/knowledge-graph-layout'
 
 interface NodeMark {
@@ -163,17 +161,24 @@ const PALETTE = KG_ENTITY_TYPES.length
 const DENSE_LABELS = 120
 const DRAG_THRESHOLD = 4
 
+const graph = useKnowledgeGraph()
 const {
   render, visibleLayout,
   entityById, relationById, docById, linkById, folderById, containById, mentionById,
   viewBox, loading, error, selectedId, neighbors,
   nameOf, matchedIds, matchCount, graphCounts, nodeDirectory,
-  load, applyEntity, selectNode, expandDoc, locateNode, focusEntity, clearSelection,
+  load, applyEntity, selectNode, locateNode,
   pin, zoomAt, panBy, fitView, setViewportSize,
-} = useKnowledgeGraph()
-
-const kbFocus = useKnowledgeGraphFocusStore()
-const docFocus = useKnowledgeDocFocusStore()
+} = graph
+// 面板 / 右键菜单接线与星图视图共用一份（useKnowledgeGraphPanels），两个视图的面板语义不会漂
+const {
+  selectedDoc, selectedEntity, selectedFolder,
+  menuTarget, openNodeMenu,
+  onMenuOpenDoc, onMenuExpandDoc, onMenuFilterFolder, onMenuFilterName,
+  onMenuOpenEntity, onMenuClearFilter,
+  onNavigate, onPanelNavigate, expandSelectedDoc,
+  reload, clearSelection,
+} = useKnowledgeGraphPanels(graph)
 const settings = useKnowledgeGraphSettingsStore()
 
 const stageRef = ref<HTMLElement | null>(null)
@@ -300,24 +305,6 @@ const emptyText = computed(() => {
   return '还没有笔记'
 })
 
-/** 选中的是笔记节点 → 挂文档信息面板（看它提到的实体）；选中的是实体 → 实体详情面板；
- * 选中的是文件夹节点 → 文档面板的文件夹档（从属笔记清单，数据全在前端 containById） */
-const selectedDoc = computed(() => (selectedId.value ? (docById.value.get(selectedId.value) ?? null) : null))
-const selectedEntity = computed(() => (selectedId.value ? (entityById.value.get(selectedId.value) ?? null) : null))
-const selectedFolder = computed<{ id: string; name: string; docs: KgDocNode[] } | null>(() => {
-  const id = selectedId.value
-  if (!id) return null
-  const folder = folderById.value.get(id)
-  if (!folder) return null
-  const docs: KgDocNode[] = []
-  for (const c of containById.value.values()) {
-    if (c.folderId !== id) continue
-    const d = docById.value.get(c.docId)
-    if (d) docs.push(d)
-  }
-  return { id: folder.id, name: folder.name || '未命名文件夹', docs }
-})
-
 const viewBoxAttr = computed(() => {
   const v = viewBox.value
   return `${v.x} ${v.y} ${v.width} ${v.height}`
@@ -328,11 +315,6 @@ const zoomRatio = computed(() => (stageWidth.value > 0 ? viewBox.value.width / s
 
 /** 以 1000 世界单位为基准的缩放百分比，给页头的缩放指示一个可读反馈 */
 const zoomPercent = computed(() => Math.round(1000 / Math.max(1, viewBox.value.width) * 100))
-
-/** 页头工具条调用：适应画布 / 重新加载（统一图只有一种 load） */
-function reload() {
-  void load()
-}
 
 /** 入场动画播放态与错峰步长：节点按渲染序逐个浮现，步长随规模压总时长（≤3s 播完） */
 const playing = ref(false)
@@ -353,73 +335,8 @@ function playEntrance() {
 
 defineExpose({ fitView, reload, zoomPercent, locateNode, graphCounts, matchCount, nodeDirectory, playEntrance })
 
-/** 右键菜单：节点类型分档（文件夹 > 笔记 > 实体），doc 节点顺带带上所属文件夹 id */
-const menuTarget = ref<KgContextMenuTarget | null>(null)
-
 function onNodeContextMenu(e: MouseEvent, n: NodeMark) {
-  const kind: KgContextMenuTarget['kind'] = folderById.value.has(n.id)
-    ? 'folder'
-    : (docById.value.has(n.id) ? 'doc' : 'entity')
-  const doc = docById.value.get(n.id)
-  menuTarget.value = {
-    id: n.id,
-    kind,
-    label: nameOf(n.id),
-    x: e.clientX,
-    y: e.clientY,
-    folderId: kind === 'folder' ? n.id : (doc?.folder_id || undefined),
-  }
-}
-
-const onMenuOpenDoc = () => {
-  const t = menuTarget.value
-  if (!t) return
-  menuTarget.value = null
-  clearSelection()
-  docFocus.focus(t.id)
-}
-
-const onMenuExpandDoc = () => {
-  const t = menuTarget.value
-  if (!t) return
-  menuTarget.value = null
-  clearSelection()
-  void expandDoc(t.id)
-}
-
-const onMenuFilterFolder = (folderId: string) => {
-  settings.filterText = `folder:${folderId}`
-}
-
-const onMenuFilterName = (text: string) => {
-  settings.filterText = text
-}
-
-const onMenuOpenEntity = () => {
-  const t = menuTarget.value
-  if (!t) return
-  menuTarget.value = null
-  void selectNode(t.id)
-}
-
-const onMenuClearFilter = () => {
-  settings.filterText = ''
-}
-
-/** 实体面板的邻居跳转：邻居可能还没长进图里，走 focusEntity 先补 1 跳邻域 */
-const onNavigate = (id: string) => { void focusEntity(id) }
-
-/** 文档信息面板：点实体行 → 关面板再补 1 跳邻域并挂实体详情；「展开到图」走显式 expandDoc */
-function onPanelNavigate(id: string) {
-  clearSelection()
-  void focusEntity(id)
-}
-
-function expandSelectedDoc() {
-  const id = selectedId.value
-  if (!id || !selectedDoc.value) return
-  clearSelection()
-  void expandDoc(id)
+  openNodeMenu(n.id, e.clientX, e.clientY)
 }
 
 function toWorld(clientX: number, clientY: number): { x: number; y: number } {
@@ -499,16 +416,7 @@ function onPointerUp() {
   if (d && d.kind === 'node' && !d.moved) void selectNode(d.id)
 }
 
-/** 图谱页已挂载时，笺纸 chip 的聚焦请求直接生效；加载中交给 onMounted 处理 */
-watch(() => kbFocus.focusEntityId, (id) => {
-  if (id && !loading.value) void focusEntity(id)
-})
-
 onMounted(() => {
-  void load().then(() => {
-    const id = kbFocus.focusEntityId
-    if (id) void focusEntity(id)
-  })
   const el = stageRef.value
   if (!el || typeof ResizeObserver === 'undefined') return
   let fitted = false

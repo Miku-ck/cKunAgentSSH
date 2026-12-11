@@ -246,19 +246,19 @@ function waitAndRegister(preRunId: string) {
   gap: var(--spacing-8);
   flex-wrap: wrap;
 }
-.rb-title { font-size: 0.8846rem; font-weight: 600; color: var(--text-secondary); }
+.rb-title { font-size: 0.8462rem; font-weight: 600; color: var(--text-secondary); }
 .rb-summary { font-size: 0.8462rem; color: var(--text-tertiary); }
 .rb-btn {
   margin-left: auto;
   padding: var(--spacing-2) var(--spacing-10);
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   background: var(--bg-input);
   color: var(--text-secondary);
   cursor: pointer;
 }
-.rb-btn:hover:not(:disabled) { color: var(--accent-text); border-color: var(--accent-text); background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-input)); }
+.rb-btn:hover:not(:disabled) { color: var(--accent-text); border-color: var(--accent-text); background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-input)); }
 .rb-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .rb-hint { margin: var(--spacing-4) 0 0; font-size: 0.8462rem; }
 .rb-hint.warn { color: var(--status-warn-text); }
@@ -288,7 +288,7 @@ function waitAndRegister(preRunId: string) {
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-default);
   color: var(--text-secondary);
-  font-size: 0.8077rem;
+  font-size: 0.7692rem;
 }
 .rb-conf.ok { color: var(--status-success-text); border-color: color-mix(in srgb, var(--status-success-text) 35%, transparent); }
 .rb-conf.bad { color: var(--status-error-text); border-color: color-mix(in srgb, var(--status-error-text) 35%, transparent); }

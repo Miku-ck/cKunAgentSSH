@@ -154,6 +154,21 @@
           </select>
         </SettingRow>
 
+        <SettingRow label="文字颜色" desc="终端正文默认字色；勾选跟随则随主题自动切换">
+          <div class="gradient-color-row">
+            <input
+              type="color"
+              :value="effectiveForeground"
+              :disabled="followForeground"
+              @input="onForegroundInput"
+            />
+            <label class="gradient-follow">
+              <input type="checkbox" v-model="followForeground" />
+              跟随主题
+            </label>
+          </div>
+        </SettingRow>
+
         <SettingRow label="终端背景">
           <select v-model="settings.appearance.terminal.backgroundMode" class="setting-select">
             <option v-for="(label, value) in terminalBgModeLabels" :key="value" :value="value">{{ label }}</option>
@@ -171,15 +186,14 @@
           <SettingRow label="背景透明度" desc="低于 100% 时与主题底色或全局背景图混合">
             <SettingSlider v-model="settings.appearance.terminal.backgroundOpacity" :min="0" :max="100" unit="%" />
           </SettingRow>
-
-          <!-- 终端 ANSI 主题按约定固定暗色（见 useTerminalConfig 头注），底色却是用户自选的：
-               浅色落在深底上还有救（半透明混合），选到不透明的浅底就是白字糊白底。
-               不替他改色（那是隐式 surprise），只把状态说破 —— 同上方渐变强度为 0 那条做法。 -->
-          <p v-if="terminalBgUnreadable" class="field-hint">
-            所选背景过浅：终端文字（固定浅色 ANSI）会读不出来。请把背景改深一档、降低透明度，
-            或把「终端背景」切回跟随主题。
-          </p>
         </template>
+
+        <!-- 状态说破：字色与底色的实际组合读不出来时不替用户改色（隐式 surprise），
+             只讲清现在是什么效果 —— 同上方渐变强度为 0 那条做法。 -->
+        <p v-if="terminalBgUnreadable" class="field-hint">
+          终端字色与背景对比不足，文字会读不出来。请调整「文字颜色」或背景（改深一档 / 降低透明度），
+          或把它们切回跟随主题。
+        </p>
 
         <SettingRow label="AI 命令预测" desc="基于上下文智能预测下一步命令（需配置 AI 模型）">
           <ToggleSwitch v-model="settings.appearance.terminal.aiPredictionEnabled" />
@@ -196,7 +210,7 @@ import { useToastStore } from '@/stores/toast'
 import SettingRow from '@/components/settings/fields/SettingRow.vue'
 import SettingSlider from '@/components/settings/fields/SettingSlider.vue'
 import ToggleSwitch from '@/components/settings/fields/ToggleSwitch.vue'
-import { TERMINAL_FONT_OPTIONS, TERMINAL_FOREGROUND } from '@/composables/useTerminalConfig'
+import { TERMINAL_FONT_OPTIONS, TERMINAL_FOREGROUND, resolveTerminalTheme } from '@/composables/useTerminalConfig'
 import { ACCENT_MAP, blendHex, contrastRatio, isHexColor, type Accent, type GradientDirection, type GradientMode, type TerminalBgMode, type Theme } from '@/utils/appearance-tokens'
 
 const settingsStore = useSettingsStore()
@@ -228,6 +242,19 @@ onMounted(refreshFollowedSwatches)
 
 const followStart = ref(!settings.appearance.themeGradientStartColor)
 const followEnd = ref(!settings.appearance.themeGradientEndColor)
+
+// ── 终端字色 ──
+// 默认 #e6edf3（标准现代终端方案，见 TERMINAL_FOREGROUND）；勾选"跟随主题"才清空成空串。
+// 取色器显示色与实际下发色同源：都走 resolveTerminalTheme()，不另抄一份主题→字色表。
+const followForeground = ref(!settings.appearance.terminal.foregroundColor)
+const effectiveForeground = computed(() => resolveTerminalTheme().foreground || TERMINAL_FOREGROUND)
+function onForegroundInput(e: Event) {
+  const v = (e.target as HTMLInputElement).value
+  if (isHexColor(v)) settings.appearance.terminal.foregroundColor = v
+}
+watch(followForeground, (follow) => {
+  if (follow) settings.appearance.terminal.foregroundColor = ''
+})
 
 function onStartColorInput(e: Event) {
   settings.appearance.themeGradientStartColor = (e.target as HTMLInputElement).value
@@ -360,7 +387,7 @@ const gradientDirectionLabels: Record<GradientDirection, string> = {
 }
 
 /**
- * 自选的终端纯色底与固定浅色 ANSI 前景（TERMINAL_FOREGROUND）是否还读得出来。
+ * 终端字色与底色的实际组合是否还读得出来（自定义字色或自定义纯色底任一命中即检查）。
  *
  * 透明度必须参与计算：40% 的白落在主题的深终端底上仍是灰，按原色算就是误报。
  * 底层取 #17181c 作保守下限：它曾是各套主题 --bg-terminal 里最浅的一档，
@@ -370,11 +397,11 @@ const gradientDirectionLabels: Record<GradientDirection, string> = {
 const TERMINAL_UNDERLAY = '#17181c'
 const terminalBgUnreadable = computed(() => {
   const t = settings.appearance.terminal
-  if (t.backgroundMode !== 'solid' || !isHexColor(t.backgroundColor)) return false
-  return contrastRatio(
-    TERMINAL_FOREGROUND,
-    blendHex(t.backgroundColor, t.backgroundOpacity, TERMINAL_UNDERLAY),
-  ) < 3
+  if (t.backgroundMode !== 'solid' && !isHexColor(t.foregroundColor)) return false
+  const bg = t.backgroundMode === 'solid' && isHexColor(t.backgroundColor)
+    ? blendHex(t.backgroundColor, t.backgroundOpacity, TERMINAL_UNDERLAY)
+    : TERMINAL_UNDERLAY
+  return contrastRatio(effectiveForeground.value, bg) < 3
 })
 
 const terminalBgModeLabels: Record<TerminalBgMode, string> = {

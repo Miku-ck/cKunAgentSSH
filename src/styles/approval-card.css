@@ -75,7 +75,7 @@
   border-radius: var(--radius-sm);
   color: var(--accent-cyan);
   font-family: var(--font-mono);
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
 }
 .ap-code-normal { color: var(--accent-cyan); font-style: italic; }
 
@@ -104,13 +104,13 @@
 /* ── 权限卡：配色与徽章 ── */
 .ap-perm { background: var(--bg-elevated); border-color: var(--card-perm-border); }
 .ap-perm-ttl { color: var(--card-perm-text); }
-.ap-risk { font-size: 0.8077rem; font-weight: 600; padding: var(--spacing-2) 9px; border-radius: var(--radius-pill); }
+.ap-risk { font-size: 0.7692rem; font-weight: 600; padding: var(--spacing-2) 9px; border-radius: var(--radius-pill); }
 .ap-risk.risk-moderate { background: var(--card-perm-border); color: var(--card-perm-text); }
 .ap-risk.risk-dangerous { background: var(--danger-bg); color: var(--danger-text); }
 /* 后端没说风险（缺字段/脏值）：授权档位已按 dangerous 收口，配色也必须跟着走 ——
    没有这一条时它落进无样式的 .ap-risk，画成一枚没皮的空徽章，看上去像"没有风险" */
 .ap-risk.risk-unknown { background: var(--danger-bg); color: var(--danger-text); }
-.ap-env { font-size: 0.8077rem; font-weight: 600; padding: var(--spacing-2) 9px; border-radius: var(--radius-pill); }
+.ap-env { font-size: 0.7692rem; font-weight: 600; padding: var(--spacing-2) 9px; border-radius: var(--radius-pill); }
 .ap-env.env-prod { background: var(--danger-bg); color: var(--danger-text); }
 .ap-env.env-test { background: var(--card-perm-border); color: var(--text-secondary); }
 /* 顺序承载信息：两条同为单类选择器、后写的赢。原 scoped 版里 .ap-timeout-pill
@@ -153,7 +153,7 @@
 .ap-btn-always { color: var(--text-secondary); border-color: var(--border-default); }
 .ap-btn-always:hover:not(:disabled) { background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)); color: var(--text-primary); }
 .ap-btn-session { color: var(--accent-cyan); border-color: color-mix(in srgb, var(--accent-cyan) 50%, transparent); }
-.ap-btn-session:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-cyan) 18%, var(--bg-input)); }
+.ap-btn-session:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-cyan) 16%, var(--bg-input)); }
 .ap-btn-deny { margin-left: auto; color: var(--text-primary); border-color: var(--border-default); }
 .ap-btn-deny:hover:not(:disabled) { border-color: var(--danger-text); color: var(--danger-text); background: color-mix(in srgb, var(--danger-text) 14%, var(--bg-input)); }
 

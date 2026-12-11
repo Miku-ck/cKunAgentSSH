@@ -112,7 +112,7 @@ onMounted(() => {
 .stats-value { color: var(--text-primary); font-weight: 500; }
 .foot-hint {
   margin: var(--spacing-8) 0 0;
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   color: var(--text-tertiary);
   line-height: var(--line-height-normal);
 }
@@ -125,7 +125,7 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-.manage-btn:hover { background: var(--bg-hover); }
+.manage-btn:hover { background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)); }
 .foot-hint.unread { color: var(--status-warn-text); }
 /* .retry-btn 见 settings-panel-base.css（与 ChatPanel 的读失败提示行共用一份） */
 </style>

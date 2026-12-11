@@ -155,7 +155,7 @@
 
 /* 按钮 */
 
-.icon-btn-danger:hover { background: color-mix(in srgb, var(--status-error-text) 10%, transparent); color: var(--status-error-text); }
+.icon-btn-danger:hover { background: color-mix(in srgb, var(--status-error-text) 14%, transparent); color: var(--status-error-text); }
 .icon-btn-default-active { color: var(--accent-yellow); opacity: 1 !important; }
 .icon-btn-default-active:disabled { opacity: 0.75 !important; cursor: default; }
 

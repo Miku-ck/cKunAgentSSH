@@ -8,7 +8,7 @@
           <span class="badge">{{ target.kind }}</span>
           <span v-if="target.namespace" class="badge mono">{{ target.namespace }}</span>
           <span v-if="detail?.owner" class="badge mono">{{ detail.owner }}</span>
-          <button class="dp-close" title="关闭" aria-label="关闭" @click="emit('close')">×</button>
+          <button class="modal-close dp-close" title="关闭" aria-label="关闭" @click="emit('close')">×</button>
         </div>
 
         <div class="dt-tabs" role="tablist" :aria-label="`${target.kind} 详情分区`">

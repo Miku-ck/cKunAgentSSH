@@ -42,7 +42,7 @@
 .handle .badge-text {
   min-width: 1rem;
   color: var(--kb-zhu);
-  font-size: 0.6154rem;
+  font-size: 0.7692rem;
   font-weight: 600;
   line-height: var(--line-height-none);
   text-align: center;
@@ -73,13 +73,13 @@
   background: transparent;
   border: none;
   color: var(--text-primary);
-  /* 行高仍以 --kb-row 为基准（版式节奏），但不再画稿纸横格 */
-  font: 400 1.0625rem / 1.75 var(--kb-font-kai);
+  /* 行高仍以 --kb-row 为基准（版式节奏）；字族读全局无衬线，对齐文档阅读器观感 */
+  font: 400 1rem / var(--kb-row) var(--font-sans);
 }
 .kbk-ink:focus-visible {
   outline: none;
-  /* 书写面是大面积可编辑区，硬描边会切版心；用朱丝内圈点出键盘焦点 */
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--kb-zhu) 45%, transparent);
+  /* 书写面就是整块可编辑区：再加内圈等于给纸面套个框，
+     聚焦态由光标与段落手柄表达，不再描边 */
 }
 .kbk-ink.is-blank::before {
   content: attr(data-placeholder);
@@ -184,9 +184,9 @@
   gap: var(--spacing-8);
   color: var(--text-secondary);
 }
-.kbk-ink :deep(p[data-kind='date'])::before { content: '📅'; flex: none; font-size: 0.8846rem; }
-.kbk-ink :deep(p[data-kind='file'])::before { content: '📎'; flex: none; font-size: 0.8846rem; }
-.kbk-ink :deep(p[data-kind='link'])::before { content: '🔗'; flex: none; font-size: 0.8846rem; }
+.kbk-ink :deep(p[data-kind='date'])::before { content: '📅'; flex: none; font-size: 0.8462rem; }
+.kbk-ink :deep(p[data-kind='file'])::before { content: '📎'; flex: none; font-size: 0.8462rem; }
+.kbk-ink :deep(p[data-kind='link'])::before { content: '🔗'; flex: none; font-size: 0.8462rem; }
 .kbk-ink :deep(p[data-kind='link']) { color: var(--kb-teng); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--kb-teng) 45%, transparent); text-underline-offset: 3px; }
 
 /* 字色 / 背景色：全部由语义令牌派生（会话内视觉，不落盘） */

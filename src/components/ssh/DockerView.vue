@@ -162,7 +162,7 @@
         <div class="df-head">
           <span class="df-title">磁盘占用</span>
           <span class="df-sub mono">docker system df</span>
-          <button class="df-close" title="关闭" aria-label="关闭" @click="showDf = false">×</button>
+          <button class="modal-close" title="关闭" aria-label="关闭" @click="showDf = false">×</button>
         </div>
         <div v-if="dfError" class="df-err">{{ dfError }}</div>
         <table v-else class="df-table">
@@ -1008,6 +1008,8 @@ onUnmounted(() => {
   display: inline-flex; align-items: center; gap: 7px; height: var(--control-h); padding: 0 var(--spacing-10); width: 210px;
   background: var(--bg-input); border: 1px solid var(--border-input); border-radius: var(--radius-md); color: var(--text-tertiary);
 }
+/* 全仓唯二的常驻工具条搜索框之一：补键盘焦点反馈，与 SftpPane 筛选框同档 */
+.search:focus-within { border-color: var(--accent-primary); }
 .search input { background: transparent; border: none; color: var(--text-primary); font-size: 0.9231rem; flex: 1; }
 .search input::placeholder { color: var(--text-tertiary); }
 .tb-right { margin-left: auto; display: flex; align-items: center; gap: var(--spacing-8); }
@@ -1061,8 +1063,6 @@ onUnmounted(() => {
 .df-head { display: flex; align-items: center; gap: var(--spacing-8); padding: var(--spacing-8) var(--spacing-12); border-bottom: 1px solid var(--divider-primary); }
 .df-title { font-size: 0.9231rem; color: var(--text-primary); }
 .df-sub { font-size: 0.7692rem; color: var(--text-tertiary); }
-.df-close { margin-left: auto; background: none; border: 0; color: var(--text-tertiary); font-size: 1rem; line-height: var(--line-height-none); cursor: pointer; padding: 0 var(--spacing-4); }
-.df-close:hover { color: var(--text-primary); }
 .df-table { width: 100%; border-collapse: collapse; font-size: 0.8462rem; }
 .df-table th, .df-table td { padding: var(--spacing-6) var(--spacing-12); text-align: left; border-bottom: 1px solid var(--divider-primary); }
 .df-table th { color: var(--text-tertiary); font-weight: 500; font-size: 0.7692rem; }
@@ -1079,4 +1079,7 @@ onUnmounted(() => {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: var(--spacing-10); color: var(--text-tertiary); font-size: 1rem;
 }
+
+/* 全局 .modal-close 的组件内定位覆写（几何与悬停以 button.css 为准） */
+.modal-close { margin-left: auto; padding: 0 var(--spacing-4); }
 </style>

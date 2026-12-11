@@ -6,7 +6,7 @@
           <span class="dp-name mono">{{ row.name }}</span>
           <span class="badge">{{ row.kind }}</span>
           <span class="badge mono">{{ row.namespace }}</span>
-          <button class="dp-close" title="关闭" aria-label="关闭" @click="emit('close')">×</button>
+          <button class="modal-close dp-close" title="关闭" aria-label="关闭" @click="emit('close')">×</button>
         </div>
         <div class="dp-body dp-body-auto">
           <label class="field">

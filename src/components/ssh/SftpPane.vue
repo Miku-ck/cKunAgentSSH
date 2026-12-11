@@ -132,7 +132,11 @@
           title="点击排序"
           @click="onSortClick('name')"
         >
-          名称 <span class="th-arrow">{{ sortArrow('name') }}</span>
+          名称
+          <svg v-if="sortState.key === 'name'" class="th-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline v-if="sortState.dir === 'asc'" points="6 9 12 3 18 9" />
+            <polyline v-else points="6 15 12 21 18 15" />
+          </svg>
         </div>
         <div
           class="col-sortable"
@@ -140,7 +144,11 @@
           title="点击排序"
           @click="onSortClick('size')"
         >
-          大小 <span class="th-arrow">{{ sortArrow('size') }}</span>
+          大小
+          <svg v-if="sortState.key === 'size'" class="th-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline v-if="sortState.dir === 'asc'" points="6 9 12 3 18 9" />
+            <polyline v-else points="6 15 12 21 18 15" />
+          </svg>
         </div>
         <div
           class="col-sortable"
@@ -148,7 +156,11 @@
           title="点击排序"
           @click="onSortClick('modified')"
         >
-          修改时间 <span class="th-arrow">{{ sortArrow('modified') }}</span>
+          修改时间
+          <svg v-if="sortState.key === 'modified'" class="th-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline v-if="sortState.dir === 'asc'" points="6 9 12 3 18 9" />
+            <polyline v-else points="6 15 12 21 18 15" />
+          </svg>
         </div>
         <div>权限</div>
       </div>
@@ -190,17 +202,17 @@
       </template>
     </div>
 
-    <!-- 新增文件夹对话框（F-2 修复：替代 Electron 下恒返回 null 的 window.prompt） -->
+    <!-- 新增文件夹对话框（F-2 修复：替代 Electron 下恒返回 null 的 window.prompt）。
+         role / aria / tabindex 与焦点陷阱按项目弹窗标准补齐，对齐 SftpView 的 rename 弹窗 -->
     <div v-if="showMkdirDialog" class="mkdir-overlay" @click.self="cancelMkdir">
-      <div class="mkdir-dialog">
-        <div class="mkdir-title">新增文件夹</div>
+      <div ref="mkdirDialogRef" class="mkdir-dialog" role="dialog" aria-modal="true" aria-labelledby="sftp-mkdir-title" tabindex="-1">
+        <div class="mkdir-title" id="sftp-mkdir-title">新增文件夹</div>
         <input
           ref="mkdirInputRef"
           v-model="mkdirName"
           class="mkdir-input"
           placeholder="请输入文件夹名称"
           @keydown.enter="confirmMkdir"
-          @keydown.esc="cancelMkdir"
         />
         <div class="mkdir-actions">
           <button class="btn btn-sm btn-ghost" :disabled="mkdirBusy" @click="cancelMkdir">取消</button>
@@ -215,10 +227,11 @@
 
 <script setup lang="ts">
 import { formatBytes } from '@/utils/format'
-import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import { useSftpStore } from '@/stores/sftp'
 import { useToastStore } from '@/stores/toast'
 import { toFriendlyMessage } from '@/api/client'
+import { useModalFocusTrap } from '@/composables/useModalFocusTrap'
 import SftpBookmarkMenu from './SftpBookmarkMenu.vue'
 import FileTypeIcon from '@/components/icons/FileTypeIcon.vue'
 
@@ -330,11 +343,6 @@ function toggleFilter(): void {
 
 function onSortClick(key: 'name' | 'size' | 'modified'): void {
   store.setSort(props.side, key)
-}
-
-function sortArrow(key: 'name' | 'size' | 'modified'): string {
-  if (sortState.value.key !== key) return ''
-  return sortState.value.dir === 'asc' ? '▲' : '▼'
 }
 
 function onFilterInput(e: Event): void {
@@ -502,6 +510,17 @@ const showMkdirDialog = ref(false)
 const mkdirName = ref('')
 const mkdirBusy = ref(false)
 const mkdirInputRef = ref<HTMLInputElement | null>(null)
+// 容器带 tabindex="-1" 接住初始焦点；Tab 环形与关闭后还原给触发按钮都走共享件
+const mkdirDialogRef = ref<HTMLElement | null>(null)
+const mkdirTrap = useModalFocusTrap(mkdirDialogRef, { initialFocus: '.mkdir-input' })
+watch(showMkdirDialog, (v) => { if (v) mkdirTrap.activate(); else mkdirTrap.deactivate() })
+// Esc 原先只绑在输入框上：焦点一旦落到取消/确定就失效。统一收到 window
+function onMkdirEsc(e: KeyboardEvent): void {
+  if (e.key !== 'Escape' || !showMkdirDialog.value) return
+  cancelMkdir()
+}
+onMounted(() => window.addEventListener('keydown', onMkdirEsc))
+onUnmounted(() => window.removeEventListener('keydown', onMkdirEsc))
 
 function openMkdirDialog(): void {
   if (props.side === 'remote' && !store.online) {
@@ -773,7 +792,7 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
 .crumb { color: var(--text-tertiary); cursor: pointer; white-space: nowrap; padding: var(--spacing-2) var(--spacing-4); border-radius: var(--radius-sm); }
 .crumb:hover { color: var(--text-secondary); background: var(--bg-hover); }
 .crumb.current { color: var(--accent-cyan); }
-.crumb-sep { color: var(--text-tertiary); opacity: 0.5; }
+.crumb-sep { color: var(--text-tertiary); }
 .path-input {
   width: 100%;
   height: 22px;
@@ -884,7 +903,7 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
 }
 .col-sortable:hover { color: var(--text-primary); }
 .col-sortable.sorted { color: var(--text-primary); }
-.th-arrow { font-size: 0.6154rem; opacity: 0.8; }
+.th-arrow { width: 10px; height: 10px; flex: none; }
 
 .file-name { display: flex; align-items: center; gap: var(--spacing-8); overflow: hidden; }
 .file-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

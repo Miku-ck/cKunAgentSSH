@@ -437,7 +437,7 @@ onMounted(() => {
   font-family: var(--font-spec);
   font-size: 1.0769rem;
   font-weight: 600;
-  letter-spacing: .2px;
+  letter-spacing: 0.2px;
 }
 .field { display: flex; flex-direction: column; gap: var(--spacing-6); color: var(--text-secondary); font-family: var(--font-spec); font-size: 1.0769rem; }
 .field input, .field select, .field textarea {
@@ -446,7 +446,7 @@ onMounted(() => {
   height: var(--control-h);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  background: var(--bg-base);
+  background: var(--bg-input);
   color: var(--text-primary);
   padding: 0 var(--padding);
   font-family: var(--font-spec);
@@ -473,7 +473,7 @@ onMounted(() => {
   padding: 5px var(--spacing-12);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-pill);
-  background: var(--bg-base);
+  background: var(--bg-input);
   color: var(--text-secondary);
   font-family: var(--font-spec);
   font-size: 1.0769rem;

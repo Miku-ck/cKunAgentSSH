@@ -5,7 +5,7 @@
 AuditEngine 追加式写入 audit_log（链式签名防篡改）。本路由以只读查询为主，
 受控写入口有两处：
 - POST /audit/append —— 渲染层人工交互通道（批量下发、Docker 变更动作）的追加；
-- POST /audit/clear —— 不是删除接口，而是「归档轮转」：全量导出 CSV 归档后
+- POST /audit/clear —— 不是删除接口，而是「归档轮转」：全量导出日志 归档后
   清空 live 表，并写入 audit_cleared 封缄记录作为新链起点（见
   agent.audit.archive_and_clear），历史证据经归档文件仍可离线验链。
 """

@@ -118,13 +118,12 @@
   /* 知识库「朱丝栏笺」的身份色（KnowledgeView 那一族）
      笺纸与抽屉复用两级背景（--bg-elevated / --bg-base）、墨色复用 --text-*，
      这里只补主题无关的三样：朱丝（竖栏 / 当前卡片脊 / 主操作）、藤紫（AI 参与）、
-     稿纸行高与楷体字族。
+     稿纸行高节奏。
      朱丝与藤紫必须按底色深浅换档：暗底上原色只有 3.0:1，提到 4.5:1 以上才能当文字用，
      所以浅色三主题（light / atelier / liquid）各覆盖一次深档。 */
   --kb-zhu: #E86A9E;
   --kb-teng: #A78BFA;
   --kb-row: 34px;                /* 稿纸横格行高：正文行高锁死在这条线上 */
-  --kb-font-kai: "LXGW WenKai", "霞鹜文楷", "Kaiti SC", "STKaiti", "KaiTi", "楷体", serif;
 
   /* 圆角：xs→xl 是同一根刻度（2/4/6/8/10），pill 是「完全圆头」的语义档 */
   --radius-xs: 2px;
@@ -213,6 +212,17 @@
   --line-height-relaxed: 1.6;
   --line-height-loose: 1.7;
   --line-height-pill: 1.8;
+  /* 小号大写标签（表头 / 分组名 / meta）字距唯一档：原先 0.3/0.4/0.5/0.8px
+     四种记法并存，同一语义看不出理由，收成一个令牌。大标题的 ±0.2~0.5px
+     紧排/松排不在此列——那是版面决策，不是标签节奏。 */
+  --letter-spacing-label: 0.5px;
+  /* 版面字号：不进 10~16px 正文阶梯，是随版面容器走的展示尺寸。
+     原先它们以字面量散在各组件（22/20/23/32px），收敛成令牌后
+     「换主题不跟随」与「同一语义两处不同值」都无处发生。 */
+  --font-size-hero: 1.6923rem;       /* 22 — 空态/欢迎大标题 */
+  --font-size-metric: 1.5385rem;     /* 20 — 卡片大数值 / 次级展示标题、附件字形 */
+  --font-size-avatar: 1.7692rem;     /* 23 — 中等圆形容器内字符（头像预览） */
+  --font-size-avatar-lg: 2.4615rem;  /* 32 — 大圆形容器内字符（人设卡） */
 
   /* 布局 */
   --titlebar-h: 32px;            /* 与 layouts/TitleBar.vue 实现一致 */
@@ -318,11 +328,12 @@
 [data-theme="liquid"] {
   --bg-base: #eef1f7;
   /* 透镜色散：三色微光叠在半透面板上，让背后光斑透过时被染色。
-     白基底 0.30 是关键：再高就把光斑洗成白卡（旧版浅墨的失败点）。 */
+     白基底 0.30 是关键：再高就把光斑洗成白卡（旧版浅墨的失败点）。
+     2026-12：色散浓度上调一档配合画布增浓，玻璃的"彩边"来自这三层。 */
   --bg-elevated:
-    radial-gradient(ellipse 120% 85% at 0% 0%, rgba(125, 190, 245, 0.20) 0%, transparent 55%),
-    radial-gradient(ellipse 105% 95% at 100% 18%, rgba(175, 145, 235, 0.16) 0%, transparent 55%),
-    radial-gradient(ellipse 115% 100% at 55% 100%, rgba(245, 160, 195, 0.13) 0%, transparent 60%),
+    radial-gradient(ellipse 120% 85% at 0% 0%, rgba(125, 190, 245, 0.27) 0%, transparent 55%),
+    radial-gradient(ellipse 105% 95% at 100% 18%, rgba(175, 145, 235, 0.22) 0%, transparent 55%),
+    radial-gradient(ellipse 115% 100% at 55% 100%, rgba(245, 160, 195, 0.17) 0%, transparent 60%),
     rgba(255, 255, 255, 0.30);
   --bg-elevated-solid: #ffffff;
   --bg-hover: rgba(30, 41, 59, 0.05);
@@ -355,11 +366,15 @@
   --kb-zhu: #C8326B;
   --kb-teng: #6E56CF;
 
-  /* 三色流动光斑：淡青 → 淡紫 → 淡粉，全部收在不透明底色里 */
+  /* 三色流动光斑：青 → 紫 → 粉，全部收在不透明底色里。
+     2026-12 材质增厚：浓度与铺展上调一档 —— 玻璃更透之后背面要能透出颜色，
+     旧版三团色太淡，压上玻璃就发白（"奶白卡"而非"玻璃"）。
+     2026-12-10 按用户要求整体透明度降 50%：起始色改 8 位 hex（alpha=80），
+     铺展几何与不透明底不变。 */
   --canvas-bg:
-    radial-gradient(ellipse 65% 55% at 6% 0%, #cfe3fa 0%, transparent 58%),
-    radial-gradient(ellipse 60% 65% at 94% 14%, #e3daf9 0%, transparent 60%),
-    radial-gradient(ellipse 70% 60% at 58% 100%, #f9dce9 0%, transparent 58%),
+    radial-gradient(ellipse 76% 62% at 4% -2%, #aed6ff80 0%, transparent 60%),
+    radial-gradient(ellipse 70% 74% at 96% 12%, #d3bdf780 0%, transparent 62%),
+    radial-gradient(ellipse 82% 68% at 56% 104%, #f6c3da80 0%, transparent 62%),
     var(--bg-base);
 
   /* 受控折射强度：静态卡面与弹窗遮罩由 global.css 消费这两枚 */
@@ -369,10 +384,15 @@
      alpha 是压在光斑上的白雾：低于六成回到"全透明"，高于八成成了实心白卡，就不是玻璃。
      取 78% 是因为弹窗会压在纯黑终端（--bg-terminal）上：那时底色约 #c7c7c7，
      正文 ≈ 9.5:1、次要文字 ≈ 4.4:1，再往下降次要文字就掉出 4.5:1。 */
-  --liquid-float-blur: 20px;
+  --liquid-float-blur: 22px;
   --liquid-float-alpha: 78%;
   --liquid-float-surface: color-mix(in srgb, var(--bg-elevated-solid) var(--liquid-float-alpha), transparent);
-  --liquid-saturate: 140%;
+  --liquid-saturate: 150%;
+  /* 棱镜边缘（2026-12 材质增厚）：苹果感主要来自玻璃厚度 —— 顶缘一道镜面亮线、
+     底缘一线冷反光，inset 实现不动组件的墨线边框（结构线仍归结构线）。
+     Chromium 没有原生折射 API，这是 CSS 近似；数值随强调色无关，纯光学件。 */
+  --glass-edge-hi: rgba(255, 255, 255, 0.92);
+  --glass-edge-low: rgba(125, 190, 245, 0.38);
   /* 动态机制：高光中心 / 弹性激发时的内部发光 / 阴影按背景增减 */
   --liquid-sheen: rgba(255, 255, 255, 0.95);
   --sheen-x: 46%;

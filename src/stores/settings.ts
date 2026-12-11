@@ -134,6 +134,8 @@ interface AppSettings {
     terminal: {
       fontSize: number
       fontFamily: string
+      /** 正文默认字色 hex；'' = 跟随主题 ANSI 色板。默认 #e6edf3（标准现代终端方案） */
+      foregroundColor: string
       aiPredictionEnabled: boolean
       /** 终端背景模式：auto=跟随主题/全局背景（现状），solid=自定义纯色 */
       backgroundMode: TerminalBgMode
@@ -281,6 +283,7 @@ export const useSettingsStore = defineStore('settings', () => {
       terminal: {
         fontSize: asNumber(saved?.appearance?.terminal?.fontSize, 14, 12, 18),
         fontFamily: asString(saved?.appearance?.terminal?.fontFamily, 'jetbrains'),
+        foregroundColor: asHexColor(saved?.appearance?.terminal?.foregroundColor, '#e6edf3'),
         aiPredictionEnabled: asBool(saved?.appearance?.terminal?.aiPredictionEnabled, false),
         backgroundMode: asEnum(saved?.appearance?.terminal?.backgroundMode, TERMINAL_BG_MODES, 'auto'),
         backgroundColor: asHexColor(saved?.appearance?.terminal?.backgroundColor, '#000000'),

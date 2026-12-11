@@ -274,6 +274,11 @@ function onKeydown(e: KeyboardEvent): void {
   flex-shrink: 0;
 }
 
+/* 文本输入不套全局 2px 硬描边（见 global.css 焦点注释）：摘掉 outline 后由下缘强调色承担焦点提示 */
+.palette-input:focus-visible {
+  border-bottom-color: var(--accent-primary);
+}
+
 .palette-input::placeholder {
   color: var(--text-tertiary);
 }

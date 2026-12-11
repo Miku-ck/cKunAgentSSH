@@ -44,6 +44,7 @@ class DocCreateRequest(BaseModel):
 class DocPatchRequest(BaseModel):
     title: Optional[str] = Field(None, max_length=200)
     content: Optional[str] = None
+    summary: Optional[str] = Field(None, max_length=2000)
     visibility: Optional[str] = None
     author_role_id: Optional[str] = None
 
@@ -91,7 +92,7 @@ def _list_docs(role_id, source_type, status, q, limit, offset) -> "tuple[list[di
             "SELECT d.id, d.title, d.source_type, d.source_ref, d.mime, d.lang, "
             "d.byte_size, d.content_hash, d.chunk_count, d.status, d.error, "
             "d.visibility, d.author_role_id, r.name AS author_role_name, "
-            "d.created_by, d.created_at, d.updated_at, "
+            "d.created_by, d.summary, d.created_at, d.updated_at, "
             "COALESCE(e.n, 0) AS has_embedding_count "
             "FROM kb_documents d "
             "LEFT JOIN kb_roles r ON r.id = d.author_role_id "
@@ -112,7 +113,7 @@ def _doc_detail(doc_id: str) -> "Optional[dict]":
         row = conn.execute(
             "SELECT d.id, d.title, d.source_type, d.source_ref, d.status, d.error, "
             "d.visibility, d.author_role_id, r.name AS author_role_name, d.content, "
-            "d.content_hash, d.chunk_count, d.created_at, d.updated_at "
+            "d.content_hash, d.chunk_count, d.summary, d.created_at, d.updated_at "
             "FROM kb_documents d LEFT JOIN kb_roles r ON r.id = d.author_role_id "
             "WHERE d.id = ?",
             (doc_id,),
@@ -372,6 +373,9 @@ async def patch_knowledge_doc(doc_id: str, req: DocPatchRequest):
     fields: dict = {}
     if req.title is not None:
         fields["title"] = req.title.strip() or "未命名文档"
+    if req.summary is not None:
+        # 摘要只是头部导读：单行纯文本，去空白即可（空串 = 清除）
+        fields["summary"] = req.summary.strip()
     if req.visibility is not None:
         fields["visibility"] = req.visibility
     if req.author_role_id is not None:

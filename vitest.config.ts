@@ -46,6 +46,8 @@ export default defineConfig({
         /(?:dashboard-view(?:-global)?|git-repo-detail-panel|models-panel|git-accel-panel|git-repos-panel|gpu-nvtop-panel|ssh-view|connection-modal)\.css/,
         // 知识图谱视图样式（KnowledgeGraph.guards.test.ts 的线型/透明度断言打在它上）
         /knowledge-graph-view\.css/,
+        // 星图视图样式同理：外圈/内芯/胶囊/四种线型的断言打在它上，不放行就是空模块恒真
+        /knowledge-star-graph\.css/,
         // 稿纸书写面样式：--kb-row 的真实消费方在它里面；不放行的话「每条令牌都有
         // 消费方」这条守卫对它是空模块恒真，画布下线后就直接报错
         /knowledge-blocks\.css/,

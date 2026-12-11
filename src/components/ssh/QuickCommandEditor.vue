@@ -4,7 +4,7 @@
     <div ref="dialogRef" class="qc-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="qc-editor-title" tabindex="-1">
       <div class="qc-editor-header">
         <h3 id="qc-editor-title">{{ isEdit ? '编辑快捷命令' : '新增快捷命令' }}</h3>
-        <button class="qc-editor-close" @click="handleClose">&times;</button>
+        <button class="modal-close" @click="handleClose">&times;</button>
       </div>
 
       <div class="qc-editor-body">
@@ -182,24 +182,7 @@ function handleSave() {
   color: var(--text-primary);
 }
 
-.qc-editor-close {
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  font-size: 1.5385rem;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-}
 
-.qc-editor-close:hover {
-  background: var(--border-subtle);
-  color: var(--text-primary);
-}
 
 .qc-editor-body {
   padding: var(--spacing-16);

@@ -93,7 +93,7 @@ async function pickFile(event: Event) {
 .avatar-preview {
   width: 64px; height: 64px; flex: 0 0 64px; display: grid; place-items: center;
   padding: 0; border: 0; border-radius: 50%; overflow: hidden;
-  background: var(--bg-input); font-family: var(--font-spec); font-size: 1.7692rem; color: inherit; cursor: pointer;
+  background: var(--bg-input); font-family: var(--font-spec); font-size: var(--font-size-avatar); color: inherit; cursor: pointer;
   transition: box-shadow var(--transition-fast);
 }
 .avatar-preview:hover { box-shadow: inset 0 0 0 1px var(--accent-primary); }
@@ -108,5 +108,5 @@ async function pickFile(event: Event) {
 .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: var(--spacing-6); margin-top: var(--spacing-4); }
 .gallery-item { padding: 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); overflow: hidden; background: transparent; cursor: pointer; aspect-ratio: 1; }
 .gallery-item img { width: 100%; height: 100%; display: block; object-fit: cover; }
-.gallery-empty { grid-column: 1 / -1; color: var(--text-tertiary); font-family: var(--font-spec); font-size: 0.8462rem; }
+.gallery-empty { grid-column: 1 / -1; align-self: center; color: var(--text-tertiary); font-family: var(--font-spec); font-size: 0.8462rem; text-align: center; }
 </style>

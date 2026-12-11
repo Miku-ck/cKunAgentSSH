@@ -35,6 +35,11 @@ def test_document_crud_roundtrip(base_db):
     assert store.get_document(doc_id)["title"] == "新标题"
     assert store.update_document(doc_id, bogus_col="x") is False
 
+    # summary（写作页头部导读）也在白名单内：曾漏列导致保存被静默丢弃
+    assert store.update_document(doc_id, summary="一句话导读") is True
+    assert store.get_document(doc_id)["summary"] == "一句话导读"
+    assert store.list_documents()[0]["summary"] == "一句话导读"
+
     assert store.mark_document_status(doc_id, "ready") is True
     assert store.get_document(doc_id)["status"] == "ready"
 

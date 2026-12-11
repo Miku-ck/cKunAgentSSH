@@ -172,6 +172,7 @@ const fullCreatedTime = computed(() => new Date(props.gateway.createdAt).toLocal
 .cell-check {
   display: flex;
   align-items: center;
+  justify-content: center;
 }
 
 .cell-status {
@@ -217,7 +218,8 @@ const fullCreatedTime = computed(() => new Date(props.gateway.createdAt).toLocal
   gap: var(--spacing-6);
   font-size: 1rem;
   color: var(--text-primary);
-  font-weight: 500;
+  /* 名称列字重与连接行/Docker/K8s/SFTP 列表头名一致（600），原先 500 偏细 */
+  font-weight: 600;
 }
 
 .name-text {
@@ -231,9 +233,9 @@ const fullCreatedTime = computed(() => new Date(props.gateway.createdAt).toLocal
   flex-shrink: 0;
   padding: 1px var(--spacing-4);
   border-radius: var(--radius-sm);
-  font-size: 0.6923rem;
+  font-size: 0.7692rem;
   font-weight: 600;
-  letter-spacing: 0.3px;
+  letter-spacing: var(--letter-spacing-label);
   color: var(--accent-text);
   background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
 }
@@ -286,7 +288,7 @@ const fullCreatedTime = computed(() => new Date(props.gateway.createdAt).toLocal
 .cell-actions {
   display: flex;
   gap: var(--spacing-4);
-  justify-content: flex-end;
+  justify-content: center;
   align-items: center;
   opacity: 0;
   transition: opacity var(--transition-fast);

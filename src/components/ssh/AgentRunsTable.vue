@@ -34,8 +34,6 @@ const props = defineProps<{
   traceFilter?: string
 }>()
 
-const emit = defineEmits<{ total: [total: number] }>()
-
 const rows = ref<AgentRunRow[]>([])
 const total = ref(0)
 const offset = ref(0)
@@ -66,8 +64,6 @@ async function load() {
     if (seq !== loadSeq) return
     rows.value = res.items
     total.value = res.total
-    // 总数经页头计数条展示（计数条也住在页头）
-    emit('total', res.total)
   } catch (e) {
     if (seq !== loadSeq) return
     error.value = toFriendlyMessage(e, '读取运行记录失败')
@@ -209,7 +205,7 @@ defineExpose({ reloadFirst })
 }
 /* 筛选条（.art-filters/.art-count）已随上提迁往 AuditView 页头样式 */
 .art-error { font-size: 0.9231rem; color: var(--danger-text); padding: var(--spacing-10) var(--spacing-16) }
-.art-hint { font-size: 0.9231rem; color: var(--text-tertiary); padding: var(--spacing-14) var(--spacing-16) }
+.art-hint { font-size: 0.9231rem; color: var(--text-tertiary); padding: var(--spacing-14) var(--spacing-16); text-align: center; }
 .art-table-wrap {
   flex: 1;
   min-height: 0;
@@ -234,7 +230,7 @@ defineExpose({ reloadFirst })
   padding: var(--spacing-8) var(--spacing-10);
   font-size: 0.8462rem;
   text-transform: uppercase;
-  letter-spacing: 0.4px;
+  letter-spacing: var(--letter-spacing-label);
   color: var(--text-tertiary);
   border-bottom: 1px solid var(--divider-primary);
 }

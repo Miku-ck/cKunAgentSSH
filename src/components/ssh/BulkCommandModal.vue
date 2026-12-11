@@ -8,7 +8,7 @@
           共 {{ okCount }} 台成功 · {{ failedCount }} 台失败
           <template v-if="results.length > 1 && !allConsistent"> · 存在差异</template>
         </span>
-        <button class="bulk-close" title="关闭" @click="requestClose">×</button>
+        <button class="modal-close" title="关闭" @click="requestClose">×</button>
       </div>
 
       <!-- 下发前配置 -->
@@ -418,7 +418,7 @@ watch(remoteSessions, (sessions) => {
   display: flex;
   align-items: center;
   gap: var(--spacing-8);
-  font-size: 1.1538rem;
+  font-size: 1.0769rem;
   font-weight: 600;
   color: var(--text-primary);
   margin-bottom: var(--spacing-12);
@@ -428,16 +428,6 @@ watch(remoteSessions, (sessions) => {
   font-weight: 400;
   color: var(--text-tertiary);
 }
-.bulk-close {
-  margin-left: auto;
-  border: none;
-  background: transparent;
-  color: var(--text-tertiary);
-  font-size: 1.5385rem;
-  cursor: pointer;
-  line-height: var(--line-height-none);
-}
-.bulk-close:hover { color: var(--text-primary); }
 
 .bulk-config { display: flex; flex-direction: column; gap: var(--spacing-10); }
 .bulk-field { display: flex; flex-direction: column; gap: var(--spacing-4); font-size: 0.9231rem; color: var(--text-tertiary); }
@@ -579,4 +569,7 @@ watch(remoteSessions, (sessions) => {
 .bulk-diff-line.inconsistent { background: color-mix(in srgb, var(--accent-orange) 7%, transparent); }
 .bulk-diff-line.inconsistent .diff-text { color: var(--accent-orange); }
 .bulk-empty { padding: var(--spacing-32) 0; text-align: center; color: var(--text-tertiary); font-size: 0.9231rem; }
+
+/* 全局 .modal-close 的组件内定位覆写（几何与悬停以 button.css 为准） */
+.modal-close { margin-left: auto; }
 </style>

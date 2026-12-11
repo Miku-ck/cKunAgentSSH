@@ -196,7 +196,7 @@
         <div v-if="monitor.current.ports.length === 0" class="section-empty">未检测到监听端口（ss 不可用时为空）</div>
         <table v-else class="port-table">
           <thead>
-            <tr><th>协议</th><th>端口</th><th>监听地址</th><th>Backlog</th><th>Recv</th><th>接口</th><th>进程</th><th title="按 PID 在 CPU TOP 50 进程内关联；休眠监听进程（sshd/nginx 等）常不入榜，空值不代表无属主">属主</th><th class="port-act">操作</th></tr>
+              <tr><th class="col-proto">协议</th><th class="col-port">端口</th><th class="col-addr">监听地址</th><th class="col-backlog">Backlog</th><th class="col-recvq">Recv</th><th class="col-iface">接口</th><th class="col-proc">进程</th><th class="col-user" title="按 PID 在 CPU TOP 50 进程内关联；休眠监听进程（sshd/nginx 等）常不入榜，空值不代表无属主">属主</th><th class="port-act">操作</th></tr>
           </thead>
           <tbody>
             <tr v-for="pt in pagedPorts" :key="`${pt.proto}:${pt.addr}:${pt.port}`">
@@ -236,7 +236,7 @@
         <div ref="connPickerRef" class="dc-dialog" role="dialog" aria-modal="true" aria-label="选择 SSH 连接" tabindex="-1">
           <div class="dc-header">
             <span>选择 SSH 连接</span>
-            <button class="dc-close" title="关闭" aria-label="关闭" @click="showConnPicker = false">×</button>
+            <button class="modal-close dc-close" title="关闭" aria-label="关闭" @click="showConnPicker = false">×</button>
           </div>
           <div class="dc-list">
             <div v-if="sshStore.connections.length === 0" class="dc-empty">
@@ -271,7 +271,7 @@
         <div ref="killDialogRef" class="dc-dialog dc-dialog-sm" role="dialog" aria-modal="true" aria-label="确认终止进程" tabindex="-1">
           <div class="dc-header">
             <span>确认终止进程</span>
-            <button class="dc-close" title="关闭" aria-label="关闭" @click="killDialog.visible = false">×</button>
+            <button class="modal-close dc-close" title="关闭" aria-label="关闭" @click="killDialog.visible = false">×</button>
           </div>
           <div class="dc-kill-body">
             <p class="dc-kill-line"><span class="dc-kill-label">PID</span><span class="mono dc-kill-val">{{ killDialog.target?.pid }}</span></p>

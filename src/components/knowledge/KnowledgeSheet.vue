@@ -1,6 +1,6 @@
 <template>
   <article class="sheet" aria-label="笔记">
-    <aside class="outline" aria-label="小节大纲" @scroll="closeTip">
+    <aside id="kb-outline" v-show="!outlineCollapsed" class="outline" aria-label="小节大纲" @scroll="closeTip">
       <button
         v-for="item in visibleOutline"
         :key="`${item.flat}-${item.text}`"
@@ -25,22 +25,25 @@
           <span class="outline-text">{{ item.text }}</span>
         </span>
       </button>
-      <p v-if="!outline.length" class="outline-empty">正文里写 # 标题，小节会出现在这里。</p>
     </aside>
 
     <div class="paper">
-      <input
-        v-model="title"
-        class="doc-title"
-        type="text"
-        placeholder="给这条笔记起个名字"
-        aria-label="笔记标题"
-        @input="markDirty"
-      />
-
-      <div class="meta">
-        <span>创建 {{ created }}</span>
-        <span class="status" role="status" aria-live="polite">{{ statusText }}</span>
+      <div class="title-row">
+        <button
+          type="button"
+          class="outline-toggle"
+          :aria-expanded="!outlineCollapsed"
+          aria-controls="kb-outline"
+          @click="outlineCollapsed = !outlineCollapsed"
+        >{{ outlineCollapsed ? '展开大纲' : '收起大纲' }}</button>
+        <input
+          v-model="title"
+          class="doc-title"
+          type="text"
+          placeholder="给这条笔记起个名字"
+          aria-label="笔记标题"
+          @input="markDirty"
+        />
         <button
           type="button"
           class="meta-more"
@@ -49,6 +52,23 @@
           @click="toggleMore"
         >⋯</button>
       </div>
+
+      <div class="meta">
+        <span>正文 {{ chars }} 字</span>
+        <span>创建 {{ created }}</span>
+        <span class="status" role="status" aria-live="polite">{{ statusText }}</span>
+      </div>
+
+      <input
+        v-model="summary"
+        class="doc-summary"
+        :class="{ empty: !summary.trim() }"
+        type="text"
+        placeholder="写一句导读，打开笔记时先看到它"
+        aria-label="文档摘要"
+        maxlength="2000"
+        @input="markDirty"
+      />
 
       <p v-if="docError" class="doc-error">{{ docError }}</p>
 
@@ -83,21 +103,6 @@
     <div v-if="moreOpen" class="more-scrim" @click="closeMore"></div>
     <div v-if="moreOpen" ref="moreRef" class="more-pop" :style="morePos" aria-label="笔记设置">
       <p class="more-info">正文 {{ chars }} 字</p>
-      <label class="more-field">
-        <span>可见性</span>
-        <select v-model="visibility" class="more-select" aria-label="可见性" @change="saveNow">
-          <option value="global">全部角色</option>
-          <option value="role">仅本角色</option>
-          <option value="private">仅自己</option>
-        </select>
-      </label>
-      <label class="more-field">
-        <span>作者角色</span>
-        <select v-model="authorRoleId" class="more-select" aria-label="作者角色" @change="saveNow">
-          <option value="">未指定作者</option>
-          <option v-for="role in store.roles" :key="role.id" :value="role.id">{{ role.name }}</option>
-        </select>
-      </label>
       <div class="more-actions">
         <button type="button" class="more-btn" :disabled="busy" @click="onReindex">重建索引</button>
         <button type="button" class="more-btn danger" :disabled="busy" @click="onDelete">删除笔记</button>
@@ -109,17 +114,15 @@
 <script setup lang="ts">
 /**
  * 笺：一条笔记一张纸。参考「干净版」版式：左侧小节大纲 + 右侧纸面，
- * 纸面上只有标题、一行 meta（创建/状态/⋯）和正文 —— 其余操作收进 ⋯ 弹层。
+ * 纸面上只有标题（⋯ 收在标题右端，hover/focus 才显）和正文 —— 其余操作收进 ⋯ 弹层。
  *
  * 正文是块级编辑器（KnowledgeBlocks，段落手柄 + 悬浮菜单），本身就是所见即所得，
  * 不再有写作/预览双模式。编辑器持有编辑态，每次改动把序列化后的 markdown 抛回来
  * （存储格式不变，后端切片/检索零影响）。
  */
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import type { KnowledgeVisibility } from '@/api/knowledge'
 import { knowledgeApi } from '@/api/knowledge'
 import { knowledgeGraphApi, type KgDocEntity } from '@/api/knowledge-graph'
-import { collectByRole, unionById } from '../../../shared/knowledge-graph-roles'
 import { useKnowledgeStore } from '@/stores/knowledge'
 import { useKnowledgeGraphFocusStore } from '@/stores/knowledge-graph-focus'
 import { useConfirm } from '@/composables/useConfirm'
@@ -143,10 +146,10 @@ const { confirm } = useConfirm()
 const editorRef = ref<InstanceType<typeof KnowledgeBlocks> | null>(null)
 const title = ref('')
 const content = ref('')
+/** 头部导读摘要：单行纯文本，与标题/正文同一条自动保存链路 */
+const summary = ref('')
 /** 只在切文档时喂给编辑器的种子（之后编辑器是事实源，避免回灌重绘丢光标） */
 const contentSeed = ref('')
-const visibility = ref<KnowledgeVisibility>('global')
-const authorRoleId = ref('')
 /** 本文提到的实体：异步加载，正文里的 surface 会变成可点 chip */
 const entities = ref<KgDocEntity[]>([])
 const statusText = ref('')
@@ -229,6 +232,8 @@ function onItemEnter(e: MouseEvent, item: KbOutlineRow): void {
 
 window.addEventListener('resize', closeTip)
 
+/** 大纲整栏折叠（宽屏手动态；窄屏由断点直接隐藏） */
+const outlineCollapsed = ref(false)
 /** 已折叠的小节（key = 扁平小节序号）；编辑时内容变化序号会漂，漂掉就当作展开 */
 const folded = ref(new Set<number>())
 
@@ -311,7 +316,7 @@ function toggleMore(e: MouseEvent): void {
     'z-index': 'var(--z-menu)',
   }
   moreOpen.value = true
-  void nextTick(() => moreRef.value?.querySelector('select')?.focus())
+  void nextTick(() => moreRef.value?.querySelector('button')?.focus())
 }
 
 function closeMore(): void {
@@ -333,9 +338,8 @@ function syncFromDoc(): void {
   if (!doc || doc.id !== props.docId) return
   title.value = doc.title
   content.value = doc.content
+  summary.value = doc.summary || ''
   contentSeed.value = doc.content
-  visibility.value = doc.visibility
-  authorRoleId.value = doc.author_role_id ?? ''
   dirty.value = false
   statusText.value = '已保存'
 }
@@ -345,26 +349,10 @@ function onEdit(md: string): void {
   markDirty()
 }
 
-/** 角色列表只拉一次：本文实体要按角色各取一份再合并（笔记可能只对部分角色可见）。 */
-let roleIds: string[] | null = null
-async function loadRoleIds(): Promise<string[]> {
-  if (roleIds) return roleIds
-  try {
-    roleIds = (await knowledgeGraphApi.roles()).roles.map(r => r.id)
-  } catch (e) {
-    // 拉不到角色就退化成「只放行 global」，与不给 role_id 的后端口径一致
-    logWarn('kb.sheet', '角色列表加载失败', e)
-    roleIds = []
-  }
-  return roleIds
-}
-
 async function loadEntities(id: string): Promise<void> {
   try {
-    // 按角色各取一份再合并：本文可能只对部分角色可见，不给 role_id 后端只放行 global
-    const parts = await collectByRole(await loadRoleIds(), roleId =>
-      knowledgeGraphApi.docEntities(id, { role_id: roleId }))
-    entities.value = unionById(parts.map(p => p.entities))
+    // 不给 role_id 时后端按 global 可见性返回，与图谱底座之外的展示口径一致
+    entities.value = (await knowledgeGraphApi.docEntities(id)).entities
   } catch (e) {
     // chip 只是写作页的增强：图谱接口挂了也不该挡住正文
     entities.value = []
@@ -401,8 +389,7 @@ async function saveNow(): Promise<void> {
   const ok = await store.updateDoc(props.docId, {
     title: trimmed,
     content: content.value,
-    visibility: visibility.value,
-    ...(authorRoleId.value ? { author_role_id: authorRoleId.value } : {}),
+    summary: summary.value.trim(),
   })
   busy.value = false
   dirty.value = false
@@ -465,8 +452,7 @@ watch(() => props.docId, async (id, oldId) => {
     await store.updateDoc(oldId, {
       title: title.value.trim(),
       content: content.value,
-      visibility: visibility.value,
-      ...(authorRoleId.value ? { author_role_id: authorRoleId.value } : {}),
+      summary: summary.value.trim(),
     })
   }
   statusText.value = ''
@@ -488,8 +474,7 @@ onUnmounted(() => {
     void store.updateDoc(props.docId, {
       title: title.value.trim(),
       content: content.value,
-      visibility: visibility.value,
-      ...(authorRoleId.value ? { author_role_id: authorRoleId.value } : {}),
+      summary: summary.value.trim(),
     })
   }
 })
@@ -499,8 +484,60 @@ onUnmounted(() => {
 .sheet {
   display: flex;
   align-items: flex-start;
+  /* 整组（大纲 + 纸面）居中：宽屏上不再左贴大纲、纸面飘中间，
+     两侧留白由整组一起承担，构图才完整 */
+  justify-content: center;
   gap: clamp(var(--spacing-16), 2.5vw, var(--spacing-32));
   padding: var(--spacing-16) var(--spacing-24) var(--spacing-32);
+}
+
+/* 折叠开关：常驻标题行左侧（不绝对定位、不压大纲内容），
+   收起后同一位置变「展开大纲」，是唯一的回开入口 */
+.outline-toggle {
+  flex: none;
+  height: var(--control-h-sm);
+  padding: 0 var(--spacing-12);
+  background: var(--bg-elevated);
+  border: 1px solid color-mix(in srgb, var(--kb-zhu) 45%, transparent);
+  border-radius: var(--radius-pill);
+  color: var(--kb-zhu);
+  font-family: var(--font-sans);
+  font-size: 0.7692rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.outline-toggle:hover {
+  background: color-mix(in srgb, var(--kb-zhu) 14%, var(--bg-elevated));
+}
+.outline-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kb-zhu) 22%, transparent);
+}
+
+/* 文档摘要：整块笺纸的导读条，用朱丝淡染做「这是开场白」的区分，
+   不给粗边、不用满底色；空值（未写）时虚线 + 浅字提示 */
+.doc-summary {
+  width: 100%;
+  margin-top: var(--spacing-10);
+  padding: var(--spacing-10) var(--spacing-12);
+  background: color-mix(in srgb, var(--kb-zhu) 8%, var(--bg-elevated));
+  border: 1px solid color-mix(in srgb, var(--kb-zhu) 22%, transparent);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.9231rem;
+  line-height: var(--line-height-normal);
+}
+.doc-summary::placeholder { color: var(--text-tertiary); }
+.doc-summary.empty {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border-default);
+  color: var(--text-tertiary);
+}
+.doc-summary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kb-zhu) 22%, transparent);
 }
 
 /* ── 小节大纲 ── */
@@ -540,7 +577,7 @@ onUnmounted(() => {
   background: transparent;
   border: none;
   color: var(--text-tertiary);
-  font-size: 0.6923rem;
+  font-size: 0.7692rem;
   line-height: var(--line-height-snug);
   cursor: pointer;
   text-align: center;
@@ -561,13 +598,6 @@ onUnmounted(() => {
   white-space: nowrap;
   text-overflow: ellipsis;
   max-width: 100%;
-}
-
-.outline-empty {
-  margin: 0;
-  padding: 0 var(--spacing-8);
-  font-size: 0.7692rem;
-  color: var(--text-tertiary);
 }
 
 /* 悬浮预览卡：完整标题 + 首段预览。朱红只作标题色与左边框点缀，
@@ -593,7 +623,7 @@ onUnmounted(() => {
   color: var(--kb-zhu);
 }
 .tip-preview {
-  font-size: 0.7308rem;
+  font-size: 0.7692rem;
   line-height: var(--line-height-normal);
   color: var(--text-secondary);
   overflow: hidden;
@@ -603,20 +633,38 @@ onUnmounted(() => {
 }
 
 /* ── 纸面 ── */
+/* 纸面：版心放宽到 60rem（13px 基准 ≈ 780px / 60 个汉字），
+   避免宽屏上笺纸被两侧留白挤成「浮在画布中间的一条」；
+   ≥1440 档再放到 64rem，吃满大屏而不拉长到难读。
+   外边距交给 .sheet 的 justify-content（整组居中），这里不再 auto */
 .paper {
   flex: 1;
   min-width: 0;
-  max-width: 46rem;
-  margin: 0 auto;
+  max-width: 60rem;
+}
+@media (min-width: 1440px) {
+  .paper { max-width: 64rem; }
 }
 
+/* 标题与 ⋯ 同一行：⋯ 贴文件名右端，平时隐去（主流文件列表范式），
+   hover/focus-within 或弹层开着时才显 —— 光靠 hover 键盘用户就摸不到它。 */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+}
 .doc-title {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 0;
   background: transparent;
   border: none;
   color: var(--text-primary);
-  font: 700 clamp(1.625rem, 3.4vw, 2.125rem) / 1.3 var(--kb-font-kai);
+  /* 文档大标题自成比例（clamp 流式），不并进正文网格；重量 700 与行高走全局档 */
+  font-family: var(--font-sans);
+  font-size: clamp(1.625rem, 3.4vw, 2.125rem);
+  font-weight: 700;
+  line-height: var(--line-height-snug);
   letter-spacing: 0.01em;
 }
 .doc-title::placeholder { color: var(--text-tertiary); }
@@ -635,7 +683,7 @@ onUnmounted(() => {
 }
 .meta .status { min-width: 4.5em; }
 .meta-more {
-  margin-left: auto;
+  flex: none;
   width: 1.75rem;
   height: 1.75rem;
   display: flex;
@@ -648,8 +696,15 @@ onUnmounted(() => {
   font-size: 1rem;
   line-height: var(--line-height-none);
   cursor: pointer;
+  opacity: 0;
+}
+.title-row:hover .meta-more,
+.title-row:focus-within .meta-more,
+.meta-more[aria-expanded='true'] {
+  opacity: 1;
 }
 .meta-more:hover,
+.meta-more:focus-visible,
 .meta-more[aria-expanded='true'] {
   background: var(--bg-elevated);
   border-color: var(--border-subtle);
@@ -687,23 +742,6 @@ onUnmounted(() => {
   font-size: 0.7692rem;
   color: var(--text-tertiary);
 }
-.more-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-4);
-  font-size: 0.7692rem;
-  color: var(--text-secondary);
-}
-.more-select {
-  height: var(--control-h-sm);
-  padding: 0 var(--spacing-6);
-  background: var(--bg-input);
-  border: 1px solid var(--border-input);
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
-  font-size: 0.7692rem;
-}
 .more-actions { display: flex; gap: var(--spacing-8); }
 /* 带文字标签，属「统一带底」对象：底座 = 控件底 + 墨线（同 .row-btn） */
 .more-btn {
@@ -716,13 +754,15 @@ onUnmounted(() => {
   font-size: 0.7692rem;
   cursor: pointer;
 }
-.more-btn:hover:not(:disabled) { color: var(--text-primary); border-color: var(--border-default); }
-.more-btn.danger:hover:not(:disabled) { color: var(--danger-text); border-color: var(--danger-text); }
-.more-btn:disabled { opacity: 0.55; cursor: default; }
+.more-btn:hover:not(:disabled) { color: var(--text-primary); border-color: var(--border-default); background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)); }
+.more-btn.danger:hover:not(:disabled) { color: var(--danger-text); border-color: var(--danger-text); background: color-mix(in srgb, var(--danger-text) 14%, var(--bg-input)); }
+.more-btn:disabled { opacity: .45; cursor: default; }
 
-/* 规范档 ≤992：中屏以下收起大纲，笺纸拿满宽度 */
+/* 规范档 ≤992：中屏以下收起大纲，笺纸拿满宽度；
+   折叠开关只在大屏有意义（窄屏本来就无栏可收），一并隐去 */
 @media (max-width: 991.98px) {
-  .outline { display: none; }
+  .outline,
+  .outline-toggle { display: none; }
   .sheet { padding: var(--spacing-12) var(--spacing-16) var(--spacing-24); }
 }
 </style>

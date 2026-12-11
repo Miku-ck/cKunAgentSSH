@@ -27,18 +27,24 @@
         <div class="cell-status"></div>
         <div class="cell-name sortable" @click="setSort('name')">
           名称
-          <span class="sort-arrow" v-if="sortKey === 'name'">▾</span>
+          <svg v-if="sortKey === 'name'" class="th-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 15 12 21 18 15" />
+          </svg>
         </div>
         <div class="cell-host">主机</div>
         <div class="cell-auth">认证</div>
         <div class="cell-tags">备注</div>
         <div class="cell-time sortable" @click="setSort('recent')">
           最后连接
-          <span class="sort-arrow" v-if="sortKey === 'recent'">▾</span>
+          <svg v-if="sortKey === 'recent'" class="th-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 15 12 21 18 15" />
+          </svg>
         </div>
         <div class="cell-created sortable" @click="setSort('created')">
           创建时间
-          <span class="sort-arrow" v-if="sortKey === 'created'">▾</span>
+          <svg v-if="sortKey === 'created'" class="th-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 15 12 21 18 15" />
+          </svg>
         </div>
         <div class="cell-actions"></div>
       </div>
@@ -550,15 +556,16 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: var(--rm-grid-cols);
   align-items: center;
-  gap: var(--spacing-10);
+  /* 与 ConnectionRow / GatewayRow 数据行同档：gap 16 / padding 0 16，表头列才与行内文字同轴 */
+  gap: var(--spacing);
   height: 36px;
-  padding: 0 var(--spacing-12);
+  padding: 0 var(--padding);
   border-bottom: 1px solid var(--border-default);
   font-size: 0.8462rem;
   font-weight: 600;
   color: var(--text-tertiary);
   text-transform: uppercase;
-  letter-spacing: 0.4px;
+  letter-spacing: var(--letter-spacing-label);
   position: sticky;
   top: 0;
   background: var(--bg-base);
@@ -611,10 +618,12 @@ onUnmounted(() => {
   color: var(--text-secondary);
 }
 
-/* 当前排序列只靠 ▾ 箭头表意：原先再上一道强调色，表头里就那一列与其他列不同色 */
-.sort-arrow {
-  font-size: 0.7692rem;
-  display: inline-block;
+/* 当前排序列只靠朝下 chevron 表意：原先再上一道强调色，表头里就那一列与其他列不同色。
+   形态与 SFTP 列表 / 传输记录的表头箭头统一：10px 描边 SVG（stroke=currentColor） */
+.th-arrow {
+  width: 10px;
+  height: 10px;
+  flex: none;
 }
 
 /* 空状态：撑满列表区双向居中，单行短句 */

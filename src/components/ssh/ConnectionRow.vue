@@ -138,6 +138,7 @@ const fullCreatedTime = computed(() => new Date(props.connection.createdAt).toLo
 .cell-check {
   display: flex;
   align-items: center;
+  justify-content: center;
   opacity: 0;
   transition: opacity var(--transition-fast);
   pointer-events: none;
@@ -196,9 +197,9 @@ const fullCreatedTime = computed(() => new Date(props.connection.createdAt).toLo
   flex-shrink: 0;
   padding: 1px var(--spacing-4);
   border-radius: var(--radius-sm);
-  font-size: 0.6923rem;
+  font-size: 0.7692rem;
   font-weight: 600;
-  letter-spacing: 0.3px;
+  letter-spacing: var(--letter-spacing-label);
   color: var(--text-tertiary);
   background: var(--bg-active);
 }
@@ -283,7 +284,7 @@ const fullCreatedTime = computed(() => new Date(props.connection.createdAt).toLo
 .cell-actions {
   display: flex;
   gap: var(--spacing-4);
-  justify-content: flex-end;
+  justify-content: center;
   align-items: center;
   opacity: 0;
   transition: opacity var(--transition-fast);

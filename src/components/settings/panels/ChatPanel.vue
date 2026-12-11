@@ -299,7 +299,7 @@ onMounted(async () => {
   font-size: 0.7692rem;
   color: var(--text-tertiary);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .default-model-name {

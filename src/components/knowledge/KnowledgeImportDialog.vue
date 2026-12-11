@@ -12,7 +12,7 @@
         >
           <div class="kid-head">
             <h2 :id="titleId" class="kid-title">导入文档</h2>
-            <button type="button" class="kid-close" title="关闭" aria-label="关闭" @click="onRequestClose">×</button>
+            <button type="button" class="modal-close" title="关闭" aria-label="关闭" @click="onRequestClose">×</button>
           </div>
 
           <div class="kid-tabs" role="tablist">
@@ -122,7 +122,7 @@ const emit = defineEmits<{
 
 const store = useKnowledgeStore()
 const dialogRef = ref<HTMLElement | null>(null)
-const trap = useModalFocusTrap(dialogRef, { initialFocus: '.kid-close' })
+const trap = useModalFocusTrap(dialogRef, { initialFocus: '.modal-close' })
 
 const titleId = useId()
 const urlId = useId()
@@ -284,19 +284,7 @@ onUnmounted(() => {
   color: var(--text-primary);
 }
 
-.kid-close {
-  width: var(--control-h-sm);
-  height: var(--control-h-sm);
-  border: none;
-  background: transparent;
-  color: var(--text-tertiary);
-  font-size: 1.2308rem;
-  line-height: var(--line-height-none);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
 
-.kid-close:hover { color: var(--text-primary); background: var(--bg-hover); }
 
 .kid-tabs {
   display: flex;
@@ -338,7 +326,7 @@ onUnmounted(() => {
 }
 
 .kid-field-label {
-  font-size: 0.8077rem;
+  font-size: 0.7692rem;
   color: var(--text-tertiary);
 }
 
@@ -357,13 +345,13 @@ onUnmounted(() => {
 
 .kid-file {
   font-family: var(--font-sans);
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   color: var(--text-secondary);
 }
 
 .kid-hint {
   margin: 0;
-  font-size: 0.8077rem;
+  font-size: 0.7692rem;
   line-height: var(--line-height-relaxed);
   color: var(--text-tertiary);
 }

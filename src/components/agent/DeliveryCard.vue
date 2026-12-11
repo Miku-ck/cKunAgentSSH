@@ -240,7 +240,7 @@ async function resendResult(): Promise<void> {
   border: 1px solid var(--border-default);
   border-radius: var(--radius-pill);
   font-family: var(--font-mono);
-  font-size: 0.8077rem;
+  font-size: 0.7692rem;
   color: var(--text-secondary);
 }
 
@@ -255,7 +255,7 @@ async function resendResult(): Promise<void> {
   border-radius: var(--radius-md);
   padding: 9px var(--spacing-10);
   font-family: var(--font-mono);
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   line-height: var(--line-height-normal);
   color: var(--text-primary);
   white-space: pre-wrap;
@@ -265,7 +265,7 @@ async function resendResult(): Promise<void> {
 /* 卡头风险徽章：聚合级别展示（safe 只读绿 / 非 safe 警示红）。
    底色用文字令牌自身 12% 混入，与 col-badge 同一套派生法，不吃死色值。 */
 .dc-risk {
-  font-size: 0.8077rem;
+  font-size: 0.7692rem;
   padding: 1px var(--spacing-8);
   border-radius: var(--radius-sm);
   white-space: nowrap;
@@ -311,7 +311,7 @@ async function resendResult(): Promise<void> {
 .seg-intent { color: var(--text-primary); line-height: var(--line-height-snug); }
 .seg-cmd {
   font-family: var(--font-mono);
-  font-size: 0.8077rem;
+  font-size: 0.7692rem;
   color: var(--text-secondary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -321,7 +321,7 @@ async function resendResult(): Promise<void> {
 .seg-row-failed .seg-cmd { color: var(--accent-red); }
 .seg-result {
   font-family: var(--font-mono);
-  font-size: 0.8077rem;
+  font-size: 0.7692rem;
   color: var(--text-tertiary);
   white-space: nowrap;
 }

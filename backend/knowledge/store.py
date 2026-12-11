@@ -42,7 +42,7 @@ _fts_flag: "bool | None" = None
 _DOC_UPDATABLE = frozenset({
     "title", "source_type", "source_ref", "mime", "lang", "byte_size",
     "content_hash", "content", "chunk_count", "status", "error",
-    "visibility", "author_role_id",
+    "visibility", "author_role_id", "summary",
 })
 
 
@@ -159,7 +159,8 @@ def list_documents(
             "kb_documents.byte_size, kb_documents.content_hash, "
             "kb_documents.chunk_count, kb_documents.status, kb_documents.error, "
             "kb_documents.visibility, kb_documents.author_role_id, "
-            "kb_documents.created_by, kb_documents.created_at, "
+            "kb_documents.created_by, kb_documents.summary, "
+            "kb_documents.created_at, "
             "kb_documents.updated_at FROM kb_documents WHERE 1=1"
             f"{where}{acl_sql} ORDER BY kb_documents.updated_at DESC, kb_documents.id "
             "LIMIT ? OFFSET ?",

@@ -29,9 +29,11 @@ function getTerminalFontFamily(key: string): string {
 }
 
 /**
- * 终端正文前景色 —— ANSI 主题固定暗色，这条不随主题走。
- * 单列导出是因为设置面板要拿它算对比度：用户自选的终端纯色底如果和它太近，
+ * 终端正文默认前景色 —— 标准现代终端方案的字色，也是设置面板的默认值。
+ * 与 settings store 的 terminal.foregroundColor 默认值同源，改一处必须同步另一处。
+ * 单列导出是因为设置面板要拿它兜底：用户自选的终端纯色底如果和字色太近，
  * 终端文字就没了（见 AppearancePanel 的终端背景提示）。
+ * 实际生效色一律走 resolveTerminalTheme()，别在这里抄第二份口径。
  */
 export const TERMINAL_FOREGROUND = '#e6edf3'
 
@@ -113,6 +115,8 @@ export function hexToRgba(hex: string, opacityPct: number): string {
 /**
  * 按设置解析当前终端主题：主题色板定 16 个 ANSI 色，accent 覆盖 cursor/selection
  * （用户显式选的强调色优先；ACCENT_MAP 查不到时回落色板自带值）。
+ * 自定义字色只覆盖 foreground：white/brightWhite 属 ANSI 色板，保持主题色不动，
+ * 这样 `\e[37m` 仍是标准白，不会被正文色设置悄悄改写。
  * solid 背景模式再把用户色转 rgba 写进 background。
  */
 export function resolveTerminalTheme(): ITheme {
@@ -120,17 +124,22 @@ export function resolveTerminalTheme(): ITheme {
   const a = store.settings.appearance
   const palette = TERMINAL_THEMES[a.theme]
   const accentHex = ACCENT_MAP[a.accent]?.hex
+  const t = a.terminal
   const themed: ITheme = accentHex
     ? { ...palette, cursor: accentHex, selectionBackground: hexToRgba(accentHex, 35) }
     : palette
-  const t = a.terminal
-  if (t.backgroundMode !== 'solid') return themed
-  return { ...themed, background: hexToRgba(t.backgroundColor, t.backgroundOpacity) }
+  // 空串 = 用户主动切回「跟随主题」，切主题时字色跟着变；默认色 #e6edf3。
+  // 脏值由 store 闸门拦掉，这里再判一次是为了直接改 store 的调用方也不会把非法串写进 xterm。
+  const withForeground = isHexColor(t.foregroundColor)
+    ? { ...themed, foreground: t.foregroundColor }
+    : themed
+  if (t.backgroundMode !== 'solid') return withForeground
+  return { ...withForeground, background: hexToRgba(t.backgroundColor, t.backgroundOpacity) }
 }
 
 /**
  * 构建 xterm Terminal 创建时的 options。
- * 字号/字体/背景从设置读取；ANSI 颜色固定暗色，背景可跟随全局或自定义纯色。
+ * 字号/字体/字色/背景从设置读取；ANSI 色板固定暗色，背景可跟随全局或自定义纯色。
  */
 export function buildTerminalOptions(extra?: ITerminalOptions): ITerminalOptions {
   const store = useSettingsStore()
@@ -146,11 +155,11 @@ export function buildTerminalOptions(extra?: ITerminalOptions): ITerminalOptions
 }
 
 /**
- * 监听终端字号/字体/背景变化，动态应用到已创建的 terminal 实例（无需重建）。
+ * 监听终端字号/字体/字色/背景变化，动态应用到已创建的 terminal 实例（无需重建）。
  * 字号/字体变化时调用 fitAddon.fit() 重新计算行列数，并通过 onResized 通知宿主
  * 把新的 cols/rows 下发给 PTY —— 容器尺寸没变，ResizeObserver 不会触发，
  * 少了这一步则 vim/htop 等按尺寸渲染的程序会在换字号后串列。
- * 背景变化只换 theme 引用（xterm 需整体重赋才触发重绘），不影响单元格尺寸，
+ * 字色/背景变化只换 theme 引用（xterm 需整体重赋才触发重绘），不影响单元格尺寸，
  * 不进 fit/resize 流程。
  *
  * @param isActive 终端是否当前可见（不可见时跳过 fit，避免 0x0 计算错误；
@@ -181,8 +190,9 @@ export function watchTerminalConfig(
       if (terminal.cols !== cols || terminal.rows !== rows) onResized?.()
     }
   )
-  const unsubBg = watch(
+  const unsubColors = watch(
     [
+      () => store.settings.appearance.terminal.foregroundColor,
       () => store.settings.appearance.terminal.backgroundMode,
       () => store.settings.appearance.terminal.backgroundColor,
       () => store.settings.appearance.terminal.backgroundOpacity,
@@ -194,7 +204,7 @@ export function watchTerminalConfig(
       terminal.options.theme = resolveTerminalTheme()
     }
   )
-  const stop = () => { unsubFont(); unsubBg() }
+  const stop = () => { unsubFont(); unsubColors() }
   // 若处于组件 setup 的作用域中（终端组件场景），作用域销毁时自动释放 watcher，
   // 避免终端反复开关泄漏；否则退回返回显式 disposer 由调用方处理。
   if (getCurrentScope()) onScopeDispose(stop)

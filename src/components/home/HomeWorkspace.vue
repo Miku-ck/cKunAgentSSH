@@ -373,7 +373,7 @@ function deleteConversation(id: string) {
   margin: 0;
   text-align: center;
   font-family: var(--font-display);
-  font-size: 1.6923rem;
+  font-size: var(--font-size-hero);
   font-weight: 600;
   line-height: var(--line-height-normal);
   color: var(--text-primary);
@@ -384,7 +384,7 @@ function deleteConversation(id: string) {
 .home-title {
   margin: 0 0 var(--spacing-8);
   font-family: var(--font-display);
-  font-size: 1.1538rem;
+  font-size: 1.0769rem;
   font-weight: 600;
   color: var(--text-secondary);
   overflow: hidden;

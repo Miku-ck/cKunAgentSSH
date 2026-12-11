@@ -138,11 +138,11 @@
 .card-label {
   font-size: 0.8462rem;
   color: var(--text-tertiary);
-  letter-spacing: 0.4px;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .card-val {
-  font-size: 1.5385rem;
+  font-size: var(--font-size-metric);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -184,6 +184,9 @@
 .section-empty {
   font-size: 0.9231rem;
   color: var(--text-tertiary);
+  /* 空状态提示统一居中，与页面级 .dash-empty、Audit/Schedules 的空态同口径 */
+  text-align: center;
+  padding: var(--spacing-20) 0;
 }
 
 /* ── 磁盘 ── */
@@ -464,24 +467,23 @@
   text-align: center;
 }
 
-/* ── 端口扩展列：Backlog / Recv / 接口 / 属主 ── */
+/* ── 端口扩展列：Backlog / Recv / 接口 / 属主 ──
+   table-layout: fixed 下列宽只由首行 th 决定：写在 tbody td 上的 width / text-align
+   是死声明（原先 8 列全部均分、属主列被放大近三倍）。td 上保留 nowrap 防单元格换行，
+   宽度一律挂到表头 col-* 类 */
 .port-backlog,
 .port-recvq,
 .port-iface,
 .port-user {
   white-space: nowrap;
 }
-.port-backlog,
-.port-recvq {
-  width: 56px;
-  text-align: right;
-}
-.port-iface {
-  width: 52px;
-}
-.port-user {
-  width: 72px;
-}
+/* 短内容列固定 px，剩余宽度留给「监听地址 / 进程」两列 */
+.port-table .col-proto   { width: 64px; }
+.port-table .col-port    { width: 120px; }
+.port-table .col-backlog { width: 72px; }
+.port-table .col-recvq   { width: 64px; }
+.port-table .col-iface   { width: 72px; }
+.port-table .col-user    { width: 88px; }
 .port-recvq-warn {
   /* 告警前景用 status 令牌：dark/light/atelier 三档均有实值，随主题切换；
      不得写 var(--color-warn, #hex) 这种未定义令牌 + 字面兑底（守卫测试钉表面） */
@@ -559,23 +561,12 @@
      封顶反而白丢名称列的宽度（副行更需要它） */
 }
 
-/* ── xl 断点（≥1920px）：规范补充条款 2 —— 不出滚动条 ──
-   内容区 overflow:hidden + 内部区块 fr 自适应高度，卡片内部不裁切。 */
-@media (min-width: 1920px) {
-  .dash-body {
-    overflow: hidden;
-    display: grid;
-    grid-template-rows: auto 1fr;
-    gap: var(--spacing);
-  }
-  .dash-cards {
-    grid-row: 1;
-  }
-  .dash-section {
-    min-height: 0;
-    overflow: hidden;
-  }
-}
+/* 原 xl「不出滚动条」覆写已移除（2026-12-10）：dash-body 现有 6 个直接子块
+   （卡片 / 磁盘 / GPU / 进程 CPU / 进程 GPU / 监听端口），而 grid-template-rows:
+   auto 1fr 只定义两行，其余子块落入隐式行后被 overflow:hidden 整体裁掉且无法
+   滚动（全屏 ≥1920 下进程表整段消失）。全宽统一走基础档 flex 列 + 页面内滚动，
+   与 <1920 三档一致；RemoteManager/AuditView/SchedulesView 的条款 2 只关各自
+   单一列表容器，与此处结构不同，不受影响。 */
 
 /* ===============================================================
    连接选择弹窗。注意：scoped 属性进不到 Teleport 到 body 的元素，

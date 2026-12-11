@@ -65,19 +65,41 @@ body {
    铺到这些区域时既掉帧，又让滚动内容从 sticky 表头透上来。
    强度走主题令牌，这里不放字面数值 —— 调整材质只改令牌，不改规则。 */
 
-/* 静态卡面磨砂：首页命令卡 / 审批卡。强度低于浮层令牌，
-   终端/表格/滚动表头等实时刷新区不在名单内（旧版铺满 blur 掉帧 + 透字）。
+/* 静态卡面磨砂：首页命令卡 / 审批卡 + 页面级静态卡（仪表盘卡与分区、bot 人设卡、
+   渠道卡、bot 会话级进度面板 .gp-panel 与消息输入条 .chat-composer —— 后两者自带
+   --bg-elevated 底 + 墨线 + 圆角投影，和卡片同一类常驻卡，不是实时刷新区）。
+   强度低于浮层令牌，终端/表格/滚动表头等实时刷新区不在名单内
+   （旧版铺满 blur 掉帧 + 透字）；长列表行（历史项、隧道行）同样不入名单 ——
+   行多且常滚动，逐行挂磨砂只是白烧合成。
    blur 挂在 ::before 上，不挂在卡面本体：带 backdrop-filter 的元素是 Backdrop Root，
    卡内的浮层菜单自己的 blur 会整个失效 —— 2026-11-29 实测＋菜单底下的输入框占位
    一字不糊地透上来。伪元素层叠到底（z-index:-1），卡面自己的底色照常盖在磨砂之上，
    观感与挂在本体上一致；position 只为给伪元素一个定位盒。
+   名单只收「自带 --bg-elevated 底的静态卡」：新面板入列前先看它是不是布局容器
+   （.panel 那种没有自己底色的）或实时刷新区，是则不入。
    .panel 刻意不在名单里：它没有自己的底色，是布局容器；放在半透弹窗里它的
    backdrop-filter 会把弹窗那层白雾再叠一次 —— 2026-11-30 实测设置窗右栏 #fbfbfc、
    左栏/页眉 #ebecee，正好在 .panel 左边界出现硬色差。 */
 [data-theme="liquid"] .hcc,
-[data-theme="liquid"] .ap-card { position: relative; }
+[data-theme="liquid"] .ap-card,
+[data-theme="liquid"] .dash-cards .card,
+[data-theme="liquid"] .dash-section,
+[data-theme="liquid"] .persona-card,
+[data-theme="liquid"] .channel-card,
+[data-theme="liquid"] .gp-panel,
+[data-theme="liquid"] .chat-composer,
+[data-theme="liquid"] .audit-table-wrap,
+[data-theme="liquid"] .art-table-wrap { position: relative; }
 [data-theme="liquid"] .hcc::before,
-[data-theme="liquid"] .ap-card::before {
+[data-theme="liquid"] .ap-card::before,
+[data-theme="liquid"] .dash-cards .card::before,
+[data-theme="liquid"] .dash-section::before,
+[data-theme="liquid"] .persona-card::before,
+[data-theme="liquid"] .channel-card::before,
+[data-theme="liquid"] .gp-panel::before,
+[data-theme="liquid"] .chat-composer::before,
+[data-theme="liquid"] .audit-table-wrap::before,
+[data-theme="liquid"] .art-table-wrap::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -86,6 +108,23 @@ body {
   pointer-events: none;
   -webkit-backdrop-filter: blur(var(--liquid-card-blur)) saturate(var(--liquid-saturate));
   backdrop-filter: blur(var(--liquid-card-blur)) saturate(var(--liquid-saturate));
+}
+
+/* 棱镜边缘：静态卡面与浮层同收边（顶缘亮线 + 底缘冷反光）。
+   inset 实现不动组件的墨线 border；:focus-within 的焦点环在 SFC 里权重更高，不被顶掉。 */
+[data-theme="liquid"] .hcc,
+[data-theme="liquid"] .ap-card,
+[data-theme="liquid"] .dash-cards .card,
+[data-theme="liquid"] .dash-section,
+[data-theme="liquid"] .persona-card,
+[data-theme="liquid"] .channel-card,
+[data-theme="liquid"] .gp-panel,
+[data-theme="liquid"] .chat-composer,
+[data-theme="liquid"] .audit-table-wrap,
+[data-theme="liquid"] .art-table-wrap {
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge-hi),
+    inset 0 -1px 0 var(--glass-edge-low);
 }
 
 /* 浮层菜单磨砂：首页 Composer 的四张菜单（＋ / 权限 / 落点 / 模型）与二级面板。
@@ -99,6 +138,43 @@ body {
   --bg-elevated: var(--liquid-float-surface);
   -webkit-backdrop-filter: blur(var(--liquid-float-blur)) saturate(var(--liquid-saturate));
   backdrop-filter: blur(var(--liquid-float-blur)) saturate(var(--liquid-saturate));
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge-hi),
+    inset 0 -1px 0 var(--glass-edge-low);
+}
+
+/* ── L1 锚定浮层扩面（2026-12）：知识库 / 设置面板 / 终端与文件页的菜单、气泡、
+   明细面板，以及恒最顶层的全局 toast、Sheet 大纲的悬浮预览气泡 .outline-tip
+   （fixed 挂 body，role=tooltip）统一到同一档材质。此前只有 Composer 四张
+   菜单入列，其余锚定浮层仍是 --bg-elevated（30% 白基底，底下文字透上来）或
+   --bg-elevated-solid（实心白卡），与 Composer 菜单、弹窗三种皮并存。这里集中改写，
+   roster 由 variables.test.ts 互锁。
+   刻意排除：.term-search-bar（实时刷新区零 blur）、表单下拉（.provider-dropdown /
+   .drive-dropdown / .bm-dropdown 是控件不是卡）、各 *-overlay 遮罩（自带 blur(2px)）。 */
+[data-theme="liquid"] .ctx-menu,
+[data-theme="liquid"] .tab-ctx-menu,
+[data-theme="liquid"] .qc-ctx-menu,
+[data-theme="liquid"] .tof-menu,
+[data-theme="liquid"] .mru-switcher,
+[data-theme="liquid"] .ntm-menu,
+[data-theme="liquid"] .completion-popup,
+[data-theme="liquid"] .kgcm,
+[data-theme="liquid"] .kdm,
+[data-theme="liquid"] .knm,
+[data-theme="liquid"] .kbm .pane,
+[data-theme="liquid"] .kgp-hits,
+[data-theme="liquid"] .kgp-head .kgs,
+[data-theme="liquid"] .more-pop,
+[data-theme="liquid"] .outline-tip,
+[data-theme="liquid"] .df-panel,
+[data-theme="liquid"] .toast-item {
+  background: var(--liquid-float-surface) !important;
+  -webkit-backdrop-filter: blur(var(--liquid-float-blur)) saturate(var(--liquid-saturate));
+  backdrop-filter: blur(var(--liquid-float-blur)) saturate(var(--liquid-saturate));
+  box-shadow:
+    var(--shadow-lg),
+    inset 0 1px 0 var(--glass-edge-hi),
+    inset 0 -1px 0 var(--glass-edge-low);
 }
 
 /* 弹窗与卡片同一材质（用户 2026-11-29 指定，反转 11-28 的不透明卡面）：
@@ -110,6 +186,10 @@ body {
   background: var(--liquid-float-surface) !important;
   -webkit-backdrop-filter: blur(var(--liquid-float-blur)) saturate(var(--liquid-saturate));
   backdrop-filter: blur(var(--liquid-float-blur)) saturate(var(--liquid-saturate));
+  /* 棱镜边缘（2026-12）：顶缘镜面亮线 + 底缘冷反光，浮层玻璃厚度的收边 */
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge-hi),
+    inset 0 -1px 0 var(--glass-edge-low);
 }
 /* 遮罩磨砂：弹窗坐在自带 backdrop-filter 的遮罩里，遮罩就是一个 Backdrop Root ——
    弹窗自己的 backdrop-filter 只磨得到遮罩这一片纯色，窗口里真正在后面的内容磨不到。

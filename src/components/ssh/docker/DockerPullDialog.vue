@@ -4,7 +4,7 @@
     <div ref="dialogRef" class="dk-dialog" role="dialog" aria-modal="true" aria-label="拉取镜像" tabindex="-1">
       <div class="dk-header">
         <span>拉取镜像</span>
-        <button class="dk-close" :disabled="pulling" aria-label="关闭" @click="closePull">×</button>
+        <button class="modal-close dk-close" :disabled="pulling" aria-label="关闭" @click="closePull">×</button>
       </div>
       <form class="pull-body" @submit.prevent="doPull">
         <label class="pull-label" for="docker-pull-ref">镜像引用</label>

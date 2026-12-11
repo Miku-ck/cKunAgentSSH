@@ -219,16 +219,16 @@ function toggleOutput(id: string) {
   width: 100%;
   min-width: 0;
 }
-.ft-hint { margin: 0; font-size: 0.8846rem; color: var(--text-secondary); }
+.ft-hint { margin: 0; font-size: 0.8462rem; color: var(--text-secondary); }
 .ft-hint.err { color: var(--status-error-text); }
 .ft-hint.muted { color: var(--text-tertiary); }
 .ft-retry {
   background: none; border: none; color: var(--accent-text);
-  cursor: pointer; font-size: 0.8846rem; font-family: inherit; padding: 0 0 0 var(--spacing-4); text-decoration: underline;
+  cursor: pointer; font-size: 0.8462rem; font-family: inherit; padding: 0 0 0 var(--spacing-4); text-decoration: underline;
 }
 .ft-meta { display: flex; flex-wrap: wrap; gap: 5px; }
 .ft-chip {
-  font-size: 0.8077rem; padding: 1px 7px; border-radius: var(--radius-lg);
+  font-size: 0.7692rem; padding: 1px 7px; border-radius: var(--radius-lg);
   border: 1px solid var(--border-default); color: var(--text-secondary);
   font-family: var(--font-mono);
 }
@@ -257,7 +257,7 @@ function toggleOutput(id: string) {
 .ft-step:first-child { margin-top: 0 }
 .ft-step-no { color: var(--text-secondary); font-weight: 600; white-space: nowrap }
 .ft-step-dur { font-family: var(--font-mono); white-space: nowrap }
-.ft-step-note { font-size: 0.8077rem; white-space: nowrap }
+.ft-step-note { font-size: 0.7692rem; white-space: nowrap }
 .ft-step-line {
   flex: 1;
   height: 1px;
@@ -284,7 +284,7 @@ function toggleOutput(id: string) {
 .ft-tool-state.muted { color: var(--text-tertiary) }
 .ft-tool-name {
   flex: none;
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   color: var(--text-secondary);
 }
 .ft-cmd {
@@ -293,12 +293,12 @@ function toggleOutput(id: string) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   color: var(--text-secondary);
 }
 .ft-item-dur {
   flex: none;
-  font-size: 0.8077rem;
+  font-size: 0.7692rem;
   color: var(--text-tertiary);
 }
 .ft-out {
@@ -309,7 +309,7 @@ function toggleOutput(id: string) {
   background: var(--bg-input);
   border-left: 2px solid var(--border-default);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   line-height: var(--line-height-normal);
   color: var(--text-secondary);
   white-space: pre-wrap;
@@ -325,5 +325,5 @@ function toggleOutput(id: string) {
 }
 .ft-out-toggle:hover { color: var(--text-secondary) }
 
-.ft-time { margin: 0; font-size: 0.8077rem; }
+.ft-time { margin: 0; font-size: 0.7692rem; }
 </style>

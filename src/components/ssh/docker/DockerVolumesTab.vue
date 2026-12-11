@@ -4,7 +4,7 @@
     <div v-if="error" class="list-empty err-hint">卷取数失败：{{ error }}</div>
     <table v-else-if="rows.length" class="ptable clickable">
       <colgroup><col style="width:9%"><col style="width:30%"><col style="width:11%"><col style="width:12%"><col style="width:24%"><col style="width:14%"></colgroup>
-      <thead><tr><th>驱动</th><th>卷名</th><th>大小</th><th>引用</th><th>标签</th><th>操作</th></tr></thead>
+      <thead><tr><th>驱动</th><th>卷名</th><th>大小</th><th>引用</th><th>标签</th><th class="acts-col">操作</th></tr></thead>
       <tbody>
         <tr
           v-for="v in visibleRows" :key="v.name"

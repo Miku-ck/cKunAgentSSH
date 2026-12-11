@@ -2,7 +2,7 @@
   <div ref="cardRef" class="kgs" role="group" aria-label="图谱显示设置">
     <header class="kgs-head">
       <span class="kgs-title">图谱显示</span>
-      <button type="button" class="kgs-close" title="关闭" aria-label="关闭设置面板" @click="emit('close')">×</button>
+      <button type="button" class="modal-close" title="关闭" aria-label="关闭设置面板" @click="emit('close')">×</button>
     </header>
 
     <div class="kgs-body">
@@ -13,7 +13,7 @@
           <button type="button" class="btn btn-sm kgs-action" @click="emit('fit')">适应画布</button>
           <button type="button" class="btn btn-sm kgs-action" @click="emit('reload')">重新加载</button>
         </div>
-        <p class="kgs-note">平面 = 收拢全图；3D 球面 / 径向树 = 复位视角与选中</p>
+        <p class="kgs-note">平面 = 收拢全图；星图 / 径向树 = 复位视角与选中</p>
       </section>
 
       <section class="kgs-sec">
@@ -178,24 +178,7 @@ onUnmounted(() => {
   color: var(--text-primary);
 }
 
-.kgs-close {
-  margin-left: auto;
-  width: var(--control-h-xs);
-  height: var(--control-h-xs);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
 
-.kgs-close:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
 
 .kgs-body {
   padding: var(--spacing-8) var(--spacing-12) var(--spacing-12);
@@ -212,7 +195,7 @@ onUnmounted(() => {
 
 .kgs-h {
   margin: 0;
-  font-size: 0.6923rem;
+  font-size: 0.7692rem;
   font-weight: 600;
   color: var(--text-tertiary);
 }
@@ -250,14 +233,14 @@ onUnmounted(() => {
   flex: none;
   width: 38px;
   text-align: right;
-  font-size: 0.6923rem;
+  font-size: 0.7692rem;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
 }
 
 .kgs-note {
   margin: 0;
-  font-size: 0.6923rem;
+  font-size: 0.7692rem;
   color: var(--text-tertiary);
 }
 
@@ -284,11 +267,14 @@ onUnmounted(() => {
 
 .kgs-meta {
   margin-left: auto;
-  font-size: 0.6923rem;
+  font-size: 0.7692rem;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 全局 .modal-close 的组件内定位覆写（几何与悬停以 button.css 为准） */
+.modal-close { margin-left: auto; }
 </style>

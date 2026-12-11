@@ -34,10 +34,24 @@
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%238b949e' stroke-width='1.5' stroke-linecap='round'%3E%3Cpolyline points='3 5 6 8 9 5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 8px center;
+  position: relative;
   transition: border-color 0.15s ease;
+}
+/* 原生箭头隐藏后自绘：伪元素 + mask，颜色取 --text-tertiary 令牌。
+   原实现把箭头作为 background-image 内嵌 SVG，stroke 写死 #8b949e ——
+   那是深色主题的灰，浅色主题下既不随 --text-tertiary 加深也不跟令牌。 */
+.setting-select::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translateY(-50%);
+  background-color: var(--text-tertiary);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cpolyline points='3 5 6 8 9 5'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cpolyline points='3 5 6 8 9 5'/%3E%3C/svg%3E") no-repeat center / contain;
+  pointer-events: none;
 }
 .setting-select:hover { border-color: var(--border-default); }
 /* 键盘 Tab 聚焦才给强调色描边；鼠标点击由原生下拉箭头/展开态承担反馈，
@@ -58,4 +72,4 @@
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-.retry-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
+.retry-btn:hover { color: var(--text-primary); background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)); }

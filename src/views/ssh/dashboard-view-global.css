@@ -34,24 +34,10 @@
   flex-shrink: 0;
 }
 
+/* 纯布局别名：几何/悬停/禁用全部来自全局 .modal-close（DashboardView 模板 class="modal-close dc-close"） */
 .dc-close {
-  width: 24px;
-  height: 24px;
-  border: none;
-  background: transparent;
-  color: var(--text-tertiary);
-  font-size: 1.3846rem;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color var(--transition-fast);
-}
-
-.dc-close:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .dc-list {
@@ -194,7 +180,7 @@
 }
 
 .dc-btn-warn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--metric-warm) 12%, transparent);
+  background: color-mix(in srgb, var(--metric-warm) 14%, transparent);
 }
 
 .dc-btn-spin {

@@ -108,9 +108,8 @@ const iconMap: Record<ToastType, string> = {
 
 .toast-expand-hint {
   font-size: 0.8462rem;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   flex-shrink: 0;
-  opacity: 0.7;
 }
 
 .toast-details {
@@ -161,7 +160,7 @@ const iconMap: Record<ToastType, string> = {
 }
 
 .toast-action-btn.dismiss {
-  opacity: 0.6;
+  color: var(--text-tertiary);
 }
 
 /* 四档状态色一律读主题令牌：#3fb950/#f85149/#58a6ff/#d29922 是终端 ANSI 色板

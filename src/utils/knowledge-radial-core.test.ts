@@ -1,6 +1,6 @@
 /**
  * 径向树几何核心的单测 —— 确定性与角度分配口径在这里钉死。
- * 与 knowledge-sphere-core.test.ts 同法：纯函数、无 DOM、无随机。
+ * 与 knowledge-star-core.test.ts 同法：纯函数、无 DOM、无随机。
  */
 import { describe, expect, it } from 'vitest'
 import {

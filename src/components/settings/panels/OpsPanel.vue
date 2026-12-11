@@ -409,11 +409,12 @@ onMounted(() => {
   font-size: 0.9231rem;
   font-weight: 600;
   color: var(--text-secondary);
-  letter-spacing: .04em;
+  /* 面板小标题的字距走标签唯一档：12px × .04em = 0.48px，与令牌同值，不再各写一份 */
+  letter-spacing: var(--letter-spacing-label);
 }
 .state-text { display: flex; align-items: center; gap: var(--spacing-8); font-size: 0.9231rem; color: var(--text-primary); }
 .muted { color: var(--text-tertiary); }
-.mono { font-size: 0.8846rem; }
+.mono { font-size: 0.8462rem; }
 .badge {
   padding: 1px var(--spacing-6);
   border-radius: var(--radius-pill);
@@ -428,7 +429,7 @@ onMounted(() => {
 .num-input { width: 88px; }
 .unit { font-size: 0.9231rem; color: var(--text-secondary); }
 .row-actions { display: flex; align-items: center; gap: var(--spacing-10); margin-top: var(--spacing-8); }
-.hint { margin: var(--spacing-4) 0 0; font-size: 0.8846rem; color: var(--text-tertiary); line-height: var(--line-height-normal); }
+.hint { margin: var(--spacing-4) 0 0; font-size: 0.8462rem; color: var(--text-tertiary); line-height: var(--line-height-normal); }
 .hint.error { color: var(--status-error-text); }
 .panel-error {
   margin: 0 0 var(--spacing-10);
@@ -458,7 +459,7 @@ onMounted(() => {
   grid-template-columns: 150px 1fr;
   gap: var(--spacing-2) var(--spacing-12);
   margin: var(--spacing-8) 0 0;
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
 }
 .diag-group-title {
   grid-column: 1 / -1;
@@ -477,7 +478,7 @@ onMounted(() => {
 .alert-task-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-8); }
 .alert-task-name { font-weight: 600; color: var(--text-primary); font-size: 0.9231rem; }
 .alert-task-meta { margin-top: var(--spacing-4); font-size: 0.8462rem; color: var(--text-tertiary); }
-.alert-task-rules { margin-top: var(--spacing-4); font-size: 0.8846rem; color: var(--text-secondary); line-height: var(--line-height-normal); }
+.alert-task-rules { margin-top: var(--spacing-4); font-size: 0.8462rem; color: var(--text-secondary); line-height: var(--line-height-normal); }
 .alert-task-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--spacing-8); }
-.cooldown-label { display: inline-flex; align-items: center; gap: var(--spacing-6); font-size: 0.8846rem; color: var(--text-secondary); }
+.cooldown-label { display: inline-flex; align-items: center; gap: var(--spacing-6); font-size: 0.8462rem; color: var(--text-secondary); }
 </style>

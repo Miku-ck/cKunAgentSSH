@@ -543,6 +543,8 @@ watch(() => props.active, (a) => {
   display: inline-flex; align-items: center; gap: 7px; height: var(--control-h); padding: 0 var(--spacing-10); width: 210px;
   background: var(--bg-input); border: 1px solid var(--border-input); border-radius: var(--radius-md); color: var(--text-tertiary);
 }
+/* 全仓唯二的常驻工具条搜索框之一：补键盘焦点反馈，与 SftpPane 筛选框同档 */
+.search:focus-within { border-color: var(--accent-primary); }
 .search input { background: transparent; border: none; color: var(--text-primary); font-size: 0.9231rem; flex: 1; }
 .search input::placeholder { color: var(--text-tertiary); }
 .tb-right { margin-left: auto; display: flex; align-items: center; gap: var(--spacing-8); }

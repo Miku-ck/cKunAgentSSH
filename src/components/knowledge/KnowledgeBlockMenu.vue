@@ -334,7 +334,7 @@ function onKeydown(e: KeyboardEvent): void {
   background: transparent;
   border-radius: var(--radius-xs);
   color: var(--text-secondary);
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   text-align: left;
   cursor: pointer;
 }

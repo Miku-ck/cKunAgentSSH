@@ -146,7 +146,7 @@
 .grdp-ep-state.s-behind { color: var(--status-warn-text); }
 .grdp-ep-state.s-diverged { color: var(--status-error-text); font-weight: 500; }
 .grdp-ep-state.s-unknown { color: var(--text-tertiary); }
-.grdp-ep-acts { display: flex; align-items: center; justify-content: flex-end; gap: var(--spacing-6); }
+.grdp-ep-acts { display: flex; align-items: center; justify-content: center; gap: var(--spacing-6); }
 .grdp-ep-wait { font-size: 0.8462rem; color: var(--text-tertiary); white-space: nowrap; }
 .grdp-ep-note { margin-top: var(--spacing-4); font-size: 0.8462rem; color: var(--text-secondary); line-height: var(--line-height-normal); }
 .grdp-ep-note.err { color: var(--status-error-text); }
@@ -217,6 +217,8 @@
   font-size: 0.9231rem;
   color: var(--text-tertiary);
   padding: var(--spacing-8) 0;
+  /* 空态/加载语在小节内水平居中，与 Docker/K8s/设置清单的空态口径一致 */
+  text-align: center;
 }
 .grdp-err {
   font-size: 0.9231rem;

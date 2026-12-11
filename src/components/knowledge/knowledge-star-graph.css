@@ -1,0 +1,232 @@
+/**
+ * KnowledgeStarGraph（旋转球面）的 scoped 样式 —— 与 knowledge-graph-view.css 同一范式外链。
+ *
+ * 星球感由三件 SVG 件承担：轮廓圆（.kgs-globe）勾出球体边界、正面半球的经纬线
+ * （.kgs-ring）随球转动、背面节点/边减淡（.is-back）压出前后景。节点是「外圈按
+ * 类型着色 + 统一青色内芯」的两层同心圆；标签与节点同色，关键节点（簇心 / 选中 /
+ * 邻居 / hover）的标签下面垫一枚描边胶囊。
+ *
+ * 标签填色是 color-mix(角色色 75%, 文本主色)：纯角色色在暗底上只有约 3.0:1，
+ * 达不到正文 4.5:1 的对比度要求（见 variables.css 的 --kb-zhu 注释），混一点主色
+ * 既保住色相又保证可读。
+ */
+.kgs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  /* 页面背景只读统一画布底令牌，组件不得自绘渐变底（见 DESIGN.md 背景条） */
+  background: var(--canvas-bg);
+}
+
+.kgs-stage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  position: relative;
+}
+
+.kgs-svg {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.kgs-svg.is-dragging {
+  cursor: grabbing;
+}
+
+/* ---- 星球本体：轮廓圆 + 正面半球的经纬参照线，只描边不填实底 ---- */
+
+.kgs-globe {
+  fill: color-mix(in srgb, var(--text-secondary) 6%, transparent);
+  stroke: color-mix(in srgb, var(--text-secondary) 22%, transparent);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.kgs-ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text-secondary) 12%, transparent);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.kgs-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kgs-empty-text {
+  margin: 0;
+  font-size: 0.9231rem;
+  color: var(--text-tertiary);
+}
+
+/* ---- 连线：四种线型与平面视图逐条对齐，少一样都会让人误读 ---- */
+
+.kgs-edge {
+  stroke: color-mix(in srgb, var(--text-secondary) 30%, transparent);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.kgs-edge.is-weak {
+  stroke-dasharray: 4 3;
+}
+
+/* 从属边（文件夹→文档）：纯结构关系，弱化到几乎隐形的细实线，不与共现/提及抢注意力 */
+.kgs-edge.is-contain {
+  stroke: color-mix(in srgb, var(--text-secondary) 14%, transparent);
+}
+
+/* 共现边：虚线是硬要求 —— 它是统计相似度，不是模型抽取的语义关系 */
+.kgs-edge.is-cooc {
+  stroke-dasharray: 5 4;
+}
+
+/* 「提及」边：点线 + 「提及」标签，第三种线型 —— 既不是语义关系，
+   也不是共现统计，是「这篇笔记提到了这个实体」的导航通路 */
+.kgs-edge.is-mention {
+  stroke: var(--accent-yellow);
+  stroke-dasharray: 2 4;
+}
+
+.kgs-edge.is-hl {
+  stroke: var(--accent-primary);
+}
+
+.kgs-edge.is-gone {
+  stroke: var(--border-subtle);
+}
+
+/* 两端都转到背面的边整条压暗；跨半球的边保持原样当「路标」 */
+.kgs-edge.is-back {
+  opacity: 0.1;
+}
+
+.kgs-edge.is-dim {
+  opacity: 0.28;
+}
+
+.kgs-edge.is-filtered {
+  opacity: 0.18;
+}
+
+.kgs-edge-label {
+  fill: var(--text-tertiary);
+  font-size: calc(0.7692rem * var(--kg-zoom, 1));
+  /* 显示设置的「文本透明度」档：100% = 1（现状），变量由 svg style 下发 */
+  opacity: var(--kg-text-opacity, 1);
+  paint-order: stroke fill;
+  stroke: color-mix(in srgb, var(--bg-elevated) 85%, transparent);
+  stroke-width: calc(5px * var(--kg-zoom, 1));
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* ---- 节点：外圈按类型着色 + 统一青色内芯，没有光晕层 ---- */
+
+.kgs-node {
+  cursor: pointer;
+}
+
+.kgs-body {
+  fill: color-mix(in srgb, var(--kg-role) 26%, transparent);
+  stroke: var(--kg-role);
+  stroke-width: 2;
+}
+
+/* 内芯全图统一青色：一眼分出「这是一个节点」，外圈才轮到说「它是哪一类」 */
+.kgs-core {
+  fill: var(--accent-cyan);
+  pointer-events: none;
+}
+
+.kgs-node.is-weak .kgs-body {
+  fill: color-mix(in srgb, var(--kg-role) 12%, transparent);
+  stroke-dasharray: 3 2;
+}
+
+.kgs-node.is-selected .kgs-body {
+  fill: color-mix(in srgb, var(--kg-role) 46%, transparent);
+  stroke-width: 3;
+}
+
+.kgs-node.is-gone .kgs-body {
+  fill: transparent;
+  stroke: var(--text-tertiary);
+  stroke-dasharray: none;
+}
+
+.kgs-node.is-gone .kgs-core {
+  fill: var(--text-tertiary);
+}
+
+/* 背面档：转到地球背面的节点与边减淡，压出前后景 —— 在 .is-dim 之前声明，同落时取更弱值 */
+.kgs-node.is-back {
+  opacity: 0.35;
+}
+
+.kgs-node.is-dim {
+  opacity: 0.32;
+}
+
+/* 筛选未命中档：比选中降透明更弱（0.18），不删节点、布局不跳 —— 在 .is-dim 之后声明，同落时取更弱值 */
+.kgs-node.is-filtered {
+  opacity: 0.18;
+}
+
+/* 笔记节点：青色虚线外圈，与实心外圈的实体节点区分开；
+   与中性档 .kg-cx 落同一元素时这里特异性更高，青色必胜出 */
+.kgs-node.is-docnode .kgs-body {
+  stroke-dasharray: 5 3;
+}
+
+/* 文件夹节点：簇心，外圈加粗到 3 —— 不用放大半径，簇心位置不变 */
+.kgs-node.is-foldernode .kgs-body {
+  stroke-width: 3;
+}
+
+/* ---- 标签与胶囊 ---- */
+
+.kgs-node text {
+  fill: color-mix(in srgb, var(--kg-role) 75%, var(--text-primary));
+  font-size: calc(0.8462rem * var(--kg-zoom, 1));
+  /* 与边标签同吃「文本透明度」档：100% = 现状 */
+  opacity: var(--kg-text-opacity, 1);
+  /* 胶囊底衬：粗描边垫到文字下层（同 FileTypeIcon 的 paint-order 手法），免测文字宽画 rect */
+  paint-order: stroke fill;
+  stroke: color-mix(in srgb, var(--bg-elevated) 85%, transparent);
+  stroke-width: calc(6px * var(--kg-zoom, 1));
+  stroke-linejoin: round;
+}
+
+/* 垫了胶囊的标签不再自描边：底衬已经由 .kgs-pill 提供，再描一层会糊住胶囊的描边 */
+.kgs-node text.is-pill {
+  stroke: none;
+}
+
+.kgs-pill {
+  fill: var(--bg-elevated);
+  stroke: var(--kg-role);
+  stroke-width: calc(1px * var(--kg-zoom, 1));
+}
+
+/* 类型着色档：只声明局部令牌，节点与图例都读 var(--kg-role) */
+.kg-c0 { --kg-role: var(--accent-primary); }
+.kg-c1 { --kg-role: var(--accent-purple); }
+.kg-c2 { --kg-role: var(--accent-green); }
+.kg-c3 { --kg-role: var(--accent-orange); }
+.kg-c4 { --kg-role: var(--accent-cyan); }
+.kg-c5 { --kg-role: var(--accent-yellow); }
+.kg-c6 { --kg-role: var(--accent-indigo); }
+/* 取值域外的脏类型：中性档，不冒充任何一类 */
+.kg-cx { --kg-role: var(--text-tertiary); }
+/* 统一图的笔记节点档：青色，与 is-docnode 的 --kg-role 一致 */
+.kg-doc { --kg-role: var(--accent-cyan); }
+/* 文件夹节点档：朱红，与 is-foldernode 的 --kg-role 一致 */
+.kg-folder { --kg-role: var(--kb-zhu); }

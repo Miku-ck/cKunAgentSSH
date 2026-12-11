@@ -8,7 +8,7 @@
           <span class="badge" :class="rowState">{{ headStatusText }}</span>
           <span v-if="health" class="badge" :class="health">{{ healthLabel }}</span>
           <span v-if="inspect?.compose" class="badge">{{ inspect.compose.project }}<template v-if="inspect.compose.service"> / {{ inspect.compose.service }}</template></span>
-          <button class="dp-close" title="关闭" aria-label="关闭" @click="emit('close')">×</button>
+          <button class="modal-close dp-close" title="关闭" aria-label="关闭" @click="emit('close')">×</button>
         </div>
 
         <div class="dt-tabs" role="tablist" aria-label="容器详情">
@@ -475,7 +475,7 @@ onUnmounted(() => {
   min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: var(--spacing-8) var(--spacing-10);
   background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
 }
-.stat-k { font-size: 0.7692rem; color: var(--text-tertiary); letter-spacing: .5px; text-transform: uppercase; }
+.stat-k { font-size: 0.7692rem; color: var(--text-tertiary); letter-spacing: var(--letter-spacing-label); text-transform: uppercase; }
 .stat-v { font-size: 1rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat-sub { font-size: 0.7692rem; color: var(--text-secondary); }
 .stat-err { margin-top: var(--spacing-6); font-size: 0.8462rem; color: var(--status-error-text); }

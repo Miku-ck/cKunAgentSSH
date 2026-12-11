@@ -150,7 +150,8 @@ onMounted(async () => {
   grid-template-columns: 17rem minmax(0, 1fr);
   height: 100%;
   min-height: 0;
-  background: var(--bg-base);
+  /* 与其余页面同底：统一画布底令牌（DESIGN.md 背景条） */
+  background: var(--canvas-bg);
 }
 
 .kb-desk {

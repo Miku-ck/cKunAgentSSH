@@ -102,7 +102,7 @@ const showAwaitingHint = computed(() => {
   align-items: center;
   gap: 7px;
   padding: var(--spacing-8) 0;
-  font-size: 0.9615rem;
+  font-size: 0.9231rem;
   color: var(--text-tertiary);
 }
 .awaiting-dot {

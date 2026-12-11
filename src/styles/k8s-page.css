@@ -39,11 +39,15 @@
 /* 信息列：事件 message / 条件 message 是真答案，允许换行而不是省略掉 */
 .k8s-view .ev-msg, .k8s-dt .wrap { white-space: normal; word-break: break-word; line-height: var(--line-height-snug); }
 
-.k8s-view .c-acts { display: flex; align-items: center; gap: var(--spacing-2); }
+.k8s-view .c-acts { display: flex; align-items: center; justify-content: center; gap: var(--spacing-2); }
 /* 动作的 hover 语义色全走随主题 token：重启=accent-cyan、缩放=accent、删除=error */
 .k8s-view .c-acts .act-restart:hover { color: var(--accent-cyan); }
 .k8s-view .c-acts .act-scale:hover { color: var(--accent-text); }
 .k8s-view .c-acts .act-del:hover { color: var(--status-error-text); }
+
+/* 操作列口径：数据单元格 .c-acts 居中，表头同列 .acts-col 也必须居中。
+   只给 Pods / Workloads 两页签的操作表头加类，服务/节点/事件表头不受影响。 */
+.k8s-view th.acts-col { text-align: center; }
 
 .k8s-view .spin { width: 16px; height: 16px; flex-shrink: 0; animation: k8s-rot .8s linear infinite; }
 @keyframes k8s-rot { to { transform: rotate(360deg); } }

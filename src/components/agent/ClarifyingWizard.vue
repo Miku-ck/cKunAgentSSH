@@ -309,7 +309,7 @@ async function handleCancelTask() {
   font-family: var(--font-mono);
   color: var(--text-tertiary);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: var(--letter-spacing-label);
   padding: 1px 5px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xs);

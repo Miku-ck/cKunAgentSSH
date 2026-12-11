@@ -5,7 +5,7 @@
     <div v-if="error" class="list-empty err-hint">镜像取数失败：{{ error }}</div>
     <table v-else-if="rows.length" class="ptable">
       <colgroup><col style="width:38%"><col style="width:18%"><col style="width:14%"><col style="width:16%"><col style="width:14%"></colgroup>
-      <thead><tr><th>镜像</th><th>镜像 ID</th><th>内容大小</th><th>引用</th><th>操作</th></tr></thead>
+      <thead><tr><th>镜像</th><th>镜像 ID</th><th>内容大小</th><th>引用</th><th class="acts-col">操作</th></tr></thead>
       <tbody>
         <tr v-for="im in visibleRows" :key="imageLabel(im)">
           <td class="mono" :title="imageLabel(im)">{{ imageLabel(im) }}</td>

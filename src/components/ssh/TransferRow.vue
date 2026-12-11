@@ -290,7 +290,7 @@ const statusText = computed(() => {
 .pth-k {
   flex-shrink: 0; width: 24px;
   font-family: var(--font-mono); font-size: 0.7692rem; line-height: var(--line-height-snug);
-  color: var(--text-tertiary); opacity: .75;
+  color: var(--text-tertiary);
 }
 .pth-v {
   min-width: 0;
@@ -349,7 +349,7 @@ const statusText = computed(() => {
 .st-cancelled .st { color: var(--text-tertiary); }
 @keyframes tr-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 
-.td-act { display: flex; gap: var(--spacing-2); justify-content: flex-end; }
+.td-act { display: flex; gap: var(--spacing-2); justify-content: center; }
 .act {
   width: 22px; height: 22px; padding: 0; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;

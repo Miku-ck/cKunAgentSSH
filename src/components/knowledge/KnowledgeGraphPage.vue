@@ -50,11 +50,11 @@
           </div>
         </div>
         <span class="kgp-sep" aria-hidden="true"></span>
-        <!-- 视图模式：平面（SVG）/ 3D 球面（Canvas 伪 3D）/ 径向树（层级）三选一挂载。
-             默认 3D 球面——进图谱第一眼就是全局环绕形态 -->
+        <!-- 视图模式：平面（SVG 力导向）/ 星图（按文件夹分簇）/ 径向树（层级）三选一挂载。
+             默认星图——进图谱第一眼就是「哪个文件夹有多少笔记」 -->
         <select :value="viewMode" class="kgp-mode" aria-label="视图模式" @change="onModeChange">
           <option value="flat">平面</option>
-          <option value="sphere">3D 球面</option>
+          <option value="star">星图</option>
           <option value="radial">径向树</option>
         </select>
         <span class="kgp-sep" aria-hidden="true"></span>
@@ -84,7 +84,7 @@
     </header>
 
     <KnowledgeGraphView v-if="viewMode === 'flat'" ref="graphRef" />
-    <KnowledgeSphereGraph v-else-if="viewMode === 'sphere'" ref="sphereRef" />
+    <KnowledgeStarGraph v-else-if="viewMode === 'star'" ref="starRef" />
     <KnowledgeRadialTree v-else ref="radialRef" />
   </div>
 </template>
@@ -106,7 +106,7 @@ import { useKnowledgeStore } from '@/stores/knowledge'
 import { useKnowledgeGraphSettingsStore } from '@/stores/knowledge-graph-settings'
 import { type KgNodeDirItem } from '../../composables/useKnowledgeGraph'
 import KnowledgeGraphView from './KnowledgeGraphView.vue'
-import KnowledgeSphereGraph from './KnowledgeSphereGraph.vue'
+import KnowledgeStarGraph from './KnowledgeStarGraph.vue'
 import KnowledgeRadialTree from './KnowledgeRadialTree.vue'
 import KnowledgeGraphSettings from './KnowledgeGraphSettings.vue'
 
@@ -116,16 +116,16 @@ const MAX_HIT_ITEMS = 600
 const store = useKnowledgeStore()
 const settings = useKnowledgeGraphSettingsStore()
 const graphRef = ref<InstanceType<typeof KnowledgeGraphView> | null>(null)
-const sphereRef = ref<InstanceType<typeof KnowledgeSphereGraph> | null>(null)
+const starRef = ref<InstanceType<typeof KnowledgeStarGraph> | null>(null)
 const radialRef = ref<InstanceType<typeof KnowledgeRadialTree> | null>(null)
-/** 视图模式：平面（SVG）/ 3D 球面（Canvas 伪 3D）/ 径向树（层级）三选一，切换即换挂载组件。
- * 默认 3D 球面：全局环绕形态信息量最大，作为第一眼的默认视图 */
-const viewMode = ref<'flat' | 'sphere' | 'radial'>('sphere')
+/** 视图模式：平面（SVG 力导向）/ 星图（按文件夹分簇）/ 径向树（层级）三选一，切换即换挂载组件。
+ * 默认星图：一簇一个文件夹，结构一眼可读，作为第一眼的默认视图 */
+const viewMode = ref<'flat' | 'star' | 'radial'>('star')
 /** 当前模式的画布控制源：nodeDirectory / graphCounts / matchCount 三个视图
  * expose 同名同型，导航与计数读它 —— 每种模式下导航都有数据源 */
 const activeRef = computed(() =>
   viewMode.value === 'flat' ? graphRef.value
-    : viewMode.value === 'sphere' ? sphereRef.value
+    : viewMode.value === 'star' ? starRef.value
       : radialRef.value)
 
 const settingsOpen = ref(false)
@@ -259,9 +259,9 @@ function onFilterKeydown(e: KeyboardEvent) {
 }
 
 /** 图谱节点导航：定位到目标节点，不选中弹卡（选中是点画布节点才有的动作）。
- * 平面 = 视口居中；球面 = 转到面向相机一侧并高亮；径向树 = 选中分支 + 节点居中。 */
+ * 平面 = 视口居中；星图 = 视口居中并高亮；径向树 = 选中分支 + 节点居中。 */
 function locate(id: string) {
-  if (viewMode.value === 'sphere') sphereRef.value?.focusNode(id)
+  if (viewMode.value === 'star') starRef.value?.focusNode(id)
   else if (viewMode.value === 'radial') radialRef.value?.focusNode(id)
   else graphRef.value?.locateNode(id, false)
 }
@@ -269,13 +269,13 @@ function locate(id: string) {
 /** 模式下拉改值：select 给的是字符串，过一遍白名单再落 ref（不裸收） */
 function onModeChange(e: Event): void {
   const v = (e.target as HTMLSelectElement).value
-  if (v === 'flat' || v === 'sphere' || v === 'radial') viewMode.value = v
+  if (v === 'flat' || v === 'star' || v === 'radial') viewMode.value = v
 }
 
-/** 适应画布：平面 = fitView 收拢全图；球面/径向树 = resetView 复位视口与选中 */
+/** 适应画布：平面 = fitView 收拢全图；星图/径向树 = resetView 复位视口与选中 */
 function fitOrReset() {
   if (viewMode.value === 'flat') graphRef.value?.fitView()
-  else if (viewMode.value === 'sphere') sphereRef.value?.resetView()
+  else if (viewMode.value === 'star') starRef.value?.resetView()
   else radialRef.value?.resetView()
 }
 
@@ -350,7 +350,8 @@ onUnmounted(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--bg-base);
+  /* 页头与视图同底：统一画布底令牌（DESIGN.md 背景条），消除页头 flat 灰与画布彩色之间的接缝 */
+  background: var(--canvas-bg);
 }
 
 .kgp-head {
@@ -453,7 +454,7 @@ onUnmounted(() => {
 
 .kgp-hits-head {
   padding: 0 var(--spacing-12) var(--spacing-4);
-  font-size: 0.6923rem;
+  font-size: 0.7692rem;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
 }
@@ -522,7 +523,7 @@ onUnmounted(() => {
   margin-left: auto;
   min-width: 1.25rem;
   text-align: right;
-  font-size: 0.6923rem;
+  font-size: 0.7692rem;
   font-weight: 400;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
@@ -531,7 +532,7 @@ onUnmounted(() => {
 .kgp-hits-note {
   margin: 0;
   padding: var(--spacing-4) var(--spacing-12);
-  font-size: 0.6923rem;
+  font-size: 0.7692rem;
   color: var(--text-tertiary);
 }
 

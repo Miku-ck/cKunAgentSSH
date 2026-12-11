@@ -32,12 +32,12 @@
    那会把说明文字压到读不出，开关与按钮也跟着变灰。 */
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--spacing-2); }
 .row-title { display: flex; align-items: baseline; gap: var(--spacing-8); min-width: 0; }
-.row-name { font-size: 0.9615rem; font-weight: 600; color: var(--text-primary); }
+.row-name { font-size: 0.9231rem; font-weight: 600; color: var(--text-primary); }
 .list-row.off .row-name { font-weight: 500; color: var(--text-secondary); }
 .row-desc, .row-meta, .row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-desc { font-size: 0.8462rem; color: var(--text-secondary); }
 .list-row.off .row-desc, .list-row.off .row-meta { color: var(--text-tertiary); }
-.row-meta { font-size: 0.8077rem; color: var(--text-tertiary); }
+.row-meta { font-size: 0.7692rem; color: var(--text-tertiary); }
 
 .row-acts { display: flex; align-items: center; flex-shrink: 0; gap: var(--spacing-4); }
 /* 不可逆操作与常规操作之间的一根细线：删除不靠一排红字刷存在感 */
@@ -56,9 +56,9 @@
 .detail-line .lbl { margin-right: var(--spacing-8); }
 
 /* ── 提示 / 空状态 ── */
-.list-msg { margin: 0 0 var(--spacing-8); font-size: 0.8846rem; line-height: var(--line-height-normal); color: var(--text-secondary); }
+.list-msg { margin: 0 0 var(--spacing-8); font-size: 0.8462rem; line-height: var(--line-height-normal); color: var(--text-secondary); }
 .list-msg.err { color: var(--status-error-text); }
 .list-empty {
   flex: 1; display: flex; align-items: center; justify-content: center;
-  padding: var(--spacing-24); font-size: 0.8846rem; color: var(--text-tertiary);
+  padding: var(--spacing-24); font-size: 0.8462rem; color: var(--text-tertiary);
 }

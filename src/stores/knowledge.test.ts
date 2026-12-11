@@ -80,6 +80,7 @@ function docRow(over: Partial<KnowledgeDocRow> = {}): KnowledgeDocRow {
   return {
     id: 'd1',
     title: 'nginx 502 排查',
+    summary: '',
     source_type: 'manual',
     source_ref: null,
     status: 'ready',

@@ -31,8 +31,9 @@
   cursor: text;
   transition: width var(--transition-fast);
 }
-/* 静置省地、聚焦展开：输入时回到全宽，长过滤词不用挤着看 */
-.search:focus-within { width: 210px; }
+/* 静置省地、聚焦展开：输入时回到全宽，长过滤词不用挤着看；
+   聚焦描边走 --accent-primary，与设置面板/筛选行同一档反馈 */
+.search:focus-within { width: 210px; border-color: var(--accent-primary); }
 .search input { background: transparent; border: none; color: var(--text-primary); font-size: 0.9231rem; font-family: var(--font-sans); flex: 1; min-width: 0; outline: none; }
 .search input::placeholder { color: var(--text-tertiary); }
 
@@ -317,8 +318,8 @@
   white-space: nowrap;
 }
 .token-status.on { color: var(--status-success-text); }
-.status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-tertiary); opacity: .45; }
-.token-status.on .status-dot { background: var(--status-success-text); opacity: 1; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-tertiary); }
+.token-status.on .status-dot { background: var(--status-success-text); }
 
 .token-acts { display: flex; gap: var(--spacing-4); flex-shrink: 0; }
 
@@ -331,7 +332,7 @@
   padding: var(--spacing-24) var(--spacing-16);
   text-align: center;
 }
-.token-empty-icon { width: 28px; height: 28px; color: var(--text-tertiary); opacity: .7; }
+.token-empty-icon { width: 28px; height: 28px; color: var(--text-tertiary); }
 .token-empty-title { font-size: 0.9231rem; color: var(--text-secondary); }
 
 /* 表单：浅底卡片化容器，与列表容器同圆角 */

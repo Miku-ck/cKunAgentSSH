@@ -912,8 +912,8 @@ onMounted(async () => {
   padding: 7px var(--spacing-4); border-top: 1px solid var(--divider-primary);
 }
 .strat-row.off { opacity: .55; }
-.tool-name { font-size: 0.9615rem; font-family: var(--font-mono); color: var(--text-primary); }
-.strat-name { font-size: 0.9615rem; font-weight: 600; color: var(--text-primary); }
+.tool-name { font-size: 0.9231rem; font-family: var(--font-mono); color: var(--text-primary); }
+.strat-name { font-size: 0.9231rem; font-weight: 600; color: var(--text-primary); }
 .tool-desc {
   font-size: 0.8462rem; color: var(--text-secondary);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -934,7 +934,7 @@ onMounted(async () => {
 
 .budget-row { display: flex; gap: var(--spacing-16); margin: var(--spacing-8) 0 var(--spacing-4); }
 .budget-field { display: flex; flex-direction: column; gap: var(--spacing-4); }
-.budget-label { font-size: 0.8846rem; color: var(--text-secondary); }
+.budget-label { font-size: 0.8462rem; color: var(--text-secondary); }
 .num-input, .text-input {
   height: var(--control-h); padding: 0 var(--spacing-8); border-radius: var(--radius-sm);
   background: var(--bg-input); border: 1px solid var(--border-default);

@@ -3,7 +3,7 @@
     <header class="mem-head">
       <span class="mem-title">Agent 记忆</span>
       <span class="mem-stat">{{ statText }}</span>
-      <button class="mem-close" aria-label="关闭" @click="$emit('close')">×</button>
+      <button class="modal-close" aria-label="关闭" @click="$emit('close')">×</button>
     </header>
 
     <nav class="mem-tabs">
@@ -182,7 +182,7 @@
     <div v-if="auditFor" class="mem-drawer">
       <div class="drawer-head">
         <span>审计链 · {{ kindText[auditFor.kind] || auditFor.kind }}</span>
-        <button class="mem-close" aria-label="关闭" @click="auditFor = null">✕</button>
+        <button class="modal-close" aria-label="关闭" @click="auditFor = null">✕</button>
       </div>
       <p v-if="!auditRows.length" class="mem-hint">无审计记录。</p>
       <ul v-else class="drawer-list">
@@ -599,11 +599,6 @@ onMounted(() => { loadStats(); loadMemories() })
 }
 .mem-title { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
 .mem-stat { font-size: 0.8462rem; color: var(--text-tertiary); margin-left: auto; }
-.mem-close {
-  background: none; border: none; cursor: pointer; color: var(--text-secondary);
-  display: flex; align-items: center; padding: var(--spacing-2); font-size: 1.2308rem; line-height: var(--line-height-none);
-}
-.mem-close:hover { color: var(--text-primary); }
 .mem-tabs {
   display: flex; gap: var(--spacing-2); padding: var(--spacing-4) var(--spacing-8); border-bottom: 1px solid var(--divider-primary);
 }
@@ -617,13 +612,15 @@ onMounted(() => { loadStats(); loadMemories() })
   border-bottom: 1px solid var(--divider-primary);
 }
 .mem-filters select, .mem-search {
-  font-size: 0.8846rem; font-family: inherit; color: var(--text-primary);
+  font-size: 0.8462rem; font-family: inherit; color: var(--text-primary);
   background: var(--bg-input); border: 1px solid var(--border-default);
   border-radius: var(--radius-sm); padding: 3px var(--spacing-6);
 }
 .mem-search { flex: 1; min-width: 90px; }
+/* 聚焦给强调色描边，与全仓筛选控件一致（原先点进去框不变色） */
+.mem-filters select:focus, .mem-search:focus { border-color: var(--accent-primary); }
 .mem-body { flex: 1; overflow-y: auto; padding: var(--spacing-4) var(--spacing-12); }
-.mem-hint { font-size: 0.9231rem; color: var(--text-secondary); line-height: var(--line-height-relaxed); }
+.mem-hint { font-size: 0.9231rem; color: var(--text-secondary); line-height: var(--line-height-relaxed); text-align: center; }
 .mem-hint.err { color: var(--status-error-text); }
 .mem-list { list-style: none; margin: 0; padding: 0; }
 .mem-item { padding: var(--spacing-8) 0; border-bottom: 1px solid var(--divider-primary); }
@@ -656,11 +653,11 @@ onMounted(() => { loadStats(); loadMemories() })
   background: var(--bg-input); border: 1px solid var(--accent-primary); border-radius: var(--radius-sm); padding: var(--spacing-4) var(--spacing-6);
 }
 .mem-block-view {
-  margin: 0 0 var(--spacing-4); font-size: 0.8846rem; line-height: var(--line-height-normal); color: var(--text-primary);
+  margin: 0 0 var(--spacing-4); font-size: 0.8462rem; line-height: var(--line-height-normal); color: var(--text-primary);
   white-space: pre-wrap; word-break: break-word; font-family: var(--font-mono);
   max-height: 160px; overflow-y: auto;
 }
-.mem-meta { display: flex; align-items: center; gap: var(--spacing-8); font-size: 0.8077rem; color: var(--text-tertiary); }
+.mem-meta { display: flex; align-items: center; gap: var(--spacing-8); font-size: 0.7692rem; color: var(--text-tertiary); }
 .mem-meta .spacer { flex: 1; }
 .mem-lnk {
   background: none; border: none; cursor: pointer; padding: 0;
@@ -673,8 +670,8 @@ onMounted(() => { loadStats(); loadMemories() })
   border-top: 1px solid var(--border-default); padding: var(--spacing-8) var(--spacing-12); max-height: 180px; overflow-y: auto;
   background: var(--bg-input);
 }
-.drawer-head { display: flex; align-items: center; font-size: 0.8846rem; color: var(--text-primary); margin-bottom: var(--spacing-6); }
-.drawer-head .mem-close { margin-left: auto; }
+.drawer-head { display: flex; align-items: center; font-size: 0.8462rem; color: var(--text-primary); margin-bottom: var(--spacing-6); }
+.drawer-head .modal-close { margin-left: auto; }
 .drawer-list { list-style: none; margin: 0; padding: 0; }
 .drawer-list li { display: flex; align-items: center; gap: var(--spacing-8); font-size: 0.8462rem; padding: 3px 0; }
 .drawer-reason { flex: 1; color: var(--text-secondary); word-break: break-word; }
@@ -682,7 +679,7 @@ onMounted(() => { loadStats(); loadMemories() })
 .mem-foot {
   display: flex; align-items: center; gap: var(--spacing-8); padding: var(--spacing-8) var(--spacing-12);
   border-top: 1px solid var(--divider-primary);
-  font-size: 0.8846rem; color: var(--text-secondary); flex-shrink: 0;
+  font-size: 0.8462rem; color: var(--text-secondary); flex-shrink: 0;
 }
 .prune-q { flex: 1; }
 .mem-new {
@@ -696,7 +693,7 @@ onMounted(() => { loadStats(); loadMemories() })
 .mem-new-row { display: flex; align-items: center; gap: var(--spacing-6); flex-wrap: wrap; }
 .mem-new-row.end { justify-content: flex-end; }
 .mem-new-row select, .mem-new-row input {
-  font-size: 0.8846rem; font-family: inherit; color: var(--text-primary);
+  font-size: 0.8462rem; font-family: inherit; color: var(--text-primary);
   background: var(--bg-input); border: 1px solid var(--border-default);
   border-radius: var(--radius-sm); padding: 3px var(--spacing-6);
 }
@@ -704,7 +701,7 @@ onMounted(() => { loadStats(); loadMemories() })
 .mem-new-row input:not(.mem-new-scope) { flex: 1; min-width: 120px; }
 .mem-new-imp { display: flex; align-items: center; gap: 5px; font-size: 0.8462rem; color: var(--text-secondary); }
 .mem-new-imp input[type='range'] { width: 96px; accent-color: var(--accent-primary); }
-.mem-new-hint { flex: 1; display: flex; align-items: center; justify-content: flex-end; font-size: 0.8077rem; color: var(--text-tertiary); }
+.mem-new-hint { flex: 1; display: flex; align-items: center; justify-content: flex-end; font-size: 0.7692rem; color: var(--text-tertiary); }
 .mem-new .mem-edit { margin-bottom: 0; }
 .mem-diff {
   max-height: 140px; overflow-y: auto; margin-bottom: var(--spacing-4); padding: var(--spacing-4) var(--spacing-6);
@@ -723,4 +720,7 @@ onMounted(() => { loadStats(); loadMemories() })
 .mem-history ul { list-style: none; margin: 0; padding: 0; }
 .mem-history li { display: flex; align-items: center; gap: var(--spacing-8); font-size: 0.8462rem; padding: var(--spacing-2) 0; }
 .hist-meta { flex: 1; color: var(--text-tertiary); }
+
+/* 全局 .modal-close 的组件内定位覆写（几何与悬停以 button.css 为准） */
+.modal-close { padding: var(--spacing-2); }
 </style>

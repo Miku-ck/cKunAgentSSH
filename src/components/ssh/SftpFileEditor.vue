@@ -18,7 +18,7 @@
           >
             保存
           </button>
-          <button class="close-btn" @click="handleClose" title="关闭">×</button>
+          <button class="modal-close" @click="handleClose" title="关闭">×</button>
         </div>
       </div>
 
@@ -458,24 +458,6 @@ onUnmounted(() => {
   gap: var(--spacing-6);
   flex-shrink: 0;
 }
-.close-btn {
-  width: 28px;
-  height: var(--control-h-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  color: var(--text-tertiary);
-  font-size: 1.5385rem;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  line-height: var(--line-height-none);
-}
-.close-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
 
 /* 加载/错误态 */
 .editor-state {
@@ -545,7 +527,6 @@ onUnmounted(() => {
 }
 .footer-sep {
   color: var(--text-tertiary);
-  opacity: 0.4;
 }
 .readonly-hint {
   color: var(--accent-yellow);

@@ -60,9 +60,9 @@
  * （几何在 utils/knowledge-radial-core.ts，纯函数 + 单测，组件不自己算力）。
  * 骨架阶段与球面同级：不含面板与右键菜单；点节点 = 选中并高亮「根 → 该节点」
  * 的整条分支，导航定位 = 分支居中 + 选中。筛选复用 composable 的 matchedIds，
- * 与平面/球面同一份口径，不在这里重写匹配判据。
+ * 与平面/星图同一份口径，不在这里重写匹配判据。
  *
- * 数据契约与 KnowledgeGraphView / KnowledgeSphereGraph 平级：同一份
+ * 数据契约与 KnowledgeGraphView / KnowledgeStarGraph 平级：同一份
  * useKnowledgeGraph 实例状态（per-instance），expose 同名同型
  * （nodeDirectory / graphCounts / matchCount / reload / resetView / focusNode），
  * 页头的图谱节点导航与计数对三种视图无差别可用。
@@ -343,7 +343,8 @@ onUnmounted(() => {
   min-height: 0;
   display: flex;
   position: relative;
-  background: var(--bg-base);
+  /* 与平面视图 .kgv 同底：页面背景只读统一画布底令牌（DESIGN.md 背景条） */
+  background: var(--canvas-bg);
 }
 
 .kgr-svg {

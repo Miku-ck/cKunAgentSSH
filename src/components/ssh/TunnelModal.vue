@@ -298,7 +298,7 @@ async function save(): Promise<void> {
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   padding: 0 9px;
-  font-size: 0.9615rem;
+  font-size: 0.9231rem;
   font-family: var(--font-sans);
   outline: none;
 }
@@ -327,13 +327,15 @@ async function save(): Promise<void> {
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
+/* 底座/悬停/激活与全局 .seg-btn 同语言（bg-input → 45% 抬档 → elevated+accent）；
+   原透明底 + --accent-indigo-bg 激活是另起一套，已退役该局部令牌。 */
 .seg button {
   flex: 1;
   height: var(--control-h-sm);
-  background: transparent;
+  background: var(--bg-input);
   border: none;
   color: var(--text-secondary);
-  font-size: 0.9615rem;
+  font-size: 0.9231rem;
   font-family: var(--font-sans);
   cursor: pointer;
   display: flex;
@@ -344,9 +346,10 @@ async function save(): Promise<void> {
 }
 /* 分段控件接缝是发丝分隔线，与全站横线同档（原 --border-input 是输入框专用） */
 .seg button + button { border-left: 1px solid var(--divider-primary); }
+.seg button:hover { background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)); }
 .seg button.on {
-  background: var(--accent-indigo-bg);
-  color: var(--text-primary);
+  background: var(--bg-elevated);
+  color: var(--accent-text);
 }
 .mini {
   font-family: var(--font-mono);
@@ -372,7 +375,7 @@ async function save(): Promise<void> {
   display: flex;
   gap: var(--spacing-8);
   align-items: flex-start;
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   color: var(--danger-text);
   background: var(--danger-bg);
   border: 1px solid var(--danger-border);

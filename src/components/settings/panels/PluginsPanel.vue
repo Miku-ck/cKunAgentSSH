@@ -254,7 +254,7 @@ async function onDelete(plugin: Plugin) {
 .pl-field { display: flex; flex-direction: column; gap: var(--spacing-4); }
 .pl-field > span { color: var(--text-secondary); }
 .pl-field small { color: var(--text-tertiary); }
-.pl-err { margin: 0; font-size: 0.8846rem; line-height: var(--line-height-normal); color: var(--status-error-text); }
+.pl-err { margin: 0; font-size: 0.8462rem; line-height: var(--line-height-normal); color: var(--status-error-text); }
 .pl-field input, .pl-field textarea { width: 100%; padding: var(--spacing-6) var(--spacing-8); color: var(--text-primary); background: var(--bg-input); border: 1px solid var(--border-input); border-radius: var(--radius-sm); font: inherit; }
 .pl-grid { display: grid; grid-template-columns: 2fr 1fr; gap: var(--spacing-12); }
 .pl-foot { display: flex; justify-content: flex-end; gap: var(--spacing-8); padding: var(--spacing-12) var(--spacing-16); border-top: 1px solid var(--divider-primary); }

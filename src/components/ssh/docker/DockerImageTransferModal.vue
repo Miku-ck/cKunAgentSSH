@@ -160,7 +160,7 @@ const imgText = computed(() => {
     >
       <div class="dp-head">
         <span class="dp-name">{{ isExport ? '导出镜像' : '加载镜像' }}</span>
-        <button class="dp-close" :disabled="running" aria-label="关闭" @click="onClose">×</button>
+        <button class="modal-close dp-close" :disabled="running" aria-label="关闭" @click="onClose">×</button>
       </div>
 
       <div class="imgx-body">
@@ -300,5 +300,5 @@ const imgText = computed(() => {
 .imgx-note { font-size: 0.7692rem; color: var(--text-tertiary) }
 .imgx-spacer { flex: 1 }
 /* 执行中关闭键只是看起来可点，点了不会有反应 —— 给个禁用观感 */
-.imgx .dp-close:disabled { opacity: .3; cursor: default; pointer-events: none }
+.imgx .modal-close:disabled { opacity: .3; cursor: default; pointer-events: none }
 </style>

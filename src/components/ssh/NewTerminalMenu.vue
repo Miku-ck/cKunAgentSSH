@@ -210,7 +210,7 @@ function pickRemote(conn: SSHConnection) {
 .ntm-group + .ntm-group { margin-top: var(--spacing-8) }
 .ntm-title {
   font-size: 0.7692rem;
-  letter-spacing: .5px;
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
   color: var(--text-tertiary);
   padding: var(--spacing-4) var(--spacing-6);

@@ -179,7 +179,7 @@ function close(): void {
 .ts-btn.on {
   border-color: var(--accent-primary);
   color: var(--accent-text);
-  background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-input));
+  background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-input));
 }
 
 /* 关闭键（✕）属纯图标控件豁免档：保持透明底，仅 hover 显色 */

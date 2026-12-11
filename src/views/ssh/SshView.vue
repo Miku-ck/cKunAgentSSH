@@ -256,21 +256,28 @@ v-show="s.id === store.activeSessionId"
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch, nextTick, defineAsyncComponent } from 'vue'
-import LocalTerminal from '@/components/ssh/LocalTerminal.vue'
-import RemoteTerminal from '@/components/ssh/RemoteTerminal.vue'
 import IconMonitor from '@/components/icons/IconMonitor.vue'
 import IconTerminal from '@/components/icons/IconTerminal.vue'
 // 首页是首屏要看到的东西，静态引入不走异步 chunk
 import HomeWorkspace from '@/components/home/HomeWorkspace.vue'
-import NewTerminalMenu from '@/components/ssh/NewTerminalMenu.vue'
-import MruSwitcher from '@/components/ssh/MruSwitcher.vue'
-import TabOverflowMenu from '@/components/ssh/TabOverflowMenu.vue'
 // 启动性能优化：非首屏功能整体移出启动关键路径 —
 // 原实现全部静态 import + v-show（组件启动即全部挂载），每加一条功能线主包
 // 就长大一截（index.js 一度 10MB，Monaco 文件编辑器占大头）。现在：
 //   1. defineAsyncComponent 拆包，chunk 只在首次访问该页面时下载；
 //   2. v-show 改「sticky-visited」v-if — 访问过才挂载、之后保持挂载，
 //      保留 v-show 的状态不丢语义（切换标签不重置 SFTP 树/审计列表等）。
+//
+// 终端栈（LocalTerminal / RemoteTerminal → xterm 全家桶）同样异步化：
+// 两者都在 `v-if="store.sessions.length > 0"` 容器内按会话挂载，空态首屏
+// 根本不渲染 —— 静态引入只是把 xterm + useXtermInstance 钉进入口图的额外税。
+// chunk 推迟到第一条会话创建时加载（单次几十 ms，dev 侧已进 optimizeDeps
+// 预构建，无二次 optimize 抖动）。NewTerminalMenu / MruSwitcher /
+// TabOverflowMenu 同理：标签条空态不显示、菜单只在用户点开时渲染。
+const LocalTerminal = defineAsyncComponent(() => import('@/components/ssh/LocalTerminal.vue'))
+const RemoteTerminal = defineAsyncComponent(() => import('@/components/ssh/RemoteTerminal.vue'))
+const NewTerminalMenu = defineAsyncComponent(() => import('@/components/ssh/NewTerminalMenu.vue'))
+const MruSwitcher = defineAsyncComponent(() => import('@/components/ssh/MruSwitcher.vue'))
+const TabOverflowMenu = defineAsyncComponent(() => import('@/components/ssh/TabOverflowMenu.vue'))
 const ConnectionModal = defineAsyncComponent(() => import('@/components/ssh/ConnectionModal.vue'))
 const BulkCommandModal = defineAsyncComponent(() => import('@/components/ssh/BulkCommandModal.vue'))
 const SftpView = defineAsyncComponent(() => import('@/components/ssh/SftpView.vue'))

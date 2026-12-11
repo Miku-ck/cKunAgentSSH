@@ -307,7 +307,7 @@ onUnmounted(() => {
 }
 .badge {
   font-family: var(--font-mono);
-  font-size: 0.8077rem;
+  font-size: 0.7692rem;
   font-weight: 600;
   padding: 1px var(--spacing-6);
   border-radius: var(--radius-sm);
@@ -333,7 +333,7 @@ onUnmounted(() => {
 
 .rule-path {
   font-family: var(--font-mono);
-  font-size: 0.9615rem;
+  font-size: 0.9231rem;
 }
 
 .row-meta {
@@ -341,13 +341,13 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: var(--spacing-10);
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   color: var(--text-tertiary);
 }
 .row-meta .conn-name { color: var(--text-secondary); }
 .cnt {
   font-family: var(--font-mono);
-  font-size: 0.8077rem;
+  font-size: 0.7692rem;
   color: var(--accent-green);
   background: color-mix(in srgb, var(--accent-green) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent-green) 25%, transparent);
@@ -361,6 +361,7 @@ onUnmounted(() => {
   grid-area: act;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--spacing-4);
 }
 .copy-chip {
@@ -386,7 +387,7 @@ onUnmounted(() => {
 .row-err {
   grid-area: err;
   margin-top: 5px;
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   color: var(--danger-text);
   background: var(--danger-bg);
   border: 1px solid var(--danger-border);

@@ -12,7 +12,7 @@
         >
           <header class="kdp-head">
             <h2 id="kdp-title" class="kdp-title">{{ panelTitle }}</h2>
-            <button type="button" class="kdp-close" title="关闭" aria-label="关闭" @click="requestClose">×</button>
+            <button type="button" class="modal-close" title="关闭" aria-label="关闭" @click="requestClose">×</button>
           </header>
 
           <div class="kdp-body">
@@ -87,8 +87,6 @@ import { useModalFocusTrap } from '../../composables/useModalFocusTrap'
 import { useKnowledgeDocFocusStore } from '@/stores/knowledge-doc-focus'
 import { toFriendlyMessage } from '@/api/base'
 import { KG_TYPE_LABEL, knowledgeGraphApi, type KgDocEntity, type KgDocNode } from '@/api/knowledge-graph'
-import { collectByRole, unionById } from '../../../shared/knowledge-graph-roles'
-import { logWarn } from '@/utils/logger'
 import { MAX_DOC_ENTITIES } from '../../composables/knowledge-graph/limits'
 
 const props = defineProps<{
@@ -111,34 +109,20 @@ const entities = ref<KgDocEntity[]>([])
 const truncated = ref(false)
 
 const docFocus = useKnowledgeDocFocusStore()
-const { activate, deactivate } = useModalFocusTrap(dialogRef, { initialFocus: '.kdp-close' })
+const { activate, deactivate } = useModalFocusTrap(dialogRef, { initialFocus: '.modal-close' })
 
 const typeLabel = (type: string) => KG_TYPE_LABEL[type] ?? type
-
-/** 角色列表只拉一次：实体要按角色各取一份再合并（文档可能只对部分角色可见）。 */
-let roleIds: string[] | null = null
-async function loadRoleIds(): Promise<string[]> {
-  if (roleIds) return roleIds
-  try {
-    roleIds = (await knowledgeGraphApi.roles()).roles.map(r => r.id)
-  } catch (e) {
-    // 拉不到角色就退化成「只放行 global」，与不给 role_id 的后端口径一致
-    logWarn('knowledge-graph', '角色列表加载失败', e)
-    roleIds = []
-  }
-  return roleIds
-}
 
 async function fetchEntities() {
   if (isFolder.value) return
   loading.value = true
   error.value = ''
   try {
-    const ids = await loadRoleIds()
-    // limit 多要一个：只有真超出后端上限才知道该不该提示「未列全」
-    const parts = await collectByRole(ids, roleId =>
-      knowledgeGraphApi.docEntities(props.doc!.id, { role_id: roleId, limit: MAX_DOC_ENTITIES + 1 }))
-    const all = unionById(parts.map(p => p.entities))
+    // 卡片只读展示所需的实体列表：单次取回，不做多角色并集。
+    // limit 多要一个：只有真超出后端上限才知道该不该提示「未列全」。
+    // 不给 role_id 时后端按 global 可见性返回。
+    const res = await knowledgeGraphApi.docEntities(props.doc!.id, { limit: MAX_DOC_ENTITIES + 1 })
+    const all = res.entities
     truncated.value = all.length > MAX_DOC_ENTITIES
     entities.value = all.slice(0, MAX_DOC_ENTITIES)
   } catch (e) {
@@ -234,25 +218,7 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-.kdp-close {
-  margin-left: auto;
-  flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
 
-.kdp-close:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
 
 .kdp-body {
   flex: 1 1 auto;
@@ -346,7 +312,7 @@ onUnmounted(() => {
   padding: 0 var(--spacing-8);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
-  font-size: 0.6923rem;
+  font-size: 0.7692rem;
   color: var(--text-secondary);
 }
 
@@ -377,4 +343,7 @@ onUnmounted(() => {
 .kdp-fade-leave-to {
   opacity: 0;
 }
+
+/* 全局 .modal-close 的组件内定位覆写（几何与悬停以 button.css 为准） */
+.modal-close { margin-left: auto; }
 </style>

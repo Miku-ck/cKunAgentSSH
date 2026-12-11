@@ -13,7 +13,7 @@
       <thead>
         <tr>
           <th>名称</th><th>命名空间</th><th>就绪</th><th>状态</th>
-          <th>重启</th><th>AGE</th><th>IP</th><th>节点</th><th>操作</th>
+          <th>重启</th><th>AGE</th><th>IP</th><th>节点</th><th class="acts-col">操作</th>
         </tr>
       </thead>
       <tbody>

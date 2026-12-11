@@ -67,7 +67,14 @@ export interface KgNodeDirItem {
   folderName: string
 }
 
-export function useKnowledgeGraph() {
+export interface KnowledgeGraphOptions {
+  /** 关掉力导向迭代（默认开）。星图视图用自己的簇布局，物理循环的结果一帧也用不上，
+   *  却会让 layout 每帧换新数组、把整张图拖进重渲 —— 所以它传 false。 */
+  physics?: boolean
+}
+
+export function useKnowledgeGraph(options: KnowledgeGraphOptions = {}) {
+  const physics = options.physics !== false
   const layout = shallowRef<KgLayout>({ nodes: [], edges: [], width: 0, height: 0 })
   const entityById = shallowRef(new Map<string, KgEntity>())
   const relationById = shallowRef(new Map<string, KgRelation>())
@@ -134,7 +141,7 @@ export function useKnowledgeGraph() {
   }
 
   function schedule() {
-    if (disposed || rafId !== 0) return
+    if (!physics || disposed || rafId !== 0) return
     settling.value = true
     rafId = requestAnimationFrame(step)
   }

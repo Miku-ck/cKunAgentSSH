@@ -118,8 +118,9 @@ function finitePos(n: KgNodePos): boolean {
   return Number.isFinite(n.x) && Number.isFinite(n.y)
 }
 
-/** FNV-1a 32 位：短字符串分布够散、实现两行、跨平台逐位稳定（不用 Math.random 的替代品） */
-function fnv1a(s: string): number {
+/** FNV-1a 32 位：短字符串分布够散、实现两行、跨平台逐位稳定（不用 Math.random 的替代品）。
+ *  导出供星图核心（utils/knowledge-star-core.ts）复用 —— 同一个哈希只有一份实现。 */
+export function fnv1a(s: string): number {
   let h = 0x811c9dc5
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i)

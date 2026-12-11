@@ -139,3 +139,55 @@ describe('终端背景（hexToRgba / resolveTerminalTheme / 动态生效）', ()
     expect(onResized).not.toHaveBeenCalled()
   })
 })
+
+describe('终端字色（自定义覆盖 / 实时生效）', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    lsMap.clear()
+  })
+
+  it('默认字色是标准方案 #e6edf3（不随主题漂移）；空串才是显式跟随主题', () => {
+    const settings = useSettingsStore()
+    // 默认固定为标准现代终端方案的字色，切主题不再改变
+    expect(resolveTerminalTheme().foreground).toBe('#e6edf3')
+    settings.settings.appearance.theme = 'atelier'
+    expect(resolveTerminalTheme().foreground).toBe('#e6edf3')
+    // 用户主动清空 = 跟随主题，此时才随色板变化
+    settings.settings.appearance.terminal.foregroundColor = ''
+    expect(resolveTerminalTheme().foreground).toBe('#e8e2d5')
+  })
+
+  it('自定义字色只覆盖 foreground，不动 ANSI white 与背景；非法值渲染层再挡一道', () => {
+    const settings = useSettingsStore()
+    settings.settings.appearance.terminal.foregroundColor = '#ffcc00'
+    settings.settings.appearance.terminal.backgroundMode = 'solid'
+    settings.settings.appearance.terminal.backgroundColor = '#1b3a26'
+    settings.settings.appearance.terminal.backgroundOpacity = 80
+    const theme = resolveTerminalTheme()
+    expect(theme.foreground).toBe('#ffcc00')
+    // ANSI white / red 属色板，不受正文色设置影响（\e[37m 仍是标准白）
+    expect(theme.white).toBe('#e6edf3')
+    expect(theme.red).toBe('#f85149')
+    expect(theme.background).toBe('rgba(27, 58, 38, 0.8)')
+
+    // 绕过 store 闸门直接写脏值时也不把非法串交给 xterm
+    settings.settings.appearance.terminal.foregroundColor = 'red'
+    expect(resolveTerminalTheme().foreground).toBe('#e6edf3')
+  })
+
+  it('字色变化整体替换 theme 且不触发 fit/resize', async () => {
+    const t = makeTerminal()
+    const fitAddon = { fit: vi.fn() }
+    const onResized = vi.fn()
+    watchTerminalConfig(t as unknown as Terminal, fitAddon as unknown as FitAddon, () => true, onResized)
+
+    const settings = useSettingsStore()
+    settings.settings.appearance.terminal.foregroundColor = '#00ff00'
+    await nextTick()
+
+    const theme = t.options.theme as { foreground?: string }
+    expect(theme.foreground).toBe('#00ff00')
+    expect(fitAddon.fit).not.toHaveBeenCalled()
+    expect(onResized).not.toHaveBeenCalled()
+  })
+})

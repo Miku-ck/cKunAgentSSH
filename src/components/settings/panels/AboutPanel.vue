@@ -171,9 +171,9 @@ async function apply() {
   font-weight: 600;
   color: var(--text-primary);
 }
-.hint { margin: 0 0 var(--spacing-8); font-size: 0.8846rem; line-height: var(--line-height-normal); color: var(--text-secondary); }
+.hint { margin: 0 0 var(--spacing-8); font-size: 0.8462rem; line-height: var(--line-height-normal); color: var(--text-secondary); }
 .hint strong { color: var(--text-primary); font-weight: 600; }
-.panel-error { margin: 0 0 var(--spacing-10); font-size: 0.8846rem; color: var(--status-error-text); }
+.panel-error { margin: 0 0 var(--spacing-10); font-size: 0.8462rem; color: var(--status-error-text); }
 .mono { font-size: 0.9231rem; color: var(--text-primary); }
 .feed-row { display: flex; align-items: center; gap: var(--spacing-8); }
 .feed-input {

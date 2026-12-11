@@ -117,14 +117,15 @@ const { busy } = useDockerHost()
   align-items: center;
   padding: 0 var(--spacing-16);
 }
-/* 表头与数据单元格同轴左对齐（操作列 .c-acts 保持居中） */
+/* 表头与数据单元格同轴左对齐（操作列 .c-acts 保持居中）；表头「操作」是末格，同数据列居中 */
 .thead > span,
 .crow > span:not(.st-dot):not(.c-acts) {
   text-align: left;
 }
+.thead > span:last-child { text-align: center; }
 .thead {
   height: 30px; flex-shrink: 0; border-bottom: 1px solid var(--divider-primary);
-  font-size: 0.7692rem; color: var(--text-tertiary); letter-spacing: .8px; text-transform: uppercase; user-select: none;
+  font-size: 0.7692rem; color: var(--text-tertiary); letter-spacing: var(--letter-spacing-label); text-transform: uppercase; user-select: none;
 }
 .crow {
   height: 46px; border-bottom: 1px solid var(--divider-primary); cursor: pointer;

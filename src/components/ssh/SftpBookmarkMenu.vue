@@ -232,7 +232,7 @@ onUnmounted(() => {
   border-radius: var(--radius-sm); cursor: pointer;
   font-size: 1rem; line-height: var(--line-height-none);
 }
-.bm-del:hover { background: color-mix(in srgb, var(--danger-text) 16%, transparent); color: var(--danger-text); }
+.bm-del:hover { background: color-mix(in srgb, var(--danger-text) 14%, transparent); color: var(--danger-text); }
 .bm-item:hover .bm-del { display: flex; }
 
 .bm-empty { padding: var(--spacing-14) var(--spacing-12) var(--spacing-16); text-align: center; font-size: 0.9231rem; color: var(--text-tertiary); }

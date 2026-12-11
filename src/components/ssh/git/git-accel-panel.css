@@ -284,7 +284,7 @@
   flex-shrink: 0;
 }
 .dot.on { background: var(--status-success-text); }
-.dot.off { background: var(--text-secondary); opacity: .5; }
+.dot.off { background: var(--text-tertiary); }
 .dot.fail { background: var(--danger-text); }
 
 .text-input {

@@ -38,6 +38,8 @@ export interface KnowledgeDocRow {
   content_hash: string
   chunk_count: number
   has_embedding_count: number
+  /** 头部导读摘要（单行纯文本，可空） */
+  summary: string
   created_at: string
   updated_at: string
 }
@@ -72,6 +74,7 @@ export interface KnowledgeDocCreatePayload {
 export interface KnowledgeDocPatch {
   title?: string
   content?: string
+  summary?: string
   visibility?: KnowledgeVisibility
   author_role_id?: string
 }

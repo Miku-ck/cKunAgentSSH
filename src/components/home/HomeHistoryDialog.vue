@@ -12,7 +12,7 @@
       >
         <div class="hd-head">
           <h2 id="home-history-title" class="hd-title">历史记录</h2>
-          <button type="button" class="hd-close" title="关闭" aria-label="关闭" @click="$emit('close')">×</button>
+          <button type="button" class="modal-close" title="关闭" aria-label="关闭" @click="$emit('close')">×</button>
         </div>
         <div class="hd-list">
           <HistoryConversationList
@@ -52,7 +52,7 @@ const dialogRef = ref<HTMLElement | null>(null)
 
 // Tab 环形与「关掉后焦点还给打开它的按钮」走共享件。原先这两件写在本组件里，
 // 且 Tab 监听绑在容器上 —— 焦点一旦漏到背后的任务台（点遮罩、点别处）就再也回不来。
-const { activate, deactivate } = useModalFocusTrap(dialogRef, { initialFocus: '.hd-close' })
+const { activate, deactivate } = useModalFocusTrap(dialogRef, { initialFocus: '.modal-close' })
 
 function onWindowKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
@@ -120,26 +120,7 @@ onUnmounted(() => {
   color: var(--text-primary);
 }
 
-.hd-close {
-  margin-left: auto;
-  width: 26px;
-  height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 1.3846rem;
-  line-height: var(--line-height-none);
-}
 
-.hd-close:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
 
 .hd-list {
   flex: 1;
@@ -166,4 +147,7 @@ onUnmounted(() => {
     animation: none;
   }
 }
+
+/* 全局 .modal-close 的组件内定位覆写（几何与悬停以 button.css 为准） */
+.modal-close { margin-left: auto; }
 </style>

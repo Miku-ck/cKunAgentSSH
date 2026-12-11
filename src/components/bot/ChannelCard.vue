@@ -396,7 +396,7 @@ async function remove() {
 .channel-detail { margin: 0; padding: var(--spacing-8) var(--padding); border-radius: var(--radius-sm); background: var(--bg-hover); color: var(--danger-text); font-family: var(--font-spec); font-size: 1.0769rem; line-height: var(--line-height-relaxed); overflow-wrap: anywhere; }
 .channel-form { display: flex; flex-direction: column; gap: var(--spacing-14); padding-top: var(--spacing-12); border-top: 1px solid var(--divider-primary); }
 .field { display: flex; flex-direction: column; gap: var(--spacing-6); color: var(--text-secondary); font-family: var(--font-spec); font-size: 1.0769rem; }
-.field input, .field select { width: 100%; box-sizing: border-box; height: var(--control-h); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-base); color: var(--text-primary); padding: 0 var(--padding); font-family: var(--font-spec); font-size: 1.0769rem; }
+.field input, .field select { width: 100%; box-sizing: border-box; height: var(--control-h); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text-primary); padding: 0 var(--padding); font-family: var(--font-spec); font-size: 1.0769rem; }
 /* 焦点态与 bot 其他表单（PersonaEditor / display-field）同口径：
    只改 1px 边框对低对比主题与色盲用户不够，一律配 3px/16% 泛光 */
 .field input:focus, .field select:focus {
@@ -405,7 +405,7 @@ async function remove() {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 16%, transparent);
 }
 .field input:disabled, .field select:disabled { opacity: .6; cursor: not-allowed; }
-.webhook-block { display: flex; flex-direction: column; gap: var(--spacing-12); padding: var(--spacing-12); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-base); }
+.webhook-block { display: flex; flex-direction: column; gap: var(--spacing-12); padding: var(--spacing-12); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-input); }
 .copy-row { display: flex; gap: var(--spacing-8); }
 .copy-row input { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 0.8462rem; }
 .webhook-steps { margin: 0; padding-left: 1.3em; color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1.0769rem; line-height: var(--line-height-loose); }

@@ -30,13 +30,9 @@
 .dp-head { padding: var(--spacing-12) var(--padding); border-bottom: 1px solid var(--divider-primary); display: flex; align-items: center; gap: var(--spacing-8); flex-shrink: 0; min-width: 0; }
 /* 资源名可以很长（Pod 带 hash 后缀）：先截断，别把类型徽章和关闭按钮挤出去 */
 .dt-dialog .dp-name { font-size: 1rem; font-weight: 600; color: var(--text-primary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dp-close {
-  margin-left: auto; width: 24px; height: 24px; border: none; background: transparent; border-radius: var(--radius-sm); flex-shrink: 0;
-  color: var(--text-secondary); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast);
-  font-size: 1.2308rem; line-height: var(--line-height-none);
-}
-.dp-close:hover { background: var(--bg-hover); color: var(--text-primary); }
+/* 关闭钮几何与悬停已收敛到全局 .modal-close（button.css）；
+   .dp-close / .dk-close 仅保留弹窗头布局定位（各弹窗模板 class="modal-close dp-close"）。 */
+.dp-close, .dk-close { margin-left: auto; flex-shrink: 0; }
 
 /* ── 弹窗内分段页签（容器详情 / K8s 详情共用一份） ── */
 .dt-dialog .dt-tabs {
@@ -61,7 +57,7 @@
 .dp-body { flex: 1; min-height: 0; padding: var(--spacing-16) var(--padding); display: flex; flex-direction: column; gap: var(--spacing-16); }
 .dp-body-auto { overflow-y: auto; }
 .dp-body h4 {
-  font-size: 0.8462rem; color: var(--text-tertiary); letter-spacing: .8px; text-transform: uppercase; font-weight: 400;
+  font-size: 0.8462rem; color: var(--text-tertiary); letter-spacing: var(--letter-spacing-label); text-transform: uppercase; font-weight: 400;
   margin-bottom: var(--spacing-8); display: flex; align-items: center; gap: var(--spacing-6);
 }
 .logs-sub { color: var(--accent-text); text-transform: none; letter-spacing: 0; font-size: 0.7692rem; font-weight: 400; }
@@ -116,10 +112,10 @@
 /* ── 弹窗内嵌小表 ── */
 .ptable { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.9231rem; }
 .ptable th {
-  text-align: left; padding: var(--spacing-8) var(--spacing-16); color: var(--text-tertiary); font-size: 0.7692rem; letter-spacing: .8px;
+  text-align: left; padding: var(--spacing-8) var(--spacing-16); color: var(--text-tertiary); font-size: 0.7692rem; letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase; border-bottom: 1px solid var(--divider-primary); font-weight: 400;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  position: sticky; top: 0; z-index: 1; background: var(--bg-base);
+  position: sticky; top: 0; z-index: 1; background: var(--bg-elevated-solid);
   box-shadow: inset 0 -1px 0 var(--border-subtle);
 }
 .ptable td {
@@ -178,12 +174,7 @@
   display: flex; align-items: center; justify-content: space-between; padding: var(--spacing-14) var(--padding);
   border-bottom: 1px solid var(--divider-primary); font-size: 1.0769rem; font-weight: 600; color: var(--text-primary); flex-shrink: 0;
 }
-.dk-close {
-  width: 24px; height: 24px; border: none; background: transparent; color: var(--text-tertiary);
-  font-size: 1.3846rem; line-height: var(--line-height-none); cursor: pointer; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center;
-}
-.dk-close:hover { color: var(--text-primary); background: var(--bg-hover); }
-.dk-close:disabled { opacity: .5; cursor: default; background: transparent; color: var(--text-tertiary); }
+/* .dk-close 的几何/悬停/禁用全部由全局 .modal-close 提供，这里不再重复声明。 */
 
 /* 拉取镜像：引用输入 + 校验/错误提示 + 底部操作；层下载耗时长，等宽计时给出进度感 */
 .pull-body { display: flex; flex-direction: column; gap: var(--spacing-8); padding: var(--spacing-16) var(--padding) var(--padding); overflow-y: auto; }

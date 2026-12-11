@@ -42,7 +42,7 @@
         <input
           v-model="filters.run_id"
           class="trace-input"
-          placeholder="trace  "
+          placeholder="trace"
           title="按 trace 号找回某一条 run 的全部记录。运行列表分段的 trace 列/待放行队列头部点 № 可复制整串号"
           @keyup.enter="loadFirst"
         />
@@ -62,7 +62,7 @@
         <input
           v-model="runTrace"
           class="trace-input"
-          placeholder="trace  "
+          placeholder="trace"
           title="按 trace 号精确找回一条 run。号是 12 位 hex，粘半个筛不出东西"
           @keyup.enter="runsRef?.reloadFirst()"
         />
@@ -72,26 +72,16 @@
           title="清空 trace 筛选"
           @click="runTrace = ''; runsRef?.reloadFirst()"
         >清 trace</button>
-        <button class="btn btn-ghost" @click="runsRef?.reloadFirst()">刷新</button>
-        <span class="runs-count">{{ runsTotal }} 条 · 按发起时间倒序</span>
       </div>
-      <!-- 链校验/导出/归档清理都作用于审计表本身，切到运行列表时它们没有对象 -->
+      <!-- 链校验静默跑（挂载时/归档后 refresh），只给「归档清理」的空库判定供数，不再展示徽章；
+           导出/归档作用于审计表本身，切到运行列表时它们没有对象 -->
       <div v-if="segment === 'events'" class="audit-actions">
-        <span
-          class="audit-badge"
-          :class="verifyState ? (verifyState.intact ? 'ok' : 'broken') : 'idle'"
-          :title="verifyState && !verifyState.intact ? `检测到篡改: ${verifyState.broken.join(', ')}` : ''"
-        >
-          {{ verifyState ? (verifyState.intact ? '链完整' : '链被篡改!') : '未校验' }}
-        </span>
-        <button class="btn btn-ghost" @click="refresh" :disabled="loading">刷新</button>
-        <button class="btn" @click="onVerify" :disabled="loading">校验</button>
-        <button class="btn" @click="onExport" :disabled="loading" title="导出审计表全部记录为 CSV（追加式全量导出，不受当前筛选影响）">导出 CSV</button>
+        <button class="btn btn-pill" @click="onExport" :disabled="loading" title="导出审计表全部记录为 CSV（追加式全量导出，不受当前筛选影响）">导出日志</button>
         <button
-          class="btn btn-danger"
+          class="btn btn-danger btn-pill"
           @click="onClearArchived"
           :disabled="loading || clearing || tableIsEmpty"
-          :title="`归档清理：后端审计表的全部记录先导出 CSV 存档到数据库目录（与当前筛选无关），再清空并写入封缄记录开启新审计链（证据不丢、链不断）`"
+          title="归档清理：后端审计表的全部记录先导出日志 存档到数据库目录（与当前筛选无关），再清空并写入封缄记录开启新审计链（证据不丢、链不断）"
         >{{ clearing ? '归档中…' : '归档清理' }}</button>
       </div>
     </div>
@@ -108,6 +98,19 @@
     <!-- 记录表 -->
     <div class="audit-table-wrap">
       <table class="audit-table">
+        <!-- table-layout: fixed 下列宽只由首行决定；原先无 colgroup，8 列均分宽度，
+             命令/结果与 env/trace 一样宽，长文本被 ellipsis 挤掉。固定短列拿 px，
+             两条长文本列不写死、吃剩余空间（均分），翻页不抖动。 -->
+        <colgroup>
+          <col class="col-time" />
+          <col class="col-env" />
+          <col class="col-op" />
+          <col class="col-tool" />
+          <col class="col-concl" />
+          <col class="col-trace" />
+          <col class="col-cmd" />
+          <col class="col-res" />
+        </colgroup>
         <thead>
           <tr>
             <th>时间</th>
@@ -154,7 +157,7 @@
     </template>
 
     <!-- 运行列表分段：agent_runs 按 run 汇总，点开一行读 DB 权威轨迹；
-         筛选状态住在页头（本组件），子组件经 props 感知、emit 回传总数 -->
+         筛选状态住在页头（本组件），子组件经 props 感知 -->
     <AgentRunsTable
       v-else
       ref="runsRef"
@@ -162,7 +165,6 @@
       :focus-seq="focusSeq"
       :status-filter="runStatus"
       :trace-filter="runTrace"
-      @total="runsTotal = $event"
     />
   </div>
 </template>
@@ -191,7 +193,6 @@ const segment = ref<'events' | 'runs'>('events')
 // AgentRunsTable 只负责展开行与首屏加载。
 const runStatus = ref('')
 const runTrace = ref('')
-const runsTotal = ref(0)
 const runsRef = ref<InstanceType<typeof AgentRunsTable> | null>(null)
 watch(() => props.focusSeq, () => {
   if (props.focusRunId) {
@@ -297,10 +298,6 @@ async function refreshHealth() {
   }
 }
 
-async function onVerify() {
-  await verify()
-}
-
 async function verify() {
   // 先作废上一次结论：读不到审计表时若留着旧的 intact 结果，徽章会继续宣称
   // 「链完整」，而下面同时报「审计链校验失败」——两个说法互相打脸
@@ -380,6 +377,9 @@ onMounted(refresh)
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* 三个区（分段/筛选/操作）之间的空隙：筛选区内部 gap 同值，
+     trace 输入框与「导出日志」之间才有呼吸位 */
+  gap: var(--spacing-12);
   height: var(--page-head-h);
   padding: 0 var(--spacing-16);
   border-bottom: 1px solid var(--divider-primary);
@@ -420,46 +420,23 @@ onMounted(refresh)
   align-items: center;
   gap: var(--spacing-8);
 }
-.audit-badge {
-  font-size: 0.8462rem;
-  padding: var(--spacing-2) var(--spacing-10);
-  border-radius: var(--radius-xl);
-  border: 1px solid var(--border-default);
-}
-.audit-badge.ok { color: var(--accent-green); border-color: var(--accent-green); }
-.audit-badge.broken { color: var(--accent-red); border-color: var(--accent-red); }
-.audit-badge.idle { color: var(--text-tertiary); }
-/* 操作钮与状态徽章同族：同款胶囊形（紧凑、描边、透明底），视觉上是「可点击的徽章」；
-   危险档只换文字/描边色（同 .audit-badge.broken），不再用实底大按钮。 */
-.audit-actions .btn {
-  height: auto;
-  gap: var(--spacing-4);
-  padding: var(--spacing-2) var(--spacing-10);
-  font-size: 0.8462rem;
-  font-family: var(--font-sans);
-  border-radius: var(--radius-xl);
-  background: none;
-  border-color: var(--border-default);
-}
-.audit-actions .btn-danger {
-  background: none;
-  color: var(--accent-red);
-  border-color: var(--accent-red);
-}
+/* 头部操作钮为 .btn-pill 全局变体（几何在 button.css），此处不再覆写 */
 /* 筛选区住在头部行内（不再单占一排卡片）：占剩余宽度自适应，
-   控件走紧凑档（--control-h-sm），窄宽下输入区先收缩 */
+   四个控件同宽等分（flex-basis 0 + 同一 max-width），间距拉开一档 */
 .audit-filters {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--spacing-8);
+  gap: var(--spacing-12);
 }
 .audit-filters select,
 .audit-filters input {
+  flex: 1 1 0;
   height: var(--control-h-sm);
   min-width: 0;
+  max-width: 220px;
   background: var(--bg-input);
   border: 1px solid var(--border-default);
   color: var(--text-primary);
@@ -468,16 +445,10 @@ onMounted(refresh)
   font-size: 0.9231rem;
   font-family: var(--font-sans);
 }
-.audit-filters select { flex: 0 1 auto; }
-.audit-filters input { flex: 1 1 140px; max-width: 240px; }
 .audit-filters input.trace-input { font-family: var(--font-mono); }
-.runs-count {
-  flex: none;
-  font-size: 0.8462rem;
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
+/* 键盘/鼠标聚焦都给强调色描边，与全仓筛选控件一致（原先点进去框不变色） */
+.audit-filters select:focus,
+.audit-filters input:focus { border-color: var(--accent-primary); }
 .audit-table-wrap {
   flex: 1;
   overflow: auto;
@@ -499,6 +470,14 @@ onMounted(refresh)
   table-layout: fixed; /* 钉死列宽：翻页时浏览器不再按内容重排，防抖动 */
   font-size: 0.9231rem;
 }
+/* 短列定宽（px），长文本列（命令/结果）不设宽度、均分剩余空间。
+   ch 上限已删：fixed 布局下列宽就是约束，再叠 max-width 只会把更宽的列压回截断。 */
+.audit-table .col-time  { width: 148px; }
+.audit-table .col-env   { width: 64px; }
+.audit-table .col-op    { width: 84px; }
+.audit-table .col-tool  { width: 132px; }
+.audit-table .col-concl { width: 92px; }
+.audit-table .col-trace { width: 88px; }
 .audit-table th {
   position: sticky;
   top: 0;
@@ -509,7 +488,7 @@ onMounted(refresh)
   padding: var(--spacing-8) var(--spacing-10);
   font-size: 0.8462rem;
   text-transform: uppercase;
-  letter-spacing: 0.4px;
+  letter-spacing: var(--letter-spacing-label);
   color: var(--text-tertiary);
   border-bottom: 1px solid var(--divider-primary);
   z-index: 1;
@@ -542,8 +521,8 @@ onMounted(refresh)
 .concl.denied { color: var(--accent-red); background: color-mix(in srgb, var(--accent-red) 12%, transparent); }
 .concl.failed { color: var(--danger-text); background: color-mix(in srgb, var(--danger-text) 12%, transparent); }
 .concl.released, .concl.revoked, .concl.answered, .concl.skipped { color: var(--text-tertiary); background: color-mix(in srgb, var(--text-tertiary) 12%, transparent); }
-.cmd { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.result { max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-tertiary); }
+.cmd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-tertiary); }
 .empty { text-align: center; color: var(--text-tertiary); padding: var(--spacing-24); }
 .audit-pager {
   display: flex;

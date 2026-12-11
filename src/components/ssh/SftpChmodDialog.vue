@@ -198,9 +198,9 @@ watch(
   color: var(--text-primary);
 }
 .chmod-head { margin-bottom: var(--spacing-14); }
-.chmod-title { font-size: 1.1538rem; font-weight: 600; }
+.chmod-title { font-size: 1.0769rem; font-weight: 600; }
 .chmod-sub {
-  font-size: 0.9231rem; opacity: 0.66; margin-top: var(--spacing-4);
+  font-size: 0.9231rem; color: var(--text-secondary); margin-top: var(--spacing-4);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .chmod-current {
@@ -208,9 +208,9 @@ watch(
   margin-bottom: var(--spacing-12);
   font-size: 0.9231rem;
 }
-.chmod-label { opacity: 0.66; }
+.chmod-label { color: var(--text-secondary); }
 .chmod-mode { font-variant-numeric: tabular-nums; font-weight: 600; }
-.chmod-rwx { font-family: var(--font-mono); opacity: 0.8; letter-spacing: 1px; }
+.chmod-rwx { font-family: var(--font-mono); color: var(--text-secondary); letter-spacing: 1px; }
 
 .chmod-grid {
   display: grid;
@@ -219,9 +219,9 @@ watch(
   align-items: center;
   margin-bottom: var(--spacing-14);
 }
-.chmod-grid-head { font-size: 0.8462rem; opacity: 0.6; text-align: center; }
+.chmod-grid-head { font-size: 0.8462rem; color: var(--text-tertiary); text-align: center; }
 .chmod-row { display: contents; }
-.chmod-row-label { font-size: 0.9231rem; opacity: 0.8; }
+.chmod-row-label { font-size: 0.9231rem; color: var(--text-secondary); }
 .chmod-check {
   height: 1.6rem;
   border: 1px solid var(--border-default);

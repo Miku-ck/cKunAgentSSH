@@ -142,7 +142,7 @@ defineExpose({ openEdit })
 .modal .lede { font-size: 0.9231rem; color: var(--text-tertiary); margin-bottom: var(--spacing-14); }
 .spki {
   font-family: var(--font-mono);
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   color: var(--text-primary);
   background: var(--bg-input);
   border: 1px solid var(--border-input);
@@ -151,7 +151,7 @@ defineExpose({ openEdit })
   line-height: var(--line-height-relaxed);
   word-break: break-all;
 }
-.spki .lbl { display: block; color: var(--text-tertiary); font-size: 0.8077rem; margin-bottom: 3px; }
+.spki .lbl { display: block; color: var(--text-tertiary); font-size: 0.7692rem; margin-bottom: 3px; }
 .copy-spki { margin-top: var(--spacing-8); }
 .modal-foot { display: flex; justify-content: flex-end; gap: var(--spacing-8); margin-top: var(--spacing-16); }
 </style>

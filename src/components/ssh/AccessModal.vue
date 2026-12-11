@@ -12,7 +12,7 @@
     >
       <div v-if="!embedded" class="dlg-head">
         <h2 id="acc-dialog-title">{{ isNew ? '新增连接' : '修改连接' }}</h2>
-        <button class="dlg-x" aria-label="关闭" :disabled="saving" @click="tryClose">×</button>
+        <button class="modal-close" aria-label="关闭" :disabled="saving" @click="tryClose">×</button>
       </div>
       <div class="dlg-body">
         <div class="form-row">
@@ -222,22 +222,6 @@ async function save(): Promise<void> {
   flex-shrink: 0;
 }
 .dlg-head h2 { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
-.dlg-x {
-  width: 24px;
-  height: 24px;
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: 1.2308rem;
-  line-height: var(--line-height-none);
-  background: transparent;
-  color: var(--text-tertiary);
-  cursor: pointer;
-}
-.dlg-x:hover { background: var(--bg-hover); color: var(--text-secondary); }
 
 .dlg-body {
   padding: var(--spacing-8) var(--spacing-16) var(--spacing-16);
@@ -258,7 +242,7 @@ async function save(): Promise<void> {
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
-  letter-spacing: 0.3px;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .form-group input,
@@ -333,4 +317,7 @@ async function save(): Promise<void> {
   border-top: 1px solid var(--divider-primary);
   flex-shrink: 0;
 }
+
+/* 全局 .modal-close 的组件内定位覆写（几何与悬停以 button.css 为准） */
+.modal-close { margin-left: auto; }
 </style>

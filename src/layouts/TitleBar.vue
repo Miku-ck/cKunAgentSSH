@@ -306,7 +306,7 @@ async function close() { await api?.windowClose() }
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.6923rem;
+  font-size: 0.7692rem;
   font-weight: 600;
   line-height: var(--line-height-none);
   background: var(--status-warn-text);

@@ -80,7 +80,7 @@ function timeOf(ts: string): string {
   font-weight: 600;
   color: var(--text-tertiary);
   text-transform: uppercase;
-  letter-spacing: 0.4px;
+  letter-spacing: var(--letter-spacing-label);
   background: var(--bg-elevated);
 }
 
@@ -182,7 +182,7 @@ function timeOf(ts: string): string {
 }
 
 .history-item-delete:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-red) 15%, transparent);
+  background: color-mix(in srgb, var(--accent-red) 14%, transparent);
   color: var(--accent-red);
 }
 

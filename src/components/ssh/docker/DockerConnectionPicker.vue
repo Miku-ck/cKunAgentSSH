@@ -4,7 +4,7 @@
     <div ref="dialogRef" class="dk-dialog" role="dialog" aria-modal="true" aria-label="选择 SSH 连接" tabindex="-1">
       <div class="dk-header">
         <span>选择 SSH 连接</span>
-        <button class="dk-close" aria-label="关闭" @click="emit('close')">×</button>
+        <button class="modal-close dk-close" aria-label="关闭" @click="emit('close')">×</button>
       </div>
       <div class="dk-list">
         <div v-if="!connections.length" class="dk-empty">
@@ -58,7 +58,7 @@ function onKey(e: KeyboardEvent): void {
 
 const dialogRef = ref<HTMLElement | null>(null)
 // 列表项本就该能用键盘选（原来只有 @click）；初始焦点落关闭按钮，跟其他选择面一致
-const { activate, deactivate } = useModalFocusTrap(dialogRef, { initialFocus: '.dk-close' })
+const { activate, deactivate } = useModalFocusTrap(dialogRef, { initialFocus: '.modal-close' })
 onMounted(() => {
   activate()
   document.addEventListener('keydown', onKey)

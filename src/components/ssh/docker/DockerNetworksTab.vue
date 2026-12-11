@@ -4,7 +4,7 @@
     <div v-if="error" class="list-empty err-hint">网络取数失败：{{ error }}</div>
     <table v-else-if="rows.length" class="ptable clickable">
       <colgroup><col style="width:16%"><col style="width:12%"><col style="width:26%"><col style="width:12%"><col style="width:20%"><col style="width:14%"></colgroup>
-      <thead><tr><th>网络 ID</th><th>驱动</th><th>名称</th><th>范围</th><th>标签</th><th>操作</th></tr></thead>
+      <thead><tr><th>网络 ID</th><th>驱动</th><th>名称</th><th>范围</th><th>标签</th><th class="acts-col">操作</th></tr></thead>
       <tbody>
         <tr
           v-for="n in visibleRows" :key="n.id"

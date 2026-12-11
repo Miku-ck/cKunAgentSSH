@@ -10,9 +10,11 @@ import { describe, expect, it } from 'vitest'
 import rawView from './KnowledgeGraphView.vue?raw'
 import rawViewCss from './knowledge-graph-view.css?raw'
 import rawPage from './KnowledgeGraphPage.vue?raw'
-import rawSphere from './KnowledgeSphereGraph.vue?raw'
+import rawStar from './KnowledgeStarGraph.vue?raw'
+import rawStarCss from './knowledge-star-graph.css?raw'
 import rawRadial from './KnowledgeRadialTree.vue?raw'
 import rawRadialCore from '../../utils/knowledge-radial-core.ts?raw'
+import rawStarCore from '../../utils/knowledge-star-core.ts?raw'
 import rawPanel from './KnowledgeEntityPanel.vue?raw'
 import rawDocPanel from './KnowledgeDocPanel.vue?raw'
 import rawSettings from './KnowledgeGraphSettings.vue?raw'
@@ -20,6 +22,7 @@ import rawContextMenu from './KgNodeContextMenu.vue?raw'
 import rawBlocks from './KnowledgeBlocks.vue?raw'
 import rawSheet from './KnowledgeSheet.vue?raw'
 import rawComposable from '../../composables/useKnowledgeGraph.ts?raw'
+import rawPanels from '../../composables/useKnowledgeGraphPanels.ts?raw'
 import rawLimits from '../../composables/knowledge-graph/limits.ts?raw'
 import rawFetchers from '../../composables/knowledge-graph/fetchers.ts?raw'
 import rawSettingsStore from '../../stores/knowledge-graph-settings.ts?raw'
@@ -35,11 +38,14 @@ const SOURCES: Record<string, string> = {
   'KnowledgeGraphView.vue': strip(rawView),
   'knowledge-graph-view.css': strip(rawViewCss),
   'KnowledgeGraphPage.vue': strip(rawPage),
+  'KnowledgeStarGraph.vue': strip(rawStar),
+  'knowledge-star-graph.css': strip(rawStarCss),
   'KnowledgeEntityPanel.vue': strip(rawPanel),
   'KnowledgeDocPanel.vue': strip(rawDocPanel),
   'KnowledgeGraphSettings.vue': strip(rawSettings),
   'KgNodeContextMenu.vue': strip(rawContextMenu),
   'useKnowledgeGraph.ts': strip(rawComposable),
+  'useKnowledgeGraphPanels.ts': strip(rawPanels),
   'knowledge-graph-settings.ts': strip(rawSettingsStore),
   'knowledge-graph.ts': strip(rawApi),
 }
@@ -47,17 +53,21 @@ const view = SOURCES['KnowledgeGraphView.vue']
 /** 视图样式已外链（行数门禁）；CSS 断言一律打在 viewCss 上，并靠「view 真的 src 外链了它」防脱钩 */
 const viewCss = SOURCES['knowledge-graph-view.css']
 const page = SOURCES['KnowledgeGraphPage.vue']
-/** 球面视图（Canvas 伪 3D）：不进「五份源码」的全量扫（GPU 禁令下它用 canvas 是合法特例），
- * 单独挂变量只做导航/提示相关断言 */
-const sphere = strip(rawSphere)
-/** 径向树视图 + 其纯几何核心：同球面处理，单独挂变量做契约断言 */
+/** 星图视图：纯 SVG，与平面视图同进全量扫；样式同样外链，断言打在 starCss 上 */
+const star = SOURCES['KnowledgeStarGraph.vue']
+const starCss = SOURCES['knowledge-star-graph.css']
+/** 径向树视图 + 其纯几何核心：单独挂变量做契约断言 */
 const radial = strip(rawRadial)
 const radialCore = strip(rawRadialCore)
+/** 星图（旋转球面）的纯几何核心：与径向树 core 同分工，契约断言单独挂变量 */
+const starCore = strip(rawStarCore)
 const panel = SOURCES['KnowledgeEntityPanel.vue']
 const docPanel = SOURCES['KnowledgeDocPanel.vue']
 const settingsPanel = SOURCES['KnowledgeGraphSettings.vue']
 const contextMenu = SOURCES['KgNodeContextMenu.vue']
 const composable = SOURCES['useKnowledgeGraph.ts']
+/** 面板 / 右键菜单接线：平面与星图共用的一份，面板语义断言打在它上面 */
+const panels = SOURCES['useKnowledgeGraphPanels.ts']
 const settingsStore = SOURCES['knowledge-graph-settings.ts']
 const api = SOURCES['knowledge-graph.ts']
 /** 拆出的两个模块：规模闸（limits）与按角色并集的拉取器（fetchers） */
@@ -120,6 +130,11 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(view).toMatch(/<line\b/)
     expect(view).toMatch(/<circle\b/)
     expect(view).toMatch(/<text\b/)
+    // 星图是纯 SVG 星球（旋转投影画在 path/line/circle/text 上，canvas 已退役）
+    expect(star).toMatch(/<svg\b/)
+    expect(star).toMatch(/<line\b/)
+    expect(star).toMatch(/<circle\b/)
+    expect(star).toMatch(/<text\b/)
   })
 
   it('实体详情是居中弹窗：Teleport + Transition + 对话框语义 + Esc + 焦点环形 + 卸载清理', () => {
@@ -151,8 +166,9 @@ describe('知识图谱渲染层的形状守卫', () => {
         expect(inner, `${file} 的文字按钮「${text}」里带了图标`).not.toMatch(/<svg\b|<img\b|<i\b/)
       }
     }
-    // 关闭按钮用文字 ×，且纯图标控件的语义标签不能省
-    expect(panel).toMatch(/class="kep-close"[^>]*title="关闭"[^>]*aria-label="关闭"/)
+    // 关闭按钮用文字 ×，且纯图标控件的语义标签不能省。
+    // 2026-12-10 起本地 kep-close 已收敛为全局 .modal-close（DESIGN.md 组件约定）。
+    expect(panel).toMatch(/class="modal-close"[^>]*title="关闭"[^>]*aria-label="关闭"/)
   })
 
   it('迭代循环用 rAF 驱动、收敛即停，卸载时必须取消', () => {
@@ -369,15 +385,15 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(page).toMatch(/e\.key === 'Enter'/)
     // composable 提供 locateNode：居中该节点并按类型走选中路径
     expect(composable).toContain('function locateNode')
-    // 球面模式下导航有源且有定位：数据/计数读 activeRef（两个视图 expose 同名同型），
-    // 定位走 sphereRef.focusNode（转到面向相机一侧，不 selectNode —— 选中会补邻居重排球面）
+    // 星图模式下导航有源且有定位：数据/计数读 activeRef（三个视图 expose 同名同型），
+    // 定位走 starRef.focusNode（视口居中 + hover 高亮，不 selectNode —— 选中会补邻居重算簇布局）
     expect(page).toMatch(/const activeRef = computed/)
     expect(page).toMatch(/activeRef\.value\?\.nodeDirectory/)
-    expect(page).toMatch(/viewMode\.value === 'sphere'\) sphereRef\.value\?\.focusNode\(id\)/)
-    expect(sphere).toMatch(/function focusNode/)
-    expect(sphere).toMatch(/nodeDirectory, graphCounts, matchCount, focusNode,/)
+    expect(page).toMatch(/viewMode\.value === 'star'\) starRef\.value\?\.focusNode\(id\)/)
+    expect(star).toMatch(/function focusNode/)
+    expect(star).toMatch(/nodeDirectory, graphCounts, matchCount, focusNode,/)
     // focusNode 本体不许碰 selectNode（点击选中是合法的，导航定位不许洗牌）
-    const focusBody = sphere.match(/function focusNode\([\s\S]*?\n\}/)?.[0] ?? ''
+    const focusBody = star.match(/function focusNode\([\s\S]*?\n\}/)?.[0] ?? ''
     expect(focusBody.length, 'focusNode 函数体没读到').toBeGreaterThan(0)
     expect(focusBody).not.toContain('selectNode')
   })
@@ -387,7 +403,7 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(page).toContain('KnowledgeRadialTree')
     expect(page).toMatch(/viewMode\.value === 'radial'\) radialRef\.value\?\.focusNode\(id\)/)
     expect(page).toMatch(/else radialRef\.value\?\.resetView\(\)/)
-    // 几何在纯函数核心（与球面 core 同分工）：组件不自己算力，核心不许有随机性
+    // 几何在纯函数核心（与星图 core 同分工）：组件不自己算力，核心不许有随机性
     expect(radial).toMatch(/layoutRadialTree\(/)
     expect(radialCore).toMatch(/export function layoutRadialTree/)
     expect(radialCore).not.toMatch(/Math\.random/)
@@ -401,6 +417,61 @@ describe('知识图谱渲染层的形状守卫', () => {
     // 筛选复用 composable 的 matchedIds，不在组件里重写匹配判据
     expect(radial).toMatch(/matchedIds\.value/)
     expect(radial).not.toMatch(/filterText\.trim\(\)/)
+  })
+
+  it('星图视图：SVG 手写旋转星球，按文件夹分「大陆」，自转悬停即停', () => {
+    // 页头档位：星图独立一档且是默认（球面以星图档复活，页头仍不出现 sphere 字样）
+    expect(page).toContain('KnowledgeStarGraph')
+    expect(page).toMatch(/<option value="star">星图<\/option>/)
+    expect(page).toMatch(/viewMode = ref<'flat' \| 'star' \| 'radial'>\('star'\)/)
+    expect(page).not.toMatch(/sphere|Sphere/)
+    // 簇键：文件夹节点归自己，笔记归所属文件夹，实体跟第一个提及它的笔记走
+    expect(star).toContain('layoutStarGlobe(')
+    expect(star).toMatch(/map\.set\(d\.id, d\.folder_id \|\| ''\)/)
+    // 星图不跑力导向：物理循环的结果一帧也用不上，却会每帧换新数组把整张图拖进重渲
+    expect(star).toMatch(/useKnowledgeGraph\(\{ physics: false \}\)/)
+    // 自转是 rAF 驱动的常速增量，卸载必须取消；尊重系统减少动态与全局动效开关
+    expect(star).toMatch(/requestAnimationFrame\(loop\)/)
+    expect(star).toMatch(/cancelAnimationFrame\(rafId\)/)
+    expect(star).toMatch(/prefers-reduced-motion/)
+    const loopBody = star.match(/function loop\([\s\S]*?\n\}/)?.[0] ?? ''
+    expect(loopBody, 'loop 函数体没读到').toContain('pointerInside.value')
+    expect(loopBody).toContain('dragging.value')
+    // 拖拽即转球：球面上没有钉点，旧版拖拽钉点的状态不许残留
+    expect(star).not.toMatch(/pinned/)
+    // 星球感的三件 SVG 件：轮廓圆 + 经纬参照线 + 背面减淡
+    expect(star).toMatch(/<circle class="kgs-globe"/)
+    expect(star).toMatch(/<path v-for="g in rings"/)
+    expect(starCss).toMatch(/\.kgs-globe\s*\{[^}]*stroke:\s*color-mix/)
+    expect(starCss).toMatch(/\.kgs-ring\s*\{[^}]*fill:\s*none/)
+    expect(starCss).toMatch(/\.kgs-node\.is-back\s*\{[^}]*opacity: 0\.35/)
+    expect(starCss).toMatch(/\.kgs-edge\.is-back\s*\{[^}]*opacity: 0\.1/)
+    // 画家算法：节点按深度降序绘制（远先近后）；标签只贴正面半球
+    expect(star).toMatch(/b\.depth - a\.depth/)
+    expect(star).toMatch(/const front = p\.z <= 0/)
+    // 球面几何在纯函数核心（与径向树 core 同分工）：组件不自己算力，核心不许有随机性
+    expect(starCore).toMatch(/export function layoutStarGlobe/)
+    expect(starCore).not.toMatch(/Math\.random/)
+    // 外圈按类型着色 + 统一青色内芯，没有光晕层
+    expect(starCss).toMatch(/\.kgs-body\s*\{[^}]*stroke:\s*var\(--kg-role\)/)
+    expect(starCss).toMatch(/\.kgs-core\s*\{[^}]*fill:\s*var\(--accent-cyan\)/)
+    expect(star).not.toMatch(/kgs-halo/)
+    // 标签与节点同色（混主色保 4.5:1 对比度），关键节点垫描边胶囊
+    expect(starCss).toMatch(/\.kgs-node text\s*\{[^}]*fill:\s*color-mix\(in srgb, var\(--kg-role\) 75%, var\(--text-primary\)\)/)
+    expect(starCss).toMatch(/\.kgs-pill\s*\{[^}]*fill:\s*var\(--bg-elevated\)/)
+    expect(star).toMatch(/<rect\b/)
+    // 四种线型与平面视图逐条对齐
+    expect(starCss).toMatch(/\.kgs-edge\.is-cooc\s*\{[^}]*stroke-dasharray:\s*5 4/)
+    expect(starCss).toMatch(/\.kgs-edge\.is-mention\s*\{[^}]*stroke-dasharray:\s*2 4/)
+    expect(starCss).toMatch(/\.kgs-edge\.is-contain\s*\{[^}]*color-mix/)
+    expect(star).toContain('共现 ')
+    expect(star).toMatch(/\? '提及' : ''/)
+    expect(star).toContain('shared_names')
+    // 筛选降透明不删节点，与平面视图同档
+    expect(starCss).toMatch(/\.kgs-node\.is-filtered\s*\{[^}]*opacity: 0\.18/)
+    expect(star).toMatch(/!matched\.has\(e\.source\) && !matched\.has\(e\.target\)/)
+    // 左下角提示小字的口径对星图同样适用：不许带提示区
+    expect(star).not.toMatch(/kgs-hints|kgs-legend/)
   })
 
   it('右键节点菜单：按类型分档、动作全走既有 API，盖住弹窗用 --z-menu-top', () => {
@@ -419,9 +490,9 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(contextMenu).toContain('筛选此文件夹的笔记')
     expect(contextMenu).toContain('清除筛选')
     expect(contextMenu).toContain('查看实体详情')
-    // 筛选条件写入 settings 的机器格式；名称筛选直接填节点名
-    expect(view).toMatch(/settings\.filterText = `folder:\$\{folderId\}`/)
-    expect(view).toMatch(/settings\.filterText = text/)
+    // 筛选条件写入 settings 的机器格式；名称筛选直接填节点名（接线在共用的 panels 里）
+    expect(panels).toMatch(/settings\.filterText = `folder:\$\{folderId\}`/)
+    expect(panels).toMatch(/settings\.filterText = text/)
     // Esc / 点外部都要能关
     expect(contextMenu).toContain("e.key !== 'Escape'")
     expect(contextMenu).toContain('onPointerDown')
@@ -433,11 +504,19 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(docPanel).toContain("emit('navigate-doc', d.id)")
     expect(docPanel).toContain('该文件夹暂无可见笔记')
     expect(docPanel).toMatch(/<footer v-if="!isFolder" class="kdp-foot">/)
-    // 视图推导从属清单，导航复用 locateNode（居中 + 选中）
-    expect(view).toMatch(/const selectedFolder = computed/)
+    // 视图推导从属清单（共用 panels），导航复用 locateNode（居中 + 选中）
+    expect(panels).toMatch(/const selectedFolder = computed/)
     expect(view).toMatch(/@navigate-doc="locateNode"/)
     // 清单数据来自前端从属边表，不发请求
-    expect(view).toMatch(/for \(const c of containById\.value\.values\(\)\)/)
+    expect(panels).toMatch(/for \(const c of containById\.value\.values\(\)\)/)
+    // 星图视图的面板与右键菜单语义必须与平面视图一模一样：两个视图都从同一份接线取
+    expect(star).toContain('useKnowledgeGraphPanels')
+    expect(star).toMatch(/v-if="!selectedDoc && !selectedFolder && selectedEntity"/)
+    expect(star).toMatch(/v-if="selectedDoc"/)
+    expect(star).toMatch(/v-else-if="selectedFolder"/)
+    expect(star).toMatch(/:folder="selectedFolder"/)
+    expect(star).toMatch(/@contextmenu\.prevent\.stop="onNodeContextMenu\(\$event, n\)"/)
+    expect(star).toMatch(/@expand="expandSelectedDoc"/)
   })
 
   it('播放布局动画：一次性入场演出，只动 opacity 且被全局动效开关兜底', () => {

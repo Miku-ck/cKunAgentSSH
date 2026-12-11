@@ -69,7 +69,7 @@
       <div ref="connRef" class="conn-dialog" role="dialog" aria-modal="true" aria-label="选择 SSH 连接" tabindex="-1">
         <div class="conn-dialog-header">
           <span>选择 SSH 连接</span>
-          <button class="conn-close" title="关闭" aria-label="关闭" @click="showConnPicker = false">×</button>
+          <button class="modal-close" title="关闭" aria-label="关闭" @click="showConnPicker = false">×</button>
         </div>
         <div class="conn-list">
           <div v-if="sshStore.connections.length === 0" class="conn-empty">
@@ -975,11 +975,6 @@ async function onChmodApply(mode: number): Promise<void> {
   border-bottom: 1px solid var(--divider-primary);
   font-size: 1rem; font-weight: 500; color: var(--text-primary);
 }
-.conn-close {
-  background: transparent; border: none; color: var(--text-tertiary);
-  font-size: 1.5385rem; cursor: pointer; padding: 0; line-height: var(--line-height-none);
-}
-.conn-close:hover { color: var(--text-primary); }
 .conn-list { padding: var(--spacing-6); overflow-y: auto; }
 .conn-empty {
   padding: var(--spacing-24) var(--spacing-16); display: flex; flex-direction: column; align-items: center; gap: var(--spacing-12);
@@ -1060,4 +1055,7 @@ async function onChmodApply(mode: number): Promise<void> {
   display: flex; justify-content: flex-end;
   gap: var(--spacing-8); margin-top: var(--spacing-16);
 }
+
+/* 全局 .modal-close 的组件内定位覆写（几何与悬停以 button.css 为准） */
+.modal-close { padding: 0; }
 </style>

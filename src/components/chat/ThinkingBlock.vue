@@ -69,7 +69,6 @@ watch(initialOpen, (v) => { open.value = v })
 .reasoning-arrow {
   transition: transform 0.15s;
   flex-shrink: 0;
-  opacity: 0.5;
 }
 
 .reasoning-arrow.open {

@@ -29,6 +29,7 @@ const INTEGRATED = [
   'views/ssh/DashboardView.vue',
   'components/ssh/git/GitReposPanel.vue',
   'components/ssh/SftpView.vue',
+  'components/ssh/SftpPane.vue',
   'components/ssh/SftpFileEditor.vue',
   'components/home/HomeHistoryDialog.vue',
   'components/home/TaskStructureDialog.vue',

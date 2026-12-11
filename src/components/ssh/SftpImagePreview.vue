@@ -5,7 +5,7 @@
         <div class="imgp-head">
           <span class="imgp-title" :title="path">{{ name }}</span>
           <span v-if="sizeText" class="imgp-size">{{ sizeText }}</span>
-          <button class="imgp-close" aria-label="关闭" @click="close">×</button>
+          <button class="modal-close" aria-label="关闭" @click="close">×</button>
         </div>
         <div class="imgp-body">
           <div v-if="loading" class="imgp-status">
@@ -138,13 +138,7 @@ function close(): void {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   flex: 1; min-width: 0;
 }
-.imgp-size { font-size: 0.9231rem; opacity: 0.66; font-variant-numeric: tabular-nums; }
-.imgp-close {
-  border: none; background: transparent; color: var(--text-primary);
-  font-size: 1.5385rem; line-height: var(--line-height-none); cursor: pointer;
-  width: 26px; height: 26px; border-radius: var(--radius-sm);
-}
-.imgp-close:hover { background: var(--bg-input); }
+.imgp-size { font-size: 0.9231rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .imgp-body {
   flex: 1; min-height: 240px;
   overflow: auto;
@@ -153,7 +147,7 @@ function close(): void {
   background: var(--bg-input);
   padding: var(--spacing-16);
 }
-.imgp-status { font-size: 1rem; opacity: 0.8; display: flex; align-items: center; gap: var(--spacing-8); }
+.imgp-status { font-size: 1rem; color: var(--text-secondary); display: flex; align-items: center; gap: var(--spacing-8); }
 .imgp-error { color: var(--danger-text); }
 .imgp-spin { animation: imgp-rot 0.9s linear infinite; }
 @keyframes imgp-rot { to { transform: rotate(360deg); } }

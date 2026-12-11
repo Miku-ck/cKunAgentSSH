@@ -333,7 +333,7 @@ async function onDelete(expert: Expert) {
 .ex-field { display: flex; flex-direction: column; gap: var(--spacing-4); }
 .ex-field > span { color: var(--text-secondary); }
 .ex-field small { color: var(--text-tertiary); }
-.ex-err { margin: 0; font-size: 0.8846rem; line-height: var(--line-height-normal); color: var(--status-error-text); }
+.ex-err { margin: 0; font-size: 0.8462rem; line-height: var(--line-height-normal); color: var(--status-error-text); }
 .ex-field input,
 .ex-field textarea,
 .ex-field select {

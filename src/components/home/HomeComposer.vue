@@ -1576,7 +1576,7 @@ onMounted(() => {
   overflow-y: hidden;
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 1.1538rem;
+  font-size: 1.0769rem;
   line-height: var(--hcc-lh);
   caret-color: var(--accent-primary);
 }
@@ -1624,7 +1624,7 @@ onMounted(() => {
   color: var(--text-primary);
   font-weight: 500;
 }
-.hcc-suggest-accept:hover { background: color-mix(in srgb, var(--accent-primary) 12%, transparent) }
+.hcc-suggest-accept:hover { background: color-mix(in srgb, var(--accent-primary) 16%, transparent) }
 .hcc-suggest-ignore {
   border: 0;
   background: transparent;
@@ -1672,7 +1672,7 @@ onMounted(() => {
 .hcc-btn:disabled { opacity: .5; cursor: default }
 .hcc-btn.empty b { color: var(--accent-orange) }
 /* ＋ 是底栏唯一的上下文入口（故事 5），做成方角小方块让它一眼是"加"而不是一个词 */
-.hcc-btn.plus { width: 26px; padding: 0; justify-content: center; font-size: 1.1538rem }
+.hcc-btn.plus { width: 26px; padding: 0; justify-content: center; font-size: 1.0769rem }
 /* 输入区第一行 chips：flex 左侧元素、textarea 占右侧（真同排）；ico/✕ 同 13×13 槽位
    防晃；只字色无底色（--accent-text 随设置强调色，variables.test.ts 认可通路）。 */
 .hcc-inputrow { display: flex; align-items: flex-start; gap: var(--spacing-8) }
@@ -1724,7 +1724,7 @@ onMounted(() => {
   display: block;
 }
 .hcc-att-icon {
-  font-size: 1.5385rem;
+  font-size: var(--font-size-metric);
   line-height: var(--line-height-none);
 }
 .hcc-att-name {
@@ -1967,6 +1967,7 @@ onMounted(() => {
 }
 /* 聚焦只把图标提亮一级：底线与列表分隔线（.hcc-rule）同色，始终是一条淡线。
    旧版给底线上了 accent alpha，绿色强调色下就成了"中间的绿线"（用户 2026-11-29 反馈）。 */
+/* 聚焦保持淡色下划线：用户 2026-11-29 明确「中间的绿线不要」，不随全站搜索框的强调色口径 */
 .casc-search:focus-within {
   border-bottom-color: var(--border-subtle);
   color: var(--text-secondary);
@@ -2035,7 +2036,9 @@ onMounted(() => {
 .hcc-sep {
   padding: 7px var(--spacing-8) 3px;
   font-size: 0.7692rem;
-  letter-spacing: .08em;
+  /* 小号分组标签的字距只读 --letter-spacing-label（0.5px）：原先写 .08em 是旧的四种
+     记法之一（0.3/0.4/0.5/0.8px），随标签档统一收口到唯一档。 */
+  letter-spacing: var(--letter-spacing-label);
   color: var(--text-tertiary);
 }
 /* 折叠标题仍是"分组小字"这套语言，只补交互件该有的三件事：撑满一行、hover 有反馈、

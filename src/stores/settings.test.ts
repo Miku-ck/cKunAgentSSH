@@ -539,6 +539,20 @@ describe('settings 脏 localStorage 校验（全键）', () => {
     expect(s.settings.appearance.terminal.backgroundOpacity).toBe(92)
   })
 
+  it('终端字色：默认标准方案 #e6edf3，非法值回落该默认，合法 hex 原样保留', async () => {
+    const s = await storeWithSaved({})
+    expect(s.settings.appearance.terminal.foregroundColor).toBe('#e6edf3')
+    // 非 6 位 hex 过不了 asHexColor，否则 <input type="color"> 会直接显示黑
+    const dirty = await storeWithSaved({
+      appearance: { terminal: { foregroundColor: 'red' } },
+    })
+    expect(dirty.settings.appearance.terminal.foregroundColor).toBe('#e6edf3')
+    const ok = await storeWithSaved({
+      appearance: { terminal: { foregroundColor: '#AbCdEf' } },
+    })
+    expect(ok.settings.appearance.terminal.foregroundColor).toBe('#AbCdEf')
+  })
+
   it('联合类型数值键（messageFontSize）只认面板真有的档位，区间内非档位值同样回落', async () => {
     // 类型是 12|13|14|15，用「区间夹紧 + as 断言」放行 13.5 就是把类型谎写进运行时：
     // 面板 select 里没有这一项，徽标显示空白、字号却真的生效了。

@@ -176,6 +176,23 @@
   border-radius: var(--radius-sm);
 }
 
+/* ── 胶囊操作键：页面头部工具条档（AuditView 事件流「导出日志 / 归档清理」）──
+   全圆头、透明底、仅描边与字色表达语义；高度随文字行高、字号锁 0.8462rem，
+   不跟随底座的 xl 断点放大（断点名单已用 :not(.btn-pill) 排除）。 */
+.btn-pill {
+  height: auto;
+  gap: var(--spacing-4);
+  padding: var(--spacing-2) var(--spacing-10);
+  font-size: 0.8462rem;
+  border-radius: var(--radius-xl);
+  border-color: var(--border-default);
+  background: none;
+}
+.btn-pill.btn-danger {
+  color: var(--accent-red);
+  border-color: var(--accent-red);
+}
+
 /* ── 断点按钮尺寸（规范 7.1/7.2）──
    高度由 spec-tokens.css 的 --control-h 断点档统一给（lg 及以下 28px / xl 32px），
    这里不再重定义高度，只保留**字号与横向内边距**的断点差 —— 那两项规范没写，
@@ -183,12 +200,12 @@
    默认即紧凑档（xl 以下生效），≥1920 用 min-width 覆盖放大 —— 原先 1919/1920
    双向 @media 是同一规则写两遍，合并后只有一处覆盖逻辑，断点边界也不会在
    1920 临界点出现双向叠加的歧义。 */
-.btn:not(.btn-sm):not(.btn-xs) {
+.btn:not(.btn-sm):not(.btn-xs):not(.btn-pill) {
   padding: 0 var(--spacing);
   font-size: 1rem;
 }
 @media (min-width: 1920px) {
-  .btn:not(.btn-sm):not(.btn-xs) {
+  .btn:not(.btn-sm):not(.btn-xs):not(.btn-pill) {
     padding: 0 var(--padding);
     font-size: 1.0769rem;
   }
@@ -283,6 +300,21 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
+
+/* ── 按下反馈（:active）─────────────────────────────────────────────────
+   原先只有 .btn 有 :active，seg/row/icon/pane/modal-close 按下零反馈；
+   .btn-pill 悬停也零反馈。两档语言与 hover 一致：带底控件再抬一档
+   （45% → 70% 同公式），透明底控件用 --bg-active。 */
+.seg-btn:active,
+.row-btn:active {
+  background: color-mix(in srgb, var(--bg-elevated-solid) 70%, var(--bg-input));
+}
+.icon-btn:active,
+.pane-btn:active,
+.modal-close:active {
+  background: var(--bg-active);
+}
+.btn-pill:hover { background: var(--bg-hover); }
 
 /* ── 行内胶囊操作键（连接卡 / 网关卡的操作列）────────────────────────────
    ConnectionRow 与 GatewayRow 各存一份，除 GatewayRow 多出 danger/warn/

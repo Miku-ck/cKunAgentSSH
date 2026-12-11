@@ -117,7 +117,6 @@
               <svg v-if="item.ai" class="ai-flag" viewBox="0 0 16 16" aria-label="AI 参与整理">
                 <path d="M8 3.5 9.1 6.4 12 7.5 9.1 8.6 8 11.5 6.9 8.6 4 7.5 6.9 6.4z" />
               </svg>
-              <span class="card-count">{{ item.count }}</span>
             </button>
           </li>
           <li v-if="!itemsOf(folder.id).length" class="folder-empty">空文件夹，把笔记拖进来</li>
@@ -158,7 +157,6 @@
           <svg v-if="item.ai" class="ai-flag" viewBox="0 0 16 16" aria-label="AI 参与整理">
             <path d="M8 3.5 9.1 6.4 12 7.5 9.1 8.6 8 11.5 6.9 8.6 4 7.5 6.9 6.4z" />
           </svg>
-          <span class="card-count">{{ item.count }}</span>
         </button>
       </li>
 
@@ -205,7 +203,6 @@ interface CardItem {
   id: string
   kind: ItemKind
   title: string
-  count: number
   ai: boolean
   folderId: string | null
 }
@@ -240,7 +237,6 @@ const items = computed<CardItem[]>(() => {
     id: d.id,
     kind: 'doc' as const,
     title: d.title || '未命名文档',
-    count: d.chunk_count,
     ai: d.source_type === 'session',
     folderId: org.docFolders[d.id] ?? null,
   }))
@@ -506,7 +502,8 @@ async function onMenuPick(action: DocMenuAction): Promise<void> {
   border-radius: var(--radius-pill);
   transition: border-color var(--transition-fast);
 }
-.kbd-search-wrap:focus-within { border-color: var(--kbd-accent); }
+/* 搜索框聚焦统一 --accent-primary（--kbd-accent 留给笺纸内部的身份表达） */
+.kbd-search-wrap:focus-within { border-color: var(--accent-primary); }
 .kbd-search-wrap .search-ic {
   flex: none;
   width: 0.875rem;
@@ -538,7 +535,11 @@ async function onMenuPick(action: DocMenuAction): Promise<void> {
   font-family: var(--font-sans);
   font-size: 0.9231rem;
 }
-.kbd-search:focus-visible { outline: none; }
+/* 无边框透明搜索框：Tab 到的焦点提示走内圈（小控件容得下，书写面不适用） */
+.kbd-search:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--kb-zhu) 45%, transparent);
+}
 .kbd-search::placeholder { color: var(--text-tertiary); }
 
 .cards {
@@ -704,12 +705,6 @@ async function onMenuPick(action: DocMenuAction): Promise<void> {
   stroke-width: 1.2;
   stroke-linejoin: round;
 }
-.card .card-count {
-  flex: none;
-  font-size: 0.7692rem;
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
 .card:hover { background: var(--kbd-tint-hover); }
 .card[aria-current='true'] { background: var(--kbd-tint-sel); }
 .card[aria-current='true'] .card-title { font-weight: 600; }
@@ -747,5 +742,9 @@ async function onMenuPick(action: DocMenuAction): Promise<void> {
   font-family: var(--font-sans);
   font-size: 0.9231rem;
 }
-.rename-input:focus-visible { outline: none; }
+/* 常驻 --kbd-accent 边框已表“编辑中”，聚焦另给一圈柔光，避免 Tab 到时零反馈 */
+.rename-input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kbd-accent) 25%, transparent);
+}
 </style>

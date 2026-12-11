@@ -18,7 +18,7 @@
           <button v-if="clearableCount > 0" class="btn" @click="clearCompleted">
             清除已结束
           </button>
-          <button class="tc-close" aria-label="关闭" @click="emit('close')">×</button>
+          <button class="modal-close" aria-label="关闭" @click="emit('close')">×</button>
         </div>
 
         <!-- 筛选 -->
@@ -33,7 +33,7 @@
             {{ tab.label }}<span class="n" :class="{ bad: tab.key === 'error' && stats.error > 0 }">{{ tabCount(tab.key) }}</span>
           </button>
           <div class="tc-tabs-spacer" />
-          <input v-model.trim="filter" class="tc-search" placeholder="筛选文件名 / 路径" />
+          <input v-model="filter" class="tc-search" placeholder="筛选文件名 / 路径" />
         </div>
 
         <!-- 表头 -->
@@ -329,12 +329,6 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
 }
 .tc-title { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
 .tc-head-spacer { flex: 1; }
-.tc-close {
-  width: 24px; height: 24px; padding: 0; line-height: var(--line-height-none);
-  background: transparent; border: none; color: var(--text-tertiary);
-  font-size: 1.3846rem; cursor: pointer; border-radius: var(--radius-sm);
-}
-.tc-close:hover { background: var(--bg-hover); color: var(--text-primary); }
 
 /* 筛选 */
 .tc-tabs {
@@ -379,10 +373,12 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
 }
 .th { cursor: pointer; display: flex; align-items: center; gap: 3px; user-select: none; }
 .th:hover { color: var(--text-secondary); }
-.th.sorted { color: var(--accent-text); }
+/* 排序列只把文字提到 primary，不叠强调色：与 SFTP 列表 .col-sortable.sorted 及
+   RemoteManager 的既有裁决一致（表头里只有一列彩色时，扫读会被那一列抢走） */
+.th.sorted { color: var(--text-primary); }
 .th.r { justify-content: flex-end; }
 .th.c { justify-content: center; }
-.th-arrow { width: 10px; height: 10px; }
+.th-arrow { width: 10px; height: 10px; flex: none; }
 
 .tc-body { flex: 1; overflow-y: auto; padding: var(--spacing-4) 0 var(--spacing-6); }
 .tc-body::-webkit-scrollbar { width: 6px; }
@@ -410,7 +406,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
 .tc-foot b { color: var(--text-secondary); font-weight: 600; }
 .conc { display: flex; align-items: center; gap: var(--spacing-6); }
 .conc-btn { width: var(--control-h-xs); height: var(--control-h-xs); padding: 0; line-height: var(--line-height-none); border: 1px solid var(--border-default); background: var(--bg-input); color: var(--text-secondary); border-radius: var(--radius-sm); cursor: pointer; font-size: 0.8462rem; font-family: inherit; }
-.conc-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-input)); color: var(--accent-text); border-color: var(--accent-primary); }
+.conc-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-input)); color: var(--accent-text); border-color: var(--accent-primary); }
 .conc-btn:disabled { opacity: .45; cursor: not-allowed; }
 .conc-val { color: var(--text-primary); min-width: 10px; text-align: center; }
 
@@ -426,4 +422,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
   border-radius: var(--radius-sm);
 }
 .ctx-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+/* 全局 .modal-close 的组件内定位覆写（几何与悬停以 button.css 为准） */
+.modal-close { padding: 0; }
 </style>

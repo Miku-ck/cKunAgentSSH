@@ -40,6 +40,7 @@ _TABLES: tuple[tuple[str, str], ...] = (
             visibility      TEXT DEFAULT 'global',
             author_role_id  TEXT,
             created_by      TEXT DEFAULT 'user',
+            summary         TEXT DEFAULT '',
             created_at      TEXT DEFAULT (datetime('now')),
             updated_at      TEXT DEFAULT (datetime('now'))
         )
@@ -329,6 +330,16 @@ def init_knowledge_schema(conn) -> None:
             # 缺表只让 kb 侧调用方各自降级，不影响会话 / Agent / cKunBot。
             logger.error("知识库表 %s 建表失败: %s", name, e)
             continue
+    # 旧库补列：CREATE TABLE IF NOT EXISTS 不会给已存在的表加新列，
+    # kb_documents.summary（写作页头部的文档摘要）是后加的，升级上来的库必须 ALTER，
+    # 否则详情 SELECT * 取到 NULL、保存报 no such column。幂等：列在则跳过。
+    try:
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(kb_documents)")}
+        if cols and "summary" not in cols:
+            conn.execute("ALTER TABLE kb_documents ADD COLUMN summary TEXT NOT NULL DEFAULT ''")
+    except sqlite3.Error as e:
+        logger.error("kb_documents 补 summary 列失败: %s", e)
+
     for name, ddl in _INDEXES:
         try:
             conn.execute(ddl)

@@ -4,7 +4,7 @@
       <div ref="dialogRef" class="nc-dialog" role="dialog" aria-modal="true" aria-label="新增连接" tabindex="-1">
         <div class="nc-head">
           <h2>新增连接</h2>
-          <button class="nc-x" aria-label="关闭" @click="requestClose">✕</button>
+          <button class="modal-close nc-x" aria-label="关闭" @click="requestClose">✕</button>
         </div>
         <div class="nc-tabs" role="tablist" aria-label="连接类型">
           <button
@@ -128,23 +128,14 @@ onUnmounted(() => {
 }
 
 .nc-head h2 {
-  font-size: 1.1538rem;
+  font-size: 1.0769rem;
   font-weight: 600;
   color: var(--text-primary);
 }
 
+/* 纯布局别名：几何全部来自全局 .modal-close（与 .dp-close/.dk-close 同口径） */
 .nc-x {
   margin-left: auto;
-  border: none;
-  background: none;
-  color: var(--text-secondary);
-  font-size: 1.3077rem;
-  line-height: var(--line-height-none);
-  cursor: pointer;
-}
-
-.nc-x:hover {
-  color: var(--text-primary);
 }
 
 .nc-tabs {

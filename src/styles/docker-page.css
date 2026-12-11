@@ -25,10 +25,13 @@
 .docker-view .icon-btn.stop:hover { color: var(--status-warn-text); }
 .docker-view .icon-btn.act-save:hover { color: var(--accent-text); }
 /* 行内操作图标 hover 语义色：全部走随主题 token（启停=success/warn，删除=error，exec/restart=accent） */
-.docker-view .c-acts { display: flex; align-items: center; gap: var(--spacing-2); }
+.docker-view .c-acts { display: flex; align-items: center; justify-content: center; gap: var(--spacing-2); }
 .docker-view .c-acts .act-exec:hover { color: var(--accent-text); }
 .docker-view .c-acts .act-restart:hover { color: var(--accent-cyan); }
 .docker-view .c-acts .act-del:hover { color: var(--status-error-text); }
+
+/* 操作列口径：数据单元格 .c-acts 居中，表头同列 .acts-col 也必须居中，否则表头贴左、内容居中 */
+.docker-view th.acts-col { text-align: center; }
 
 .docker-view .spin { animation: dk-rot .8s linear infinite; }
 @keyframes dk-rot { to { transform: rotate(360deg); } }

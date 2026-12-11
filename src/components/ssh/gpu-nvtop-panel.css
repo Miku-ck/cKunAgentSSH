@@ -1,7 +1,7 @@
 /* 复刻 nvtop 终端屏：mono 字体、绿/橙/红分色。
-   调色板集中此处，随主题切换：所有背景/前景/边框颜色直接引用 variables.css 中的
-   项目设计令牌（--bg-base / --text-primary 等），换主题即换皮，无需逐个组件重写。
-   终端专属的──名字绿、品牌绿、网格透明度等写死值仍保留在下方。 */
+   调色板集中此处，随主题切换：所有背景/前景/边框/语义色直接引用 variables.css 中的
+   项目设计令牌（--bg-base / --text-primary / --accent-green 等），换主题即换皮，
+   组件内不再写任何裸色值或按主题分支的覆写。 */
 .nvtop {
   --nv-bg: var(--bg-base);
   --nv-bg-bar: var(--bg-elevated);
@@ -12,15 +12,15 @@
   --nv-ink: var(--text-primary);
   --nv-dim: var(--text-secondary);
   --nv-mute: var(--text-tertiary);
-  /* 终端专属色：nvtop 风格刷绿的卡名/芯片。深色下浅绿读性好；浅色主题下自动饱和加深 */
-  --nv-name: #9ccc65;
+  /* 语义色同全仓成功绿令牌；网格线用正文色派生，深浅主题自动适配 */
+  --nv-name: var(--accent-green);
   --nv-brand: var(--accent-green);
   /* 三档取色转发到共享的 --metric-* 令牌，与仪表盘指标卡/磁盘条同源 */
   --nv-cool: var(--metric-cool);
   --nv-warm: var(--metric-warm);
   --nv-hot: var(--metric-hot);
   --nv-blank: var(--bg-input);
-  --nv-grid: rgba(255, 255, 255, 0.09);
+  --nv-grid: color-mix(in srgb, var(--text-primary) 9%, transparent);
 
   font-family: var(--font-mono);
   font-size: 0.8462rem;
@@ -349,6 +349,7 @@
 .nv-noproc {
   color: var(--nv-dim);
   padding: var(--spacing-4) var(--spacing-6);
+  text-align: center;
 }
 
 /* ── 窄窗口（规范档 ≤992）：系统区固定列收窄，图区优先保留 ── */

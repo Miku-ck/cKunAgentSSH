@@ -90,6 +90,6 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 .connection-group { display: flex; flex-direction: column; gap: var(--spacing-10); }
 .group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); }
 .group-head h3 { margin: 0; font-family: var(--font-spec); font-size: 1.2308rem; }
-.empty-hint { margin: 0; color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1.0769rem; line-height: var(--line-height-loose); }
+.empty-hint { margin: 0; color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1.0769rem; line-height: var(--line-height-loose); text-align: center; }
 .page-error { margin: 0; color: var(--danger-text); font-family: var(--font-spec); font-size: 1.0769rem; }
 </style>

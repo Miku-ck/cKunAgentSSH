@@ -717,7 +717,7 @@ onUnmounted(() => { stopRemotePolling(); store.stopGenerating(); clearStaging() 
 /* 窄屏抽屉开关：默认不渲染（宽屏侧栏常驻），≤700px 才由媒体查询放出 */
 .sidebar-toggle { display: none; }
 /* 品牌名读 --page-title-size：variables.css 里它是「版面」令牌（主题不得覆盖），全站页面标题都收敛到它，bot 的 22px 是漏迁移的那一个。 */
-h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spacing: -.5px; } .bot-tabs { display: flex; gap: var(--spacing-2); padding: 3px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-input); }
+h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spacing: -0.5px; } .bot-tabs { display: flex; gap: var(--spacing-2); padding: 3px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-input); }
 .bot-tabs button { border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); padding: var(--spacing-6) var(--padding); font-size: inherit; cursor: pointer; transition: color var(--transition-fast), background var(--transition-fast); }
 .bot-tabs button:hover { color: var(--text-primary); }
 .bot-tabs button.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: var(--shadow-sm); }
@@ -747,7 +747,7 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .conversation-main.conv-single { flex-direction: row; align-items: center; gap: var(--spacing-6); }
 /* 侧栏会话的对方头像：只显示自定义上传图，没设就留空 —— 圆裁、不暴露真实资料、不自造图案。 */
 .conv-peer-avatar { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; }
-.sidebar-empty, .sidebar-error { margin: var(--spacing-4) 0 0; padding: 0 var(--spacing-12); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; line-height: var(--line-height-relaxed); }
+.sidebar-empty, .sidebar-error { margin: var(--spacing-4) 0 0; padding: 0 var(--spacing-12); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; line-height: var(--line-height-relaxed); text-align: center; }
 .sidebar-error { color: var(--danger-text); }
 .icon-button { flex: 0 0 auto; border: 0; background: transparent; color: var(--text-tertiary); cursor: pointer; padding: 5px var(--spacing-8); font-family: var(--font-spec); font-size: 1.3077rem; opacity: 0; transition: opacity var(--transition-fast), color var(--transition-fast); } .conversation:hover .icon-button, .conversation:focus-within .icon-button { opacity: 1; } .icon-button:hover { color: var(--danger-text); }
 @media (hover: none) { .icon-button { opacity: 1; } }
@@ -755,7 +755,7 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .chat-main > * { position: relative; }
 /* 标题栏与消息区、输入框共用同一个 760px 居中公式：三者必须对齐成同一列，否则宽屏下标题靠左 24px、气泡靠左 100px，视觉上是错位的。 */
 .chat-titlebar { display: flex; align-items: center; gap: var(--spacing-10); padding: var(--spacing-12) max(var(--spacing-24), calc((100% - 760px) / 2)) var(--spacing-8); }
-.chat-titlebar .persona-avatar { width: 32px; height: 32px; flex: 0 0 32px; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-spec); font-size: 1.1538rem; }
+.chat-titlebar .persona-avatar { width: 32px; height: 32px; flex: 0 0 32px; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-spec); font-size: 1.0769rem; }
 .chat-titlebar div { display: flex; flex-direction: column; gap: var(--spacing-2); } .chat-titlebar strong { font-family: var(--font-spec); font-size: 1rem; } .chat-titlebar small { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
 /* 关系徽标：阶段 + 到下一阶段的进度条。它存在的意义是让「越聊越熟」可见，
    所以进度条必须窄而低对比，不能抢走对话本身的注意力。 */
@@ -764,7 +764,7 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .relation-bar { width: 34px; height: 3px; flex: 0 0 34px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent-primary) 20%, transparent); overflow: hidden; }
 .relation-bar b { display: block; height: 100%; background: var(--accent-primary); transition: width .3s ease; }
 .bot-messages { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: var(--spacing-10) max(var(--spacing-24), calc((100% - 760px) / 2)) var(--spacing-8); }
-.chat-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-secondary); } .chat-empty h2 { color: var(--text-primary); font-family: var(--font-spec); font-size: 1.5385rem; } .chat-empty p { margin-top: var(--spacing-8); font-family: var(--font-spec); font-size: 1rem; } .chat-empty .btn { margin-top: var(--spacing-16); }
+.chat-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-secondary); } .chat-empty h2 { color: var(--text-primary); font-family: var(--font-spec); font-size: var(--font-size-metric); } .chat-empty p { margin-top: var(--spacing-8); font-family: var(--font-spec); font-size: 1rem; } .chat-empty .btn { margin-top: var(--spacing-16); }
 /* 基准取自 QQ 记录那套气泡：人格说的话用强调色（那才是你在读的内容），人说的话走中性卡片。
    尾巴朝自己这侧：bot 在左收左下、人在右收右下。 */
 .greeting { align-self: flex-start; max-width: 82%; margin-bottom: var(--spacing-16); padding: var(--spacing-12) var(--spacing-14); border: 1px solid color-mix(in srgb, var(--accent-primary) 24%, transparent); border-radius: var(--bubble-radius) var(--bubble-radius) var(--bubble-radius) var(--radius-sm); background: color-mix(in srgb, var(--accent-primary) 12%, transparent); box-shadow: none; color: var(--text-secondary); line-height: var(--line-height-loose); white-space: pre-wrap; }
@@ -793,7 +793,7 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 /* 弹窗内容：BaseModal 的 body 已给 padding 与纵向间距，这里只管控件自身。
    显示名走 AvatarPicker 的 #fields 插槽，与头像同一栏，不再另起一行。 */
 .display-field { display: flex; flex-direction: column; gap: var(--spacing-6); color: var(--text-secondary); font-family: var(--font-spec); font-size: 1.0769rem; }
-.display-field input { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-base); color: var(--text-primary); height: var(--control-h); padding: 0 var(--padding); font-family: var(--font-spec); font-size: 1.0769rem; }
+.display-field input { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text-primary); height: var(--control-h); padding: 0 var(--padding); font-family: var(--font-spec); font-size: 1.0769rem; }
 .display-field input:focus { border-color: var(--accent-primary); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 16%, transparent); }
 .form-error { color: var(--danger-text); font-family: var(--font-spec); font-size: 1rem; }
 /* 重置是整表单级的动作，和取消/保存同一层；margin-right:auto 把它推到左端 */
@@ -832,7 +832,7 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .probe-note { max-width: 760px; line-height: var(--line-height-relaxed); overflow-wrap: anywhere; }
 .chat-composer { position: relative; display: flex; align-items: center; gap: var(--spacing-8); margin: 0 max(var(--spacing-24), calc((100% - 760px) / 2)) var(--spacing-20); padding: var(--spacing-6) var(--spacing-6) var(--spacing-6) var(--spacing-16); border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: var(--bg-elevated); box-shadow: var(--shadow-lg); transition: border-color var(--transition-fast), box-shadow var(--transition-fast); }
 .chat-composer:focus-within { border-color: var(--accent-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 16%, transparent), var(--shadow-lg); }
-.composer-input { flex: 1; min-width: 0; display: block; max-height: 32vh; overflow-y: auto; border: 0; outline: 0; resize: none; background: transparent; color: var(--text-primary); padding: var(--spacing-8) 0; font-family: var(--font-spec); font-size: 1.1538rem; line-height: var(--line-height-relaxed); caret-color: var(--accent-primary); }
+.composer-input { flex: 1; min-width: 0; display: block; max-height: 32vh; overflow-y: auto; border: 0; outline: 0; resize: none; background: transparent; color: var(--text-primary); padding: var(--spacing-8) 0; font-family: var(--font-spec); font-size: 1.0769rem; line-height: var(--line-height-relaxed); caret-color: var(--accent-primary); }
 .composer-input.with-count { padding-bottom: var(--spacing-20); }
 .composer-input::placeholder { color: var(--text-tertiary); }
 .composer-count { position: absolute; left: var(--spacing-16); bottom: var(--spacing-4); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -847,7 +847,7 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 /* persona-page 是 flex column：网格与标题都不许被纵向压缩，否则长列表塌高 */
 .section-heading, .persona-grid { flex: 0 0 auto; }
 .persona-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--spacing-16); } .persona-card { display: flex; flex-direction: column; padding: var(--padding); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-elevated); }
-.persona-card-head { display: flex; align-items: center; gap: var(--spacing-12); } .persona-large-avatar { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-spec); font-size: 2.4615rem; } .persona-card-head h3 { margin-bottom: var(--spacing-4); font-family: var(--font-spec); font-size: 1.2308rem; } .persona-card-head div span { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
+.persona-card-head { display: flex; align-items: center; gap: var(--spacing-12); } .persona-large-avatar { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-spec); font-size: var(--font-size-avatar-lg); } .persona-card-head h3 { margin-bottom: var(--spacing-4); font-family: var(--font-spec); font-size: 1.2308rem; } .persona-card-head div span { color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; }
 /* 默认人格：列表置顶、渠道迁移兜底、不可删除。标记跟名字同一行，不另起一个信息块。 */
 .default-chip { margin-left: var(--spacing-6); padding: 1px 7px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent-primary) 12%, transparent); color: var(--accent-text); font-family: var(--font-spec); font-size: 0.9231rem; font-weight: 500; vertical-align: 3px; white-space: nowrap; }
 /* 卡片定高：性格截两行、开场白一行占位 —— 长文案不撑爆网格，卡片高度不随内容漂 */

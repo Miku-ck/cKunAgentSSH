@@ -121,7 +121,7 @@ async function batch(kind: 'approve' | 'deny') {
   align-items: center;
   gap: 7px;
   padding: 0 var(--spacing-2);
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
 }
 
 .ad-dot {
@@ -148,13 +148,13 @@ async function batch(kind: 'approve' | 'deny') {
   border-radius: var(--radius-sm);
   background: var(--bg-input);
   color: var(--text-primary);
-  font-size: 0.8846rem;
+  font-size: 0.8462rem;
   white-space: nowrap;
   cursor: pointer;
   transition: background var(--transition-fast);
 }
 .ad-b:hover:not(:disabled) { background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)) }
-.ad-b:disabled { opacity: 0.5; cursor: default }
+.ad-b:disabled { opacity: .45; cursor: default }
 
 /* 多张卡时只让卡区滚动：头部计数与批量按钮必须一直看得见。
    每张卡自身也限同高并内滚正文（见 ApprovalCard / DeliveryCard 的 scoped 样式），

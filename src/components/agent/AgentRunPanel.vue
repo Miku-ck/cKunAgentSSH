@@ -166,7 +166,7 @@ const latestHelp = computed(() =>
   display: flex;
   align-items: flex-start;
   gap: 7px;
-  font-size: 0.9615rem;
+  font-size: 0.9231rem;
   color: var(--status-warn-text);
   background: var(--status-warn-bg);
   padding: var(--spacing-8) var(--spacing-12);
@@ -201,7 +201,7 @@ const latestHelp = computed(() =>
 }
 .ap-help-suggestion {
   font-size: 0.8462rem;
-  opacity: 0.85;
+  color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -215,7 +215,7 @@ const latestHelp = computed(() =>
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 0.9615rem;
+  font-size: 0.9231rem;
   color: var(--status-error-text);
   background: var(--status-error-bg);
   padding: 9px var(--spacing-12);

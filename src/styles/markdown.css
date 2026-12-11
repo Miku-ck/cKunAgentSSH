@@ -47,7 +47,8 @@
 
 .markdown-body .code-copy-btn {
   border: none;
-  background: transparent;
+  /* 渲染的是文字「复制」，属统一带底对象：给控件皮底，不靠透明底 + hover 补 */
+  background: var(--bg-input);
   color: var(--text-secondary);
   font-size: 0.8462rem;
   cursor: pointer;
