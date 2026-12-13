@@ -12,6 +12,9 @@ import rawViewCss from './knowledge-graph-view.css?raw'
 import rawPage from './KnowledgeGraphPage.vue?raw'
 import rawStar from './KnowledgeStarGraph.vue?raw'
 import rawStarCss from './knowledge-star-graph.css?raw'
+import rawConcentric from './KnowledgeConcentric.vue?raw'
+import rawConcentricCss from './knowledge-concentric.css?raw'
+import rawConcentricCore from '../../utils/knowledge-concentric-core.ts?raw'
 import rawRadial from './KnowledgeRadialTree.vue?raw'
 import rawRadialCore from '../../utils/knowledge-radial-core.ts?raw'
 import rawStarCore from '../../utils/knowledge-star-core.ts?raw'
@@ -25,6 +28,7 @@ import rawComposable from '../../composables/useKnowledgeGraph.ts?raw'
 import rawPanels from '../../composables/useKnowledgeGraphPanels.ts?raw'
 import rawLimits from '../../composables/knowledge-graph/limits.ts?raw'
 import rawFetchers from '../../composables/knowledge-graph/fetchers.ts?raw'
+import rawEmptyCopy from '../../composables/knowledge-graph/empty-copy.ts?raw'
 import rawSettingsStore from '../../stores/knowledge-graph-settings.ts?raw'
 import rawApi from '../../api/knowledge-graph.ts?raw'
 
@@ -40,6 +44,8 @@ const SOURCES: Record<string, string> = {
   'KnowledgeGraphPage.vue': strip(rawPage),
   'KnowledgeStarGraph.vue': strip(rawStar),
   'knowledge-star-graph.css': strip(rawStarCss),
+  'KnowledgeConcentric.vue': strip(rawConcentric),
+  'knowledge-concentric.css': strip(rawConcentricCss),
   'KnowledgeEntityPanel.vue': strip(rawPanel),
   'KnowledgeDocPanel.vue': strip(rawDocPanel),
   'KnowledgeGraphSettings.vue': strip(rawSettings),
@@ -59,6 +65,10 @@ const starCss = SOURCES['knowledge-star-graph.css']
 /** 径向树视图 + 其纯几何核心：单独挂变量做契约断言 */
 const radial = strip(rawRadial)
 const radialCore = strip(rawRadialCore)
+/** 同心圆：层级组收尾档，与径向树同分工（几何入纯函数核心，组件只画） */
+const concentric = strip(rawConcentric)
+const concentricCss = SOURCES['knowledge-concentric.css']
+const concentricCore = strip(rawConcentricCore)
 /** 星图（旋转球面）的纯几何核心：与径向树 core 同分工，契约断言单独挂变量 */
 const starCore = strip(rawStarCore)
 const panel = SOURCES['KnowledgeEntityPanel.vue']
@@ -79,7 +89,7 @@ const RGB = /\brgba?\s*\(/
 
 
 describe('知识图谱渲染层的形状守卫', () => {
-  it('五份源码都真读到了（?raw 拿到空串时下面每条断言都会变成假的绿）', () => {
+  it('每份源码都真读到了（?raw 拿到空串时下面每条断言都会变成假的绿）', () => {
     for (const [file, src] of Object.entries(SOURCES)) {
       expect(src.length, `${file} 读到了空串`).toBeGreaterThan(300)
     }
@@ -385,11 +395,12 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(page).toMatch(/e\.key === 'Enter'/)
     // composable 提供 locateNode：居中该节点并按类型走选中路径
     expect(composable).toContain('function locateNode')
-    // 星图模式下导航有源且有定位：数据/计数读 activeRef（三个视图 expose 同名同型），
-    // 定位走 starRef.focusNode（视口居中 + hover 高亮，不 selectNode —— 选中会补邻居重算簇布局）
+    // 非平面视图下导航有源且有定位：数据/计数读 activeRef（各视图 expose 同名同型），
+    // 定位统一走 svgViewRef.focusNode（四档同型：选中 + 视口居中）；平面仍走 graphRef.locateNode
     expect(page).toMatch(/const activeRef = computed/)
     expect(page).toMatch(/activeRef\.value\?\.nodeDirectory/)
-    expect(page).toMatch(/viewMode\.value === 'star'\) starRef\.value\?\.focusNode\(id\)/)
+    expect(page).toMatch(/else svgViewRef\.value\?\.focusNode\(id\)/)
+    expect(page).toMatch(/const svgViewRef = computed/)
     expect(star).toMatch(/function focusNode/)
     expect(star).toMatch(/nodeDirectory, graphCounts, matchCount, focusNode,/)
     // focusNode 本体不许碰 selectNode（点击选中是合法的，导航定位不许洗牌）
@@ -398,11 +409,11 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(focusBody).not.toContain('selectNode')
   })
 
-  it('径向树视图：第三种模式，页头契约与另两视图同型', () => {
-    // 页头有第三个档位，radialRef 参与 activeRef 分支与导航定位分支
+  it('径向树视图：层级组第一档，页头契约与另几视图同型', () => {
+    // 页头档位由 VIEWS 表驱动；radialRef 经 svgViewRef 参与导航定位与复位分支
     expect(page).toContain('KnowledgeRadialTree')
-    expect(page).toMatch(/viewMode\.value === 'radial'\) radialRef\.value\?\.focusNode\(id\)/)
-    expect(page).toMatch(/else radialRef\.value\?\.resetView\(\)/)
+    expect(page).toMatch(/viewMode\.value === 'radial' \? radialRef\.value/)
+    expect(page).toMatch(/else svgViewRef\.value\?\.resetView\(\)/)
     // 几何在纯函数核心（与星图 core 同分工）：组件不自己算力，核心不许有随机性
     expect(radial).toMatch(/layoutRadialTree\(/)
     expect(radialCore).toMatch(/export function layoutRadialTree/)
@@ -419,11 +430,42 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(radial).not.toMatch(/filterText\.trim\(\)/)
   })
 
+  it('同心圆：层级组收尾档，几何入纯函数核心且只画 SVG', () => {
+    // 页头档位表：档位与分组由 VIEWS 驱动（网络 / 层级），加档只动 VIEWS
+    expect(page).toContain("id: 'concentric'")
+    expect(page).toMatch(/const viewGroups = computed/)
+    expect(page).toMatch(/<optgroup v-for="g in viewGroups"/)
+    // 下拉值过白名单再落 ref：select 给的是字符串，不裸收
+    expect(page).toMatch(/const VIEW_IDS = new Set<string>/)
+    // 挂载分支与 activeRef / svgViewRef 都把这一档接进去
+    expect(page).toMatch(/<KnowledgeConcentric v-else-if="viewMode === 'concentric'"/)
+    expect(page).toMatch(/viewMode\.value === 'concentric' \? concentricRef\.value/)
+    // 几何在纯函数核心（与 radial/star core 同分工）：组件不自己算力，核心不许有随机性
+    expect(concentric).toMatch(/layoutConcentric\(/)
+    expect(concentricCore).toMatch(/export function layoutConcentric/)
+    expect(concentricCore).not.toMatch(/Math\.random/)
+    // 组件 expose 同名同型：导航/计数/复位/定位对各视图无差别可用
+    expect(concentric).toMatch(/nodeDirectory, graphCounts, matchCount, focusNode,/)
+    // 只画 SVG：GPU 全禁（背景令牌名 --canvas-bg 除外）；样式外链，断言打在 CSS 上
+    expect(concentric.toLowerCase()).not.toMatch(/canvas(?!-bg)|webgl/)
+    expect(concentric).toMatch(/<line\b/)
+    expect(concentric).toMatch(/<circle\b/)
+    expect(concentric).toMatch(/<text\b/)
+    expect(concentric).toMatch(/<style scoped src="\.\/knowledge-concentric\.css"><\/style>/)
+    // 角色色走 variables.css 的外提别名（各视图共用一份口径），不在组件里各抄一遍
+    expect(concentricCss).toMatch(/\.kgc-node\.is-root\s*\{[^}]*--kgc-role:\s*var\(--kg-role-root\)/)
+    expect(concentricCss).toMatch(/\.kgc-node\.is-folder\s*\{[^}]*--kgc-role:\s*var\(--kg-role-folder\)/)
+    expect(concentricCss).toMatch(/\.kgc-node\.is-doc\s*\{[^}]*--kgc-role:\s*var\(--kg-role-doc\)/)
+    // 筛选复用 composable 的 matchedIds，不在组件里重写匹配判据
+    expect(concentric).toMatch(/matchedIds\.value/)
+    expect(concentric).not.toMatch(/filterText\.trim\(\)/)
+  })
+
   it('星图视图：SVG 手写旋转星球，按文件夹分「大陆」，自转悬停即停', () => {
-    // 页头档位：星图独立一档且是默认（球面以星图档复活，页头仍不出现 sphere 字样）
+    // 页头档位：星图独立一档且是默认；选项由 VIEWS 表 v-for 产出（分组 optgroup）
     expect(page).toContain('KnowledgeStarGraph')
-    expect(page).toMatch(/<option value="star">星图<\/option>/)
-    expect(page).toMatch(/viewMode = ref<'flat' \| 'star' \| 'radial'>\('star'\)/)
+    expect(page).toMatch(/<option v-for="v in g\.views"[^>]*:value="v\.id"[^>]*>\{\{ v\.label \}\}<\/option>/)
+    expect(page).toMatch(/viewMode = ref<ViewMode>\('star'\)/)
     expect(page).not.toMatch(/sphere|Sphere/)
     // 簇键：文件夹节点归自己，笔记归所属文件夹，实体跟第一个提及它的笔记走
     expect(star).toContain('layoutStarGlobe(')
@@ -559,5 +601,27 @@ describe('知识图谱渲染层的形状守卫', () => {
     expect(composable).toContain('const connectedIds = shallowRef')
     expect(composable).toContain('function setLayout')
     expect(composable).not.toContain('connectedIdsOf')
+  })
+
+  it('空态两级 / 切档过渡 / hover 反馈：美化收口不许塌回单行灰字', () => {
+    // 文案单点维护：四档共用一份空态文案，漏改一档就会文案漂移
+    expect(rawEmptyCopy.length, 'empty-copy.ts 读到了空串').toBeGreaterThan(50)
+    expect(rawEmptyCopy).toContain('KG_EMPTY_TITLE')
+    expect(rawEmptyCopy).toContain('KG_EMPTY_LOADING')
+    expect(rawEmptyCopy).toContain('KG_EMPTY_SUB')
+    for (const src of [view, star, radial, concentric]) {
+      expect(src, '视图没有消费 empty-copy').toContain('knowledge-graph/empty-copy')
+      expect(src).toMatch(/-empty-title/)
+      expect(src).toMatch(/-empty-sub/)
+    }
+    // 切档一次性淡入：挂载区带 key，动画重放不依赖组件内部状态
+    expect(page).toMatch(/class="kgp-view" :key="viewMode"/)
+    expect(page).toMatch(/@keyframes kgp-view-in/)
+    // 平面 hover 与其余三档对齐：光晕抬起 + 主球填实，不放大（放大是选中专属）
+    expect(view).toMatch(/n\.id === hoverId\.value \? 'is-hover'/)
+    expect(viewCss).toMatch(/\.kgv-node\.is-hover \.kgv-halo/)
+    expect(viewCss).toMatch(/\.kgv-node\.is-hover \.kgv-body/)
+    // 命中列表键盘走查位置：2px 主色强调脊
+    expect(page).toMatch(/box-shadow: inset 2px 0 0 var\(--accent-primary\)/)
   })
 })

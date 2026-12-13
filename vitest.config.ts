@@ -48,6 +48,9 @@ export default defineConfig({
         /knowledge-graph-view\.css/,
         // 星图视图样式同理：外圈/内芯/胶囊/四种线型的断言打在它上，不放行就是空模块恒真
         /knowledge-star-graph\.css/,
+        // 层级组收尾档（同心圆）：角色色别名的断言打在它上，
+        // 且这份 CSS 进 KnowledgeGraph.guards.test.ts 的全量扫对象，漏放行 = 对空模块恒真
+        /knowledge-concentric\.css/,
         // 稿纸书写面样式：--kb-row 的真实消费方在它里面；不放行的话「每条令牌都有
         // 消费方」这条守卫对它是空模块恒真，画布下线后就直接报错
         /knowledge-blocks\.css/,

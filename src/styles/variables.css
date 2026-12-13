@@ -125,6 +125,14 @@
   --kb-teng: #A78BFA;
   --kb-row: 34px;                /* 稿纸横格行高：正文行高锁死在这条线上 */
 
+  /* 知识图谱的角色色（保留视图共用的一套语义映射）
+     三档 = 虚根 / 文件夹 / 笔记。原先只有径向树在组件里写这三行私有映射，
+     做成纯别名后由消费方共享；各主题经 --accent-primary / --kb-zhu /
+     --accent-cyan 自动换档。消费方：径向树 + 同心圆。 */
+  --kg-role-root: var(--accent-primary);
+  --kg-role-folder: var(--kb-zhu);
+  --kg-role-doc: var(--accent-cyan);
+
   /* 圆角：xs→xl 是同一根刻度（2/4/6/8/10），pill 是「完全圆头」的语义档 */
   --radius-xs: 2px;
   --radius-sm: 4px;

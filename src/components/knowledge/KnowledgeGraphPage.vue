@@ -50,12 +50,12 @@
           </div>
         </div>
         <span class="kgp-sep" aria-hidden="true"></span>
-        <!-- 视图模式：平面（SVG 力导向）/ 星图（按文件夹分簇）/ 径向树（层级）三选一挂载。
+        <!-- 视图模式：档位由 VIEWS 表驱动（分组 = optgroup），加档只动那张表。
              默认星图——进图谱第一眼就是「哪个文件夹有多少笔记」 -->
         <select :value="viewMode" class="kgp-mode" aria-label="视图模式" @change="onModeChange">
-          <option value="flat">平面</option>
-          <option value="star">星图</option>
-          <option value="radial">径向树</option>
+          <optgroup v-for="g in viewGroups" :key="g.name" :label="g.name">
+            <option v-for="v in g.views" :key="v.id" :value="v.id">{{ v.label }}</option>
+          </optgroup>
         </select>
         <span class="kgp-sep" aria-hidden="true"></span>
         <!-- 显示设置 = 纯图标按钮，压轴放最右：与「设置」语义的通用位置一致，也不挤占画布控件 -->
@@ -83,9 +83,13 @@
       />
     </header>
 
-    <KnowledgeGraphView v-if="viewMode === 'flat'" ref="graphRef" />
-    <KnowledgeStarGraph v-else-if="viewMode === 'star'" ref="starRef" />
-    <KnowledgeRadialTree v-else ref="radialRef" />
+    <!-- 挂载区带 key：切档时整棵视图树重建，.kgp-view 的一次性淡入随之重放 -->
+    <div class="kgp-view" :key="viewMode">
+      <KnowledgeGraphView v-if="viewMode === 'flat'" ref="graphRef" />
+      <KnowledgeStarGraph v-else-if="viewMode === 'star'" ref="starRef" />
+      <KnowledgeRadialTree v-else-if="viewMode === 'radial'" ref="radialRef" />
+      <KnowledgeConcentric v-else-if="viewMode === 'concentric'" ref="concentricRef" />
+    </div>
   </div>
 </template>
 
@@ -108,25 +112,55 @@ import { type KgNodeDirItem } from '../../composables/useKnowledgeGraph'
 import KnowledgeGraphView from './KnowledgeGraphView.vue'
 import KnowledgeStarGraph from './KnowledgeStarGraph.vue'
 import KnowledgeRadialTree from './KnowledgeRadialTree.vue'
+import KnowledgeConcentric from './KnowledgeConcentric.vue'
 import KnowledgeGraphSettings from './KnowledgeGraphSettings.vue'
 
 /** 命中列表 DOM 行数闸：画布上限 600，全部平铺既慢也翻不到底 */
 const MAX_HIT_ITEMS = 600
+
+/** 视图档位表：**加一档只动这里**（外加一个组件 ref 与一段挂载分支）。
+ *  group = 下拉里的 optgroup 分组；数组顺序 = 下拉里看到的顺序 */
+const VIEWS = [
+  { id: 'flat', label: '平面', group: '网络' },
+  { id: 'star', label: '星图', group: '网络' },
+  { id: 'radial', label: '径向树', group: '层级' },
+  { id: 'concentric', label: '同心圆', group: '层级' },
+] as const
+type ViewMode = (typeof VIEWS)[number]['id']
 
 const store = useKnowledgeStore()
 const settings = useKnowledgeGraphSettingsStore()
 const graphRef = ref<InstanceType<typeof KnowledgeGraphView> | null>(null)
 const starRef = ref<InstanceType<typeof KnowledgeStarGraph> | null>(null)
 const radialRef = ref<InstanceType<typeof KnowledgeRadialTree> | null>(null)
-/** 视图模式：平面（SVG 力导向）/ 星图（按文件夹分簇）/ 径向树（层级）三选一，切换即换挂载组件。
+const concentricRef = ref<InstanceType<typeof KnowledgeConcentric> | null>(null)
+/** 视图模式：档位见 VIEWS，切换即换挂载组件。
  * 默认星图：一簇一个文件夹，结构一眼可读，作为第一眼的默认视图 */
-const viewMode = ref<'flat' | 'star' | 'radial'>('star')
-/** 当前模式的画布控制源：nodeDirectory / graphCounts / matchCount 三个视图
- * expose 同名同型，导航与计数读它 —— 每种模式下导航都有数据源 */
+const viewMode = ref<ViewMode>('star')
+/** 下拉分组：按 VIEWS 顺序把连续同 group 的档位并成一个 optgroup */
+const viewGroups = computed(() => {
+  const groups: { name: string; views: (typeof VIEWS)[number][] }[] = []
+  for (const v of VIEWS) {
+    const last = groups[groups.length - 1]
+    if (last && last.name === v.group) last.views.push(v)
+    else groups.push({ name: v.group, views: [v] })
+  }
+  return groups
+})
+/** 当前模式的画布控制源：各视图 expose 同名同型（nodeDirectory / graphCounts /
+ * matchCount），导航与计数读它 —— 每种模式下导航都有数据源 */
 const activeRef = computed(() =>
   viewMode.value === 'flat' ? graphRef.value
     : viewMode.value === 'star' ? starRef.value
-      : radialRef.value)
+      : viewMode.value === 'radial' ? radialRef.value
+        : concentricRef.value)
+/** 非平面视图的句柄：这三档 expose 完全同型（focusNode + resetView），
+ *  定位与复位共用；平面走 fitView / locateNode，不进这张表 */
+const svgViewRef = computed(() =>
+  viewMode.value === 'star' ? starRef.value
+    : viewMode.value === 'radial' ? radialRef.value
+      : viewMode.value === 'concentric' ? concentricRef.value
+        : null)
 
 const settingsOpen = ref(false)
 const listOpen = ref(false)
@@ -259,24 +293,23 @@ function onFilterKeydown(e: KeyboardEvent) {
 }
 
 /** 图谱节点导航：定位到目标节点，不选中弹卡（选中是点画布节点才有的动作）。
- * 平面 = 视口居中；星图 = 视口居中并高亮；径向树 = 选中分支 + 节点居中。 */
+ * 平面 = 视口居中（locateNode）；其余三档 = 选中 + 节点居中（focusNode）。 */
 function locate(id: string) {
-  if (viewMode.value === 'star') starRef.value?.focusNode(id)
-  else if (viewMode.value === 'radial') radialRef.value?.focusNode(id)
-  else graphRef.value?.locateNode(id, false)
+  if (viewMode.value === 'flat') graphRef.value?.locateNode(id, false)
+  else svgViewRef.value?.focusNode(id)
 }
 
 /** 模式下拉改值：select 给的是字符串，过一遍白名单再落 ref（不裸收） */
+const VIEW_IDS = new Set<string>(VIEWS.map(v => v.id))
 function onModeChange(e: Event): void {
   const v = (e.target as HTMLSelectElement).value
-  if (v === 'flat' || v === 'star' || v === 'radial') viewMode.value = v
+  if (VIEW_IDS.has(v)) viewMode.value = v as ViewMode
 }
 
-/** 适应画布：平面 = fitView 收拢全图；星图/径向树 = resetView 复位视口与选中 */
+/** 适应画布：平面 = fitView 收拢全图；其余三档 = resetView 复位视口与选中 */
 function fitOrReset() {
   if (viewMode.value === 'flat') graphRef.value?.fitView()
-  else if (viewMode.value === 'star') starRef.value?.resetView()
-  else radialRef.value?.resetView()
+  else svgViewRef.value?.resetView()
 }
 
 /** 重新加载：两个视图都 expose 了 reload，统一入口省得模板里写分支 */
@@ -370,6 +403,19 @@ onUnmounted(() => {
   font-size: 1.0769rem;
   font-weight: 600;
   color: var(--text-primary);
+}
+
+/* 视图挂载区：把 flex 高度传给当前档位组件；切档重建时一次性淡入（全局动画开关兜底） */
+@keyframes kgp-view-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.kgp-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  animation: kgp-view-in var(--transition-fast) ease-out;
 }
 
 .kgp-count {
@@ -474,6 +520,11 @@ onUnmounted(() => {
 .kgp-hit.is-active,
 .kgp-hit:hover {
   background: var(--bg-hover);
+}
+
+/* 键盘 ↑↓ 走查的当前位置：2px 主色强调脊（DESIGN.md 强调脊统一 2px），只给 is-active */
+.kgp-hit.is-active {
+  box-shadow: inset 2px 0 0 var(--accent-primary);
 }
 
 .kgp-hit-dot {

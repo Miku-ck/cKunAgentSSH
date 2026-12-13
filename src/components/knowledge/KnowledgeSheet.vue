@@ -1,41 +1,36 @@
 <template>
   <article class="sheet" aria-label="笔记">
-    <aside id="kb-outline" v-show="!outlineCollapsed" class="outline" aria-label="小节大纲" @scroll="closeTip">
+    <div class="outline-col">
       <button
-        v-for="item in visibleOutline"
-        :key="`${item.flat}-${item.text}`"
         type="button"
-        class="outline-item"
-        :class="[`lv${item.depth}`, { on: item.flat === outlineActive }]"
-        @click="jumpTo(item.flat)"
-        @mouseenter="onItemEnter($event, item)"
-        @mouseleave="closeTip"
-      >
-        <span
-          v-if="item.hasChildren"
-          class="fold"
-          role="button"
-          tabindex="-1"
-          :aria-label="item.collapsed ? '展开小节' : '折叠小节'"
-          :aria-expanded="!item.collapsed"
-          @click.stop="toggleFold(item.flat)"
-        >{{ item.collapsed ? '▸' : '▾' }}</span>
-        <span v-else class="fold fold-leaf" aria-hidden="true"></span>
-        <span class="outline-body">
-          <span class="outline-text">{{ item.text }}</span>
-        </span>
-      </button>
-    </aside>
+        class="outline-toggle"
+        :aria-expanded="!outlineCollapsed"
+        :aria-label="outlineCollapsed ? '展开大纲' : '收起大纲'"
+        :title="outlineCollapsed ? '展开大纲' : '收起大纲'"
+        aria-controls="kb-outline"
+        @click="outlineCollapsed = !outlineCollapsed"
+      ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 17-5-5 5-5" /><path d="m18 17-5-5 5-5" /></svg></button>
+
+      <aside id="kb-outline" v-show="!outlineCollapsed" class="outline" aria-label="小节大纲">
+        <button
+          v-for="item in visibleOutline"
+          :key="`${item.flat}-${item.text}`"
+          type="button"
+          class="outline-item"
+          :class="[`lv${item.depth}`, { on: item.flat === outlineActive }]"
+          @click="jumpTo(item.flat)"
+          @mouseenter="onItemEnter($event, item)"
+          @mouseleave="closeTip"
+        >
+          <span class="outline-body">
+            <span class="outline-text">{{ item.text }}</span>
+          </span>
+        </button>
+      </aside>
+    </div>
 
     <div class="paper">
       <div class="title-row">
-        <button
-          type="button"
-          class="outline-toggle"
-          :aria-expanded="!outlineCollapsed"
-          aria-controls="kb-outline"
-          @click="outlineCollapsed = !outlineCollapsed"
-        >{{ outlineCollapsed ? '展开大纲' : '收起大纲' }}</button>
         <input
           v-model="title"
           class="doc-title"
@@ -56,18 +51,22 @@
       <div class="meta">
         <span>正文 {{ chars }} 字</span>
         <span>创建 {{ created }}</span>
+        <!-- 新笔记没有导读：不摆虚线空框，只留一个安静的添加入口 -->
+        <button v-if="!summaryVisible" type="button" class="meta-add" @click="openSummary">添加导读</button>
         <span class="status" role="status" aria-live="polite">{{ statusText }}</span>
       </div>
 
       <input
+        v-if="summaryVisible"
+        ref="summaryRef"
         v-model="summary"
         class="doc-summary"
-        :class="{ empty: !summary.trim() }"
         type="text"
         placeholder="写一句导读，打开笔记时先看到它"
         aria-label="文档摘要"
         maxlength="2000"
         @input="markDirty"
+        @blur="closeSummaryIfEmpty"
       />
 
       <p v-if="docError" class="doc-error">{{ docError }}</p>
@@ -91,8 +90,8 @@
   </article>
 
   <Teleport to="body">
-    <!-- 药丸挂 body：aside 是 overflow-y:auto 的滚动容器，绝对定位的药丸会被裁掉
-         还会撑出滚动条；fixed + getBoundingClientRect 不受容器约束 -->
+    <!-- 药丸挂 body：fixed + getBoundingClientRect 不受任何滚动容器约束，
+         列表与页面怎么滚都不会裁掉它；滚动/换窗即消失 -->
     <div v-if="tip" class="outline-tip" :style="tipPos" role="tooltip">
       <span class="tip-title">{{ tip }}</span>
       <span v-if="tipPreview" class="tip-preview">{{ tipPreview }}</span>
@@ -144,8 +143,23 @@ const focus = useKnowledgeGraphFocusStore()
 const { confirm } = useConfirm()
 
 const editorRef = ref<InstanceType<typeof KnowledgeBlocks> | null>(null)
+const summaryRef = ref<HTMLInputElement | null>(null)
 const title = ref('')
 const content = ref('')
+/** 头部导读摘要：单行纯文本，与标题/正文同一条自动保存链路。
+ *  新笔记没有导读：输入框平时不出现，只留 meta 里的「添加导读」入口；
+ *  点开后失焦仍为空就再收起来（不留虚线空框占位）。 */
+const summaryOpen = ref(false)
+const summaryVisible = computed(() => !!summary.value.trim() || summaryOpen.value)
+
+function openSummary(): void {
+  summaryOpen.value = true
+  nextTick(() => summaryRef.value?.focus())
+}
+
+function closeSummaryIfEmpty(): void {
+  if (!summary.value.trim()) summaryOpen.value = false
+}
 /** 头部导读摘要：单行纯文本，与标题/正文同一条自动保存链路 */
 const summary = ref('')
 /** 只在切文档时喂给编辑器的种子（之后编辑器是事实源，避免回灌重绘丢光标） */
@@ -234,64 +248,26 @@ window.addEventListener('resize', closeTip)
 
 /** 大纲整栏折叠（宽屏手动态；窄屏由断点直接隐藏） */
 const outlineCollapsed = ref(false)
-/** 已折叠的小节（key = 扁平小节序号）；编辑时内容变化序号会漂，漂掉就当作展开 */
-const folded = ref(new Set<number>())
-
-function toggleFold(flat: number): void {
-  const next = new Set(folded.value)
-  if (next.has(flat)) next.delete(flat)
-  else next.add(flat)
-  folded.value = next
-}
 
 interface KbOutlineRow {
   flat: number
   depth: number
   text: string
   preview: string
-  hasChildren: boolean
-  collapsed: boolean
 }
 
-/** 按折叠态展平：被收起的小节连同它的子节都不渲染；缩进按层级而不是原始 level */
-const visibleOutline = computed<KbOutlineRow[]>(() => {
-  const rows: KbOutlineRow[] = []
-  let hideBelow: number | null = null
-  for (let i = 0; i < outline.value.length; i += 1) {
-    const item = outline.value[i]
-    if (hideBelow !== null && item.level > hideBelow) continue
-    const next = outline.value[i + 1]
-    const hasChildren = !!next && next.level > item.level
-    const collapsed = hasChildren && folded.value.has(i)
-    rows.push({
-      flat: i,
-      depth: item.level,
-      text: item.text,
-      preview: item.preview,
-      hasChildren,
-      collapsed,
-    })
-    if (collapsed) hideBelow = item.level
-    else hideBelow = null
-  }
-  return rows
-})
+/** 展平成行：深度即层级（缩进用），不做小节折叠 */
+const visibleOutline = computed<KbOutlineRow[]>(() =>
+  outline.value.map((item, i) => ({
+    flat: i,
+    depth: item.level,
+    text: item.text,
+    preview: item.preview,
+  }))
+)
 
 function jumpTo(i: number): void {
   outlineActive.value = i
-  // 当前节若被收起，展开它的祖先让它露出来
-  const level = outline.value[i]?.level
-  if (level !== undefined) {
-    const ancestors: number[] = []
-    for (let k = i - 1; k >= 0; k -= 1) {
-      if (outline.value[k].level < level) ancestors.push(k)
-    }
-    if (ancestors.some(k => folded.value.has(k))) {
-      const next = new Set(folded.value)
-      for (const k of ancestors) next.delete(k)
-      folded.value = next
-    }
-  }
   editorRef.value?.scrollToHeading(i)
 }
 
@@ -457,7 +433,6 @@ watch(() => props.docId, async (id, oldId) => {
   }
   statusText.value = ''
   outlineActive.value = -1
-  folded.value = new Set()
   closeMore()
   if (!id) return
   await Promise.all([store.loadDoc(id), loadEntities(id)])
@@ -484,35 +459,47 @@ onUnmounted(() => {
 .sheet {
   display: flex;
   align-items: flex-start;
-  /* 整组（大纲 + 纸面）居中：宽屏上不再左贴大纲、纸面飘中间，
-     两侧留白由整组一起承担，构图才完整 */
-  justify-content: center;
+  /* 参考图布局：三栏从左到右排布（卡片盒 | 大纲 | 纸面），
+     余量留给右侧——不再把整组居中，宽屏不会在抽屉旁留出大空洞 */
+  justify-content: flex-start;
   gap: clamp(var(--spacing-16), 2.5vw, var(--spacing-32));
   padding: var(--spacing-16) var(--spacing-24) var(--spacing-32);
 }
 
-/* 折叠开关：常驻标题行左侧（不绝对定位、不压大纲内容），
-   收起后同一位置变「展开大纲」，是唯一的回开入口 */
+/* 折叠开关：左列左上角的小幽灵图标（双箭头），无文字；
+   展开时 « 、收起时 » （原地旋转 180°，状态自己说话）；
+   高度读 --control-h-sm，≤992 随整列隐去 */
 .outline-toggle {
   flex: none;
+  align-self: flex-start;
+  width: var(--control-h-sm);
   height: var(--control-h-sm);
-  padding: 0 var(--spacing-12);
-  background: var(--bg-elevated);
-  border: 1px solid color-mix(in srgb, var(--kb-zhu) 45%, transparent);
-  border-radius: var(--radius-pill);
-  color: var(--kb-zhu);
-  font-family: var(--font-sans);
-  font-size: 0.7692rem;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
   cursor: pointer;
 }
 .outline-toggle:hover {
-  background: color-mix(in srgb, var(--kb-zhu) 14%, var(--bg-elevated));
+  color: var(--kb-zhu);
+  background: color-mix(in srgb, var(--kb-zhu) 10%, transparent);
 }
 .outline-toggle:focus-visible {
   outline: none;
+  color: var(--kb-zhu);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--kb-zhu) 22%, transparent);
 }
+/* 图标 16px；收起态原地翻转成 »，配合列的消失/出现 */
+.outline-toggle svg {
+  width: 1rem;
+  height: 1rem;
+  transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.outline-toggle[aria-expanded='false'] svg { transform: rotate(180deg); }
 
 /* 文档摘要：整块笺纸的导读条，用朱丝淡染做「这是开场白」的区分，
    不给粗边、不用满底色；空值（未写）时虚线 + 浅字提示 */
@@ -529,11 +516,21 @@ onUnmounted(() => {
   line-height: var(--line-height-normal);
 }
 .doc-summary::placeholder { color: var(--text-tertiary); }
-.doc-summary.empty {
-  background: transparent;
-  border-style: dashed;
-  border-color: var(--border-default);
+/* 空态不再摆虚线框（新笔记不需要导读）：入口收敛成 meta 行里的一条文字链 */
+.meta-add {
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 0.7692rem;
   color: var(--text-tertiary);
+  cursor: pointer;
+}
+.meta-add:hover { color: var(--kb-zhu); }
+.meta-add:focus-visible {
+  outline: none;
+  border-radius: var(--radius-xs);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kb-zhu) 22%, transparent);
 }
 .doc-summary:focus-visible {
   outline: none;
@@ -541,12 +538,20 @@ onUnmounted(() => {
 }
 
 /* ── 小节大纲 ── */
-.outline {
-  flex: 0 0 13rem;
+/* 整列（顶部折叠开关 + 列表）sticky：滚正文时大纲仍在原地。
+   列宽随窗口走（14vw 夹在 10–16rem），宽屏不再是一条固定窄条；
+   列表自身不带滚动条——多出来的小节交给页面滚，项内省略、悬浮看全文 */
+.outline-col {
+  flex: none;
+  width: clamp(10rem, 14vw, 16rem);
   position: sticky;
   top: var(--spacing-8);
-  max-height: calc(100vh - 10rem);
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+}
+
+.outline {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-2);
@@ -569,21 +574,6 @@ onUnmounted(() => {
 .outline-item.on .outline-text { color: var(--kb-zhu); font-weight: 600; }
 .outline-item.lv2 { padding-left: var(--spacing-16); }
 .outline-item.lv3 { padding-left: var(--spacing-24); }
-
-.fold {
-  flex: none;
-  width: 1rem;
-  padding: 0;
-  background: transparent;
-  border: none;
-  color: var(--text-tertiary);
-  font-size: 0.7692rem;
-  line-height: var(--line-height-snug);
-  cursor: pointer;
-  text-align: center;
-}
-.fold:hover { color: var(--kb-zhu); }
-.fold-leaf { cursor: default; }
 
 .outline-body {
   flex: 1;
@@ -636,11 +626,13 @@ onUnmounted(() => {
 /* 纸面：版心放宽到 60rem（13px 基准 ≈ 780px / 60 个汉字），
    避免宽屏上笺纸被两侧留白挤成「浮在画布中间的一条」；
    ≥1440 档再放到 64rem，吃满大屏而不拉长到难读。
-   外边距交给 .sheet 的 justify-content（整组居中），这里不再 auto */
+   横向用 auto 边距：在大纲右侧的「剩余空间」里居中——
+   这样收起大纲时列表消失、列位仍在，纸面位置不跳（对齐参考图两态）。 */
 .paper {
   flex: 1;
   min-width: 0;
   max-width: 60rem;
+  margin-inline: auto;
 }
 @media (min-width: 1440px) {
   .paper { max-width: 64rem; }
@@ -758,11 +750,9 @@ onUnmounted(() => {
 .more-btn.danger:hover:not(:disabled) { color: var(--danger-text); border-color: var(--danger-text); background: color-mix(in srgb, var(--danger-text) 14%, var(--bg-input)); }
 .more-btn:disabled { opacity: .45; cursor: default; }
 
-/* 规范档 ≤992：中屏以下收起大纲，笺纸拿满宽度；
-   折叠开关只在大屏有意义（窄屏本来就无栏可收），一并隐去 */
+/* 规范档 ≤992：中屏以下收起大纲（整列带底部开关一起隐去），笺纸拿满宽度 */
 @media (max-width: 991.98px) {
-  .outline,
-  .outline-toggle { display: none; }
+  .outline-col { display: none; }
   .sheet { padding: var(--spacing-12) var(--spacing-16) var(--spacing-24); }
 }
 </style>

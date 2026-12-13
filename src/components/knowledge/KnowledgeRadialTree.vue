@@ -47,7 +47,8 @@
     </svg>
 
     <div v-if="!hasNodes" class="kgr-empty">
-      <p class="kgr-empty-text">{{ emptyText }}</p>
+      <p class="kgr-empty-title">{{ emptyTitle }}</p>
+      <p v-if="emptySub" class="kgr-empty-sub">{{ emptySub }}</p>
     </div>
   </div>
 </template>
@@ -69,6 +70,7 @@
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useKnowledgeGraph } from '../../composables/useKnowledgeGraph'
+import { KG_EMPTY_LOADING, KG_EMPTY_SUB, KG_EMPTY_TITLE } from '../../composables/knowledge-graph/empty-copy'
 import { useKnowledgeGraphSettingsStore } from '@/stores/knowledge-graph-settings'
 import { layoutRadialTree } from '@/utils/knowledge-radial-core'
 
@@ -106,11 +108,13 @@ const parentOf = computed(() => {
 
 const hasNodes = computed(() => radial.value.docCount > 0 || folderById.value.size > 0)
 
-const emptyText = computed(() => {
+const emptyTitle = computed(() => {
   if (error.value) return error.value
-  if (loading.value) return '正在加载知识图谱…'
-  return '还没有笔记'
+  if (loading.value) return KG_EMPTY_LOADING
+  return KG_EMPTY_TITLE
 })
+/** 副句只在「真空」时给行动指引；加载中 / 报错保持单行，不叠无关文案 */
+const emptySub = computed(() => (error.value || loading.value ? '' : KG_EMPTY_SUB))
 
 // ---- 选中与筛选高亮 ----
 
@@ -363,15 +367,24 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   display: flex;
+  /* column：空态主句 + 副句竖排 */
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   pointer-events: none;
 }
 
-.kgr-empty-text {
-  margin: 0;
+/* 空态两级：主句说清状态，副句给出路（文案单点维护在 empty-copy.ts） */
+.kgr-empty-title {
+  margin: 0 0 var(--spacing-4);
   font-size: 0.9231rem;
-  color: var(--text-tertiary);
+  color: var(--text-primary);
+}
+
+.kgr-empty-sub {
+  margin: 0;
+  font-size: 0.7692rem;
+  color: var(--text-secondary);
 }
 
 .kgr-edge {
@@ -393,9 +406,10 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-.kgr-node.is-root { --kgr-role: var(--accent-primary); }
-.kgr-node.is-folder { --kgr-role: var(--kb-zhu); }
-.kgr-node.is-doc { --kgr-role: var(--accent-cyan); }
+/* 角色色走 variables.css 的外提别名（各视图共用一套口径），本组件只保留局部消费名 */
+.kgr-node.is-root { --kgr-role: var(--kg-role-root); }
+.kgr-node.is-folder { --kgr-role: var(--kg-role-folder); }
+.kgr-node.is-doc { --kgr-role: var(--kg-role-doc); }
 
 .kgr-halo {
   fill: color-mix(in srgb, var(--kgr-role) 18%, transparent);

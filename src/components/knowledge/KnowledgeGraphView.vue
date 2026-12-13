@@ -60,7 +60,8 @@
         </g>
       </svg>
       <div v-else class="kgv-empty">
-        <p class="kgv-empty-text">{{ emptyText }}</p>
+        <p class="kgv-empty-title">{{ emptyTitle }}</p>
+        <p v-if="emptySub" class="kgv-empty-sub">{{ emptySub }}</p>
       </div>
     </div>
   </div>
@@ -112,6 +113,7 @@
 // 曾经浮在画布右上角，与页头叠成两排，2026-12-08 起并入页头一行。
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useKnowledgeGraph } from '../../composables/useKnowledgeGraph'
+import { KG_EMPTY_LOADING, KG_EMPTY_SUB, KG_EMPTY_TITLE } from '../../composables/knowledge-graph/empty-copy'
 import { useKnowledgeGraphPanels } from '../../composables/useKnowledgeGraphPanels'
 import { useKnowledgeGraphSettingsStore } from '@/stores/knowledge-graph-settings'
 import { KG_ENTITY_TYPES } from '@/api/knowledge-graph'
@@ -236,6 +238,7 @@ const nodeMarks = computed<NodeMark[]>(() => {
       e && e.confidence < 0.5 ? 'is-weak' : '',
       e?.status === 'rejected' ? 'is-gone' : '',
       n.id === sel ? 'is-selected' : '',
+      n.id === hoverId.value ? 'is-hover' : '',
       sel && !hl ? 'is-dim' : '',
       matched !== null && !matched.has(n.id) ? 'is-filtered' : '',
     ].filter(Boolean).join(' ')
@@ -299,11 +302,13 @@ const edgeMarks = computed<EdgeMark[]>(() => {
  * 裁剪，平移到空白处会临时裁成空集 —— 那时把 SVG 换成「还没有笔记」是谎报。 */
 const showGraph = computed(() => !error.value && visibleLayout.value.nodes.length > 0)
 
-const emptyText = computed(() => {
+const emptyTitle = computed(() => {
   if (error.value) return error.value
-  if (loading.value) return '正在加载知识图谱…'
-  return '还没有笔记'
+  if (loading.value) return KG_EMPTY_LOADING
+  return KG_EMPTY_TITLE
 })
+/** 副句只在「真空」时给行动指引；加载中 / 报错保持单行，不叠无关文案 */
+const emptySub = computed(() => (error.value || loading.value ? '' : KG_EMPTY_SUB))
 
 const viewBoxAttr = computed(() => {
   const v = viewBox.value

@@ -1,0 +1,115 @@
+/* 同心圆视图样式（外提自 KnowledgeConcentric.vue，与 knowledge-star-graph.css 同批次规范）。
+   颜色只读 variables.css 令牌；角色三档走 --kg-role-* 别名（径向树已改消费同一份口径）。 */
+
+.kgc {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  /* 与平面/径向树/星图同底：页面背景只读统一画布底令牌（DESIGN.md 背景条） */
+  background: var(--canvas-bg);
+}
+
+.kgc-svg {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.kgc-svg.is-panning {
+  cursor: grabbing;
+}
+
+.kgc-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  /* column：空态主句 + 副句竖排 */
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* 空态两级：主句说清状态，副句给出路（文案单点维护在 empty-copy.ts） */
+.kgc-empty-title {
+  margin: 0 0 var(--spacing-4);
+  font-size: 0.9231rem;
+  color: var(--text-primary);
+}
+
+.kgc-empty-sub {
+  margin: 0;
+  font-size: 0.7692rem;
+  color: var(--text-secondary);
+}
+
+.kgc-edge {
+  stroke: color-mix(in srgb, var(--text-secondary) 22%, transparent);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+/* 选中/悬停的 1 跳边：主色实线，与其他视图的 is-hl / is-path 同口径 */
+.kgc-edge.is-path {
+  stroke: var(--accent-primary);
+}
+
+.kgc-edge.is-dim {
+  opacity: 0.18;
+}
+
+.kgc-node {
+  cursor: pointer;
+}
+
+/* 角色色：虚根主色 / 文件夹朱红 / 笔记青，各视图共用 variables.css 的别名 */
+.kgc-node.is-root { --kgc-role: var(--kg-role-root); }
+.kgc-node.is-folder { --kgc-role: var(--kg-role-folder); }
+.kgc-node.is-doc { --kgc-role: var(--kg-role-doc); }
+
+.kgc-halo {
+  fill: color-mix(in srgb, var(--kgc-role) 18%, transparent);
+}
+
+.kgc-body {
+  fill: color-mix(in srgb, var(--kgc-role) 62%, transparent);
+}
+
+.kgc-core {
+  fill: var(--kgc-role);
+}
+
+.kgc-node.is-active .kgc-halo,
+.kgc-node.is-hover .kgc-halo,
+.kgc-node.is-near .kgc-halo {
+  fill: color-mix(in srgb, var(--kgc-role) 34%, transparent);
+}
+
+.kgc-node.is-active .kgc-body,
+.kgc-node.is-hover .kgc-body,
+.kgc-node.is-near .kgc-body {
+  fill: var(--kgc-role);
+}
+
+.kgc-node.is-active .kgc-core {
+  fill: color-mix(in srgb, var(--bg-elevated) 70%, var(--kgc-role));
+}
+
+/* 筛选降透明不删节点，与径向树同档 */
+.kgc-node.is-dim {
+  opacity: 0.22;
+}
+
+.kgc-node text {
+  fill: var(--text-primary);
+  font-size: calc(0.7692rem * var(--kg-zoom, 1));
+  paint-order: stroke fill;
+  /* 描边垫底统一画布底，与径向树同口径：缩放到很小时字仍然可读 */
+  stroke: color-mix(in srgb, var(--bg-elevated) 85%, transparent);
+  stroke-width: calc(4px * var(--kg-zoom, 1));
+  stroke-linejoin: round;
+  pointer-events: none;
+}

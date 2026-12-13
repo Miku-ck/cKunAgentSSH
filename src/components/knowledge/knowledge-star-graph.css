@@ -56,14 +56,23 @@
 .kgs-empty {
   flex: 1;
   display: flex;
+  /* column：空态主句 + 副句竖排 */
+  flex-direction: column;
   align-items: center;
   justify-content: center;
 }
 
-.kgs-empty-text {
-  margin: 0;
+/* 空态两级：主句说清状态，副句给出路（文案单点维护在 empty-copy.ts） */
+.kgs-empty-title {
+  margin: 0 0 var(--spacing-4);
   font-size: 0.9231rem;
-  color: var(--text-tertiary);
+  color: var(--text-primary);
+}
+
+.kgs-empty-sub {
+  margin: 0;
+  font-size: 0.7692rem;
+  color: var(--text-secondary);
 }
 
 /* ---- 连线：四种线型与平面视图逐条对齐，少一样都会让人误读 ---- */

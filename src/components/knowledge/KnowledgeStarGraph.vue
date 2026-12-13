@@ -75,7 +75,8 @@
         </g>
       </svg>
       <div v-else class="kgs-empty">
-        <p class="kgs-empty-text">{{ emptyText }}</p>
+        <p class="kgs-empty-title">{{ emptyTitle }}</p>
+      <p v-if="emptySub" class="kgs-empty-sub">{{ emptySub }}</p>
       </div>
     </div>
   </div>
@@ -135,6 +136,7 @@
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useKnowledgeGraph } from '../../composables/useKnowledgeGraph'
+import { KG_EMPTY_LOADING, KG_EMPTY_SUB, KG_EMPTY_TITLE } from '../../composables/knowledge-graph/empty-copy'
 import { useKnowledgeGraphPanels } from '../../composables/useKnowledgeGraphPanels'
 import { useKnowledgeGraphSettingsStore } from '@/stores/knowledge-graph-settings'
 import { KG_ENTITY_TYPES } from '@/api/knowledge-graph'
@@ -532,11 +534,13 @@ const rings = computed<{ id: string; d: string }[]>(() => {
 /** 有没有图看的是「库里有没有节点」，不是「视口里此刻有没有」 */
 const showGraph = computed(() => !error.value && visibleLayout.value.nodes.length > 0)
 
-const emptyText = computed(() => {
+const emptyTitle = computed(() => {
   if (error.value) return error.value
-  if (loading.value) return '正在加载知识图谱…'
-  return '还没有笔记'
+  if (loading.value) return KG_EMPTY_LOADING
+  return KG_EMPTY_TITLE
 })
+/** 副句只在「真空」时给行动指引；加载中 / 报错保持单行，不叠无关文案 */
+const emptySub = computed(() => (error.value || loading.value ? '' : KG_EMPTY_SUB))
 
 // ---- 视口：把星球收拢进舞台（球心恒在原点，平移交给旋转） ----
 
