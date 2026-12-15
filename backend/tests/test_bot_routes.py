@@ -105,7 +105,7 @@ def test_routes_validate_references_and_input(client):
 def test_main_app_registers_bot_routes():
     from main import app
 
-    paths = {route.path for route in app.routes}
+    paths = set(app.openapi()["paths"])
     assert "/api/bot/personas" in paths
     assert "/api/bot/chat" in paths
     assert "/api/bot/channels" in paths
