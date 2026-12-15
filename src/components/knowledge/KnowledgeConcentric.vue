@@ -4,6 +4,7 @@
       ref="svgRef"
       class="kgc-svg"
       :class="{ 'is-panning': dragging }"
+      :style="{ '--kg-text-opacity': settings.textFactor }"
       role="img"
       aria-label="知识图谱 同心圆视图"
       @wheel.prevent="onWheel"
@@ -32,6 +33,7 @@
           @pointerdown.stop="onNodeDown(n.id)"
           @pointerenter="hoverId = n.id"
           @pointerleave="hoverId = ''"
+          @contextmenu.prevent.stop="onNodeContextMenu($event, n)"
         >
           <circle class="kgc-halo" :r="n.r * 2.2" />
           <circle class="kgc-body" :r="n.r" />
@@ -50,39 +52,91 @@
       <p class="kgc-empty-title">{{ emptyTitle }}</p>
       <p v-if="emptySub" class="kgc-empty-sub">{{ emptySub }}</p>
     </div>
+
+    <!-- 详情面板：与平面 / 星图 / 径向树同一套（useKnowledgeGraphPanels），形态统一贴右竖向 -->
+    <KnowledgeDocPanel
+      v-if="selectedDoc"
+      :doc="selectedDoc"
+      placement="side"
+      @close="clearSelection"
+      @navigate="onPanelNavigate"
+      @expand="expandSelectedDoc"
+    />
+    <KnowledgeDocPanel
+      v-else-if="selectedFolder"
+      :folder="selectedFolder"
+      placement="side"
+      @close="clearSelection"
+      @navigate-doc="locateNode"
+    />
+    <KnowledgeEntityPanel
+      v-if="!selectedDoc && !selectedFolder && selectedEntity"
+      :entity-id="selectedEntity.id"
+      :name-of="nameOf"
+      placement="side"
+      @close="clearSelection"
+      @changed="reload"
+      @navigate="onNavigate"
+      @renamed="applyEntity"
+    />
+
+    <KgNodeContextMenu
+      v-if="menuTarget"
+      :target="menuTarget"
+      @close="menuTarget = null"
+      @open-doc="onMenuOpenDoc"
+      @expand-doc="onMenuExpandDoc"
+      @filter-folder="onMenuFilterFolder"
+      @filter-name="onMenuFilterName"
+      @open-entity="onMenuOpenEntity"
+      @clear-filter="onMenuClearFilter"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 /**
- * 知识图谱同心圆视图（第四种展示方式，与平面/球面/径向树并列）。
+ * 知识图谱同心圆视图（四档之一，与平面 / 星图 / 径向树并列）。
  *
  * 语义：虚根居中，文件夹与笔记按**度数**分环 —— 子文档最多的 hub 落内圈，
  * 叶子落外圈，「哪个文件夹大」是这一档的第一读数（几何在
  * utils/knowledge-concentric-core.ts，纯函数 + 单测，组件不自己算力）。
- * 点节点 = 选中并高亮它的 1 跳邻居（与平面/星图同口径，不是径向树的祖先路径）。
+ * 点节点 = 选中、弹详情面板并高亮它的 1 跳邻居（选中接线复用 useKnowledgeGraphPanels，
+ * 与平面 / 星图 / 径向树同一份、形态统一贴右竖向；邻居高亮不是径向树的祖先路径）。
  * 筛选复用 composable 的 matchedIds；数据契约与 expose 与其他视图同名同型。
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useKnowledgeGraph } from '../../composables/useKnowledgeGraph'
+import { useKnowledgeGraphPanels } from '../../composables/useKnowledgeGraphPanels'
+import { useOrbitViewport } from '../../composables/useOrbitViewport'
 import { KG_EMPTY_LOADING, KG_EMPTY_SUB, KG_EMPTY_TITLE } from '../../composables/knowledge-graph/empty-copy'
 import { useKnowledgeGraphSettingsStore } from '@/stores/knowledge-graph-settings'
 import { layoutConcentric } from '@/utils/knowledge-concentric-core'
+import KnowledgeDocPanel from './KnowledgeDocPanel.vue'
+import KnowledgeEntityPanel from './KnowledgeEntityPanel.vue'
+import KgNodeContextMenu from './KgNodeContextMenu.vue'
 
 /** 期望最外环参考半径：核心据此折算首环半径与环间距，实际只外扩不压缩 */
 const CONCENTRIC_R = 340
 /** 节点超过它只给 hover / 选中 / 命中项贴标签，否则整屏文字互相压住 */
 const DENSE_LABELS = 120
-const ZOOM_MIN = 0.25
-const ZOOM_MAX = 4
-const DRAG_THRESHOLD = 4
 
+// 视图坐标全由布局纯函数给定，不跑用不上的物理循环
+const graph = useKnowledgeGraph({ physics: false })
 const {
   folderById, docById,
-  loading, error,
+  loading, error, selectedId,
   nameOf, matchedIds, matchCount, graphCounts, nodeDirectory,
-  load,
-} = useKnowledgeGraph()
+  load, selectNode, clearSelection, applyEntity,
+} = graph
+/** 详情面板 / 选中接线与平面、星图共用一份（见 composable 头注），四档视图语义不漂 */
+const {
+  selectedDoc, selectedEntity, selectedFolder,
+  menuTarget, openNodeMenu,
+  onPanelNavigate, expandSelectedDoc, onNavigate, reload,
+  onMenuOpenDoc, onMenuExpandDoc, onMenuFilterFolder, onMenuFilterName,
+  onMenuOpenEntity, onMenuClearFilter,
+} = useKnowledgeGraphPanels(graph)
 const settings = useKnowledgeGraphSettingsStore()
 
 // ---- 布局：纯函数产出节点与边，组件只画 ----
@@ -109,7 +163,8 @@ const emptySub = computed(() => (error.value || loading.value ? '' : KG_EMPTY_SU
 
 // ---- 选中与筛选高亮 ----
 
-const activeId = ref('')
+/** 选中态唯一来源是 graph.selectedId（面板与四档视图共用），本地不再存第二份 */
+const activeId = computed(() => selectedId.value ?? '')
 const hoverId = ref('')
 
 /** 1 跳邻居：与平面/星图同口径 —— 选中节点 + 与它相连的边两端 */
@@ -200,131 +255,48 @@ const nodeMarks = computed<NodeMark[]>(() => {
   return out
 })
 
-// ---- 视口：缩放 / 平移 / 复位（组件本地状态，与 composable 的 viewBox 无关） ----
+// ---- 视口：缩放 / 平移 / 复位（共享 useOrbitViewport，与径向树同一份行为） ----
 
-const stageRef = ref<HTMLElement | null>(null)
-const svgRef = ref<SVGSVGElement | null>(null)
-const stageW = ref(0)
-const stageH = ref(0)
-const zoom = ref(1)
-const pan = ref({ x: 0, y: 0 })
-const dragging = ref(false)
-
-/** 全图收进舞台的初始缩放：按实际最外环半径 + 标签余量 */
-const fitZoom = computed(() => {
-  const m = Math.min(stageW.value, stageH.value)
-  if (!(m > 0)) return 1
-  return Math.min(1.5, Math.max(ZOOM_MIN, m / (2 * (concentric.value.radius + 56))))
+const {
+  stageRef, svgRef, zoom, pan, dragging, cx, cy,
+  onWheel, onPointerDown, onPointerMove, onPointerUp, onPointerLeave,
+  resetView, centerOn,
+} = useOrbitViewport({
+  radius: () => concentric.value.radius,
+  onBlankClick: clearSelection,
+  onEscape: clearSelection,
+  onLeave: () => { hoverId.value = '' },
 })
 
-const cx = computed(() => stageW.value / 2)
-const cy = computed(() => stageH.value / 2)
-
-function onWheel(e: WheelEvent): void {
-  const rect = svgRef.value?.getBoundingClientRect()
-  if (!rect) return
-  const mx = e.clientX - rect.left - cx.value
-  const my = e.clientY - rect.top - cy.value
-  const k = e.deltaY > 0 ? 1 / 1.12 : 1.12
-  const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom.value * k))
-  // 指针下的设计坐标不动：mx = pan.x + v*zoom → pan' = mx - v*zoom'
-  const vx = (mx - pan.value.x) / zoom.value
-  const vy = (my - pan.value.y) / zoom.value
-  zoom.value = next
-  pan.value = { x: mx - vx * next, y: my - vy * next }
-}
-
-let downX = 0
-let downY = 0
-let lastX = 0
-let lastY = 0
-let moved = false
-
-function onPointerDown(e: PointerEvent): void {
-  if (e.button !== 0) return
-  dragging.value = true
-  moved = false
-  downX = lastX = e.clientX
-  downY = lastY = e.clientY
-}
-
-function onPointerMove(e: PointerEvent): void {
-  if (!dragging.value) return
-  if (!moved && Math.hypot(e.clientX - downX, e.clientY - downY) >= DRAG_THRESHOLD) moved = true
-  if (moved) pan.value = { x: pan.value.x + (e.clientX - lastX), y: pan.value.y + (e.clientY - lastY) }
-  lastX = e.clientX
-  lastY = e.clientY
-}
-
-function onPointerUp(): void {
-  if (!dragging.value) return
-  dragging.value = false
-  // 没拖过 = 点空白：清选中（点节点走 onNodeDown 的 .stop，不会到这里）
-  if (!moved) activeId.value = ''
-}
-
-function onPointerLeave(): void {
-  dragging.value = false
-  hoverId.value = ''
-}
-
 function onNodeDown(id: string): void {
-  activeId.value = activeId.value === id ? '' : id
+  // 选中与详情面板同源：再点同一节点 = 取消选中并关面板，行为对齐平面 / 星图
+  if (activeId.value === id) clearSelection()
+  else selectNode(id)
+}
+
+function onNodeContextMenu(e: MouseEvent, n: NodeMark): void {
+  openNodeMenu(n.id, e.clientX, e.clientY)
 }
 
 // ---- 页头契约：导航定位 / 复位 / 重载，与其他视图同名同型 ----
 
-/** 图谱节点导航的同心圆定位：选中该节点并把节点平移到舞台中心 */
-function focusNode(id: string): void {
+/** 面板清单行导航 / 页头定位共用：选中该节点并把它平移到舞台中心 */
+function locateNode(id: string): void {
   const n = posById.value.get(id)
   if (!n) return
-  activeId.value = id
-  pan.value = { x: -n.x, y: -n.y }
+  selectNode(id)
+  centerOn(n.x, n.y)
 }
 
-function resetView(): void {
-  zoom.value = fitZoom.value
-  pan.value = { x: 0, y: 0 }
+/** 图谱节点导航的同心圆定位：选中该节点并把节点平移到舞台中心 */
+function focusNode(id: string): void {
+  locateNode(id)
 }
 
 defineExpose({
   reload: () => void load(),
   resetView,
   nodeDirectory, graphCounts, matchCount, focusNode,
-})
-
-// ---- 装台与清理 ----
-
-let observer: ResizeObserver | null = null
-
-function onKeydown(e: KeyboardEvent): void {
-  if (e.key === 'Escape') activeId.value = ''
-}
-
-onMounted(() => {
-  const stage = stageRef.value
-  if (stage) {
-    stageW.value = stage.clientWidth
-    stageH.value = stage.clientHeight
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => {
-        const el = stageRef.value
-        if (!el) return
-        stageW.value = el.clientWidth
-        stageH.value = el.clientHeight
-      })
-      observer.observe(stage)
-    }
-  }
-  resetView()
-  void load()
-  window.addEventListener('keydown', onKeydown)
-})
-
-onUnmounted(() => {
-  observer?.disconnect()
-  observer = null
-  window.removeEventListener('keydown', onKeydown)
 })
 </script>
 

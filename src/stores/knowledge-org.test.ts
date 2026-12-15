@@ -3,7 +3,7 @@
  *
  * 无组件测试环境（未装 @vue/test-utils），直接驱动 store（仓库先例：knowledge.test.ts）。
  * 钉住两件事：
- * 1. 文件夹列表请求带当前角色（计数由后端按可见性裁剪，前端不做二次过滤）；
+ * 1. 文件夹列表直接拉取（不做角色绑定，不带 role_id）；
  * 2. 移动文档时本地映射先更新，移回顶层要**删键**而不是写 null。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,7 +22,6 @@ vi.mock('@/api/knowledge-org', () => ({
 vi.mock('@/api/knowledge', () => ({
   knowledgeApi: {
     listDocs: vi.fn(async () => ({ items: [], total: 0 })),
-    listRoles: vi.fn(async () => ({ roles: [] })),
     stats: vi.fn(async () => ({
       doc_count: 0, chunk_count: 0, entity_count: 0, relation_count: 0, embedded_count: 0, job_count: 0,
     })),
@@ -33,7 +32,6 @@ vi.mock('@/api/knowledge', () => ({
 }))
 
 import { knowledgeOrgApi } from '@/api/knowledge-org'
-import { useKnowledgeStore } from './knowledge'
 import { useKnowledgeOrgStore } from './knowledge-org'
 
 const g = globalThis as unknown as Record<string, unknown>
@@ -64,14 +62,12 @@ beforeEach(() => {
 })
 
 describe('文件夹', () => {
-  it('列表请求带当前角色', async () => {
-    const knowledge = useKnowledgeStore()
-    knowledge.currentRoleId = 'r2'
+  it('列表请求不带角色参数，直接拉全量', async () => {
     const org = useKnowledgeOrgStore()
 
     await org.loadFolders()
 
-    expect(vi.mocked(knowledgeOrgApi.listFolders).mock.calls.at(-1)?.[0]).toBe('r2')
+    expect(vi.mocked(knowledgeOrgApi.listFolders).mock.calls.at(-1)).toEqual([])
     expect(org.folders).toHaveLength(1)
     expect(org.docFolders).toEqual({ d1: 'f1' })
   })

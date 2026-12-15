@@ -26,8 +26,16 @@
       <KnowledgeSheet
         v-if="activeId"
         :doc-id="activeId"
+        :highlight-chunk-id="activeChunkId"
         @deleted="onDeleted"
       />
+      <div v-else class="kb-empty">
+        <p v-if="booting" class="kb-empty-title">正在加载知识库…</p>
+        <template v-else>
+          <p class="kb-empty-title">还没有笔记</p>
+          <p class="kb-empty-hint">点左上角「＋」新建一篇，或导入文件 / 网页 / 历史会话。</p>
+        </template>
+      </div>
 
       <div v-if="drawerOpen" class="kb-backdrop" @click="drawerOpen = false"></div>
     </main>
@@ -63,8 +71,12 @@ const docFocus = useKnowledgeDocFocusStore()
 
 const activeId = ref('')
 const activeKind = ref<ItemKind>('doc')
+/** 从检索结果点进来时要高亮的切片；普通点开卡片时为空 */
+const activeChunkId = ref('')
 const drawerOpen = ref(false)
 const importOpen = ref(false)
+const booting = ref(true)
+const creating = ref(false)
 
 const statsText = computed(() => {
   const s = store.stats
@@ -77,9 +89,10 @@ function clearErrors(): void {
   org.clearError()
 }
 
-function onSelect(id: string, kind: ItemKind): void {
+function onSelect(id: string, kind: ItemKind, chunkId?: string): void {
   activeId.value = id
   activeKind.value = kind
+  activeChunkId.value = chunkId ?? ''
   drawerOpen.value = false
 }
 
@@ -99,20 +112,25 @@ async function onCreate(kind: NewKind): Promise<void> {
     importOpen.value = true
     return
   }
-  const title = nextTitle('未命名笔记')
-  const created = await store.createManualDoc({
-    title,
-    // 后端不接受空正文：先落一个标题行，用户写完再覆盖
-    content: `# ${title}\n\n`,
-    visibility: 'global',
-    author_role_id: store.currentRoleId,
-  })
-  if (created) onSelect(created.id, 'doc')
+  if (creating.value) return
+  creating.value = true
+  try {
+    const title = nextTitle('未命名笔记')
+    const created = await store.createManualDoc({
+      title,
+      // 后端不接受空正文：先落一个标题行，用户写完再覆盖
+      content: `# ${title}\n\n`,
+    })
+    if (created) onSelect(created.id, 'doc')
+  } finally {
+    creating.value = false
+  }
 }
 
 function onDeleted(id: string): void {
   if (activeId.value !== id) return
   activeId.value = ''
+  activeChunkId.value = ''
   const nextDoc = store.docs[0]
   if (nextDoc) onSelect(nextDoc.id, 'doc')
 }
@@ -129,13 +147,13 @@ watch(() => docFocus.navSeq, () => {
 })
 
 onMounted(async () => {
-  // 抽屉只负责渲染；数据统一由页面拉一次（它自己也会在切角色后重拉）
+  // 抽屉只负责渲染；数据统一由页面拉一次
   await Promise.all([
-    store.loadRoles(),
     store.loadStats(),
     store.loadDocs(),
     org.loadFolders(),
   ])
+  booting.value = false
   // 有跨页打开请求就听它的，别用「列表第一篇」把人家的意图盖掉
   const pending = docFocus.focusDocId
   const first = store.docs[0]
@@ -198,6 +216,28 @@ onMounted(async () => {
 }
 
 .kb-backdrop { display: none; }
+
+.kb-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-6);
+  flex: 1;
+  min-height: 0;
+  padding: var(--spacing-24);
+  text-align: center;
+}
+.kb-empty-title {
+  margin: 0;
+  font-size: 0.9231rem;
+  color: var(--text-secondary);
+}
+.kb-empty-hint {
+  margin: 0;
+  font-size: 0.7692rem;
+  color: var(--text-tertiary);
+}
 
 /* 规范明文例外（DESIGN.md「唯一例外：知识库页窄屏 ≤860」）：
    左卡片盒收成盖在笺纸上的浮层列表，不是抽屉。 */

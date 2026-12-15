@@ -1,13 +1,11 @@
 /**
- * 知识库 Store —— 全局角色视角 + 文档 / 队列 / 角色 / 画像的投影。
+ * 知识库 Store —— 文档 / 检索 / 队列 / 画像的投影。
  *
- * currentRoleId 是全局视角：列表 / 检索 / 统计请求都带它，可见性由后端在 SQL 层
- * 过滤，前端不做二次过滤。`knowledge_scope='none'` 是显式「不读知识」，这里只把
- * role_id 原样发出去，绝不回落成「全部」。
- *
- * 错误不吞：每个动作失败都把可读文案留在 `error` 里给 UI 显示，同时 logError。
+ * 当前版本知识库不做角色绑定：请求不带 role_id，列表与检索由后端给全量
+ * global 文档。错误不吞：每个动作失败都把可读文案留在 `error` 里给 UI 显示，
+ * 同时 logError。
  */
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { toFriendlyMessage } from '@/api/base'
 import {
@@ -22,18 +20,11 @@ import {
   type KnowledgeJobStreamEvent,
   type KnowledgeProfileItem,
   type KnowledgeProfilePatch,
-  type KnowledgeRole,
-  type KnowledgeRoleCreatePayload,
-  type KnowledgeRolePatch,
-  type KnowledgeScope,
   type KnowledgeSearchHit,
   type KnowledgeSourceType,
   type KnowledgeStats,
-  type KnowledgeVisibility,
 } from '@/api/knowledge'
-import { logError, logWarn } from '@/utils/logger'
-
-const ROLE_KEY = 'ckun.knowledge.current-role'
+import { logError } from '@/utils/logger'
 
 export interface KnowledgeDocFilters {
   source_type: KnowledgeSourceType | ''
@@ -41,36 +32,14 @@ export interface KnowledgeDocFilters {
   q: string
 }
 
-function readRoleId(): string {
-  try {
-    if (typeof localStorage === 'undefined') return ''
-    const raw = localStorage.getItem(ROLE_KEY)
-    return typeof raw === 'string' ? raw : ''
-  } catch {
-    // 单测跑在 node 环境 / localStorage 被禁用：读不到就当没选过角色
-    return ''
-  }
-}
-
-function persistRoleId(id: string): void {
-  try {
-    if (typeof localStorage === 'undefined') return
-    if (id) localStorage.setItem(ROLE_KEY, id)
-    else localStorage.removeItem(ROLE_KEY)
-  } catch {
-    // 配额满 / 隐私模式：视角在本进程内仍生效，只是不跨重启保留
-  }
-}
-
 export const useKnowledgeStore = defineStore('knowledge', () => {
-  const currentRoleId = ref(readRoleId())
-  const roles = ref<KnowledgeRole[]>([])
   const filters = ref<KnowledgeDocFilters>({ source_type: '', status: '', q: '' })
   const docs = ref<KnowledgeDocRow[]>([])
   const docsTotal = ref(0)
   const currentDoc = ref<KnowledgeDocDetail | null>(null)
   const query = ref('')
   const hits = ref<KnowledgeSearchHit[]>([])
+  const searching = ref(false)
   const jobStatus = ref('')
   const jobs = ref<KnowledgeJob[]>([])
   const jobsTotal = ref(0)
@@ -81,16 +50,10 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
   const loading = ref(false)
   const error = ref('')
 
-  const currentRole = computed<KnowledgeRole | null>(
-    () => roles.value.find(r => r.id === currentRoleId.value) ?? null,
-  )
-  /** scope='none' 照实返回，由 UI 解释成「该角色不读知识」 */
-  const roleScope = computed<KnowledgeScope | ''>(() => currentRole.value?.knowledge_scope ?? '')
-
-  // 过期响应守卫：切角色 / 连打检索时，晚到的旧响应不得覆盖新结果
-  let viewSeq = 0
+  // 过期响应守卫：连打检索 / 连切文档时，晚到的旧响应不得覆盖新结果
   let docsSeq = 0
   let searchSeq = 0
+  let docSeq = 0
 
   function clearError(): void {
     error.value = ''
@@ -107,43 +70,17 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     }
   }
 
-  // ── 角色视角 ──
-
-  async function loadRoles(): Promise<void> {
-    const res = await run('加载角色', () => knowledgeApi.listRoles())
-    if (!res) return
-    roles.value = res.roles
-    if (currentRoleId.value && !roles.value.some(r => r.id === currentRoleId.value)) {
-      // 持久化的角色已被删除：留着会让每个请求都静默空返回
-      logWarn('knowledge', `持久化的角色 ${currentRoleId.value} 已不存在，回落到未选择角色`)
-      currentRoleId.value = ''
-      persistRoleId('')
-    }
-  }
-
-  /** 切角色：列表 / 检索 / 统计全部按新视角重拉，详情作废 */
-  async function setRole(id: string): Promise<void> {
-    if (id === currentRoleId.value) return
-    viewSeq += 1
-    currentRoleId.value = id
-    persistRoleId(id)
-    currentDoc.value = null
-    await Promise.all([loadDocs(), loadStats(), search(query.value)])
-  }
-
   // ── 文档 ──
 
   async function loadDocs(): Promise<void> {
-    const view = viewSeq
     const mine = ++docsSeq
     loading.value = true
     const res = await run('加载文档列表', () => knowledgeApi.listDocs({
-      role_id: currentRoleId.value,
       source_type: filters.value.source_type || undefined,
       status: filters.value.status || undefined,
       q: filters.value.q || undefined,
     }))
-    if (view !== viewSeq || mine !== docsSeq) return
+    if (mine !== docsSeq) return
     loading.value = false
     if (res) {
       docs.value = res.items
@@ -156,9 +93,17 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     await loadDocs()
   }
 
-  async function loadDoc(id: string): Promise<void> {
+  async function loadDoc(id: string): Promise<boolean> {
+    const mine = ++docSeq
+    // 切到另一篇时先清空：加载失败也不会把上一篇留在 currentDoc 里冒充新文档
+    if (currentDoc.value?.id !== id) currentDoc.value = null
     const res = await run('加载文档详情', () => knowledgeApi.getDoc(id))
-    if (res) currentDoc.value = res
+    if (mine !== docSeq) return false
+    if (res) {
+      currentDoc.value = res
+      return true
+    }
+    return false
   }
 
   /** 切片在原文里的落点，编辑器据此高亮 [char_start, char_end) */
@@ -196,10 +141,8 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
 
   // ── 入库 ──
 
-  async function uploadDoc(
-    file: File, visibility: KnowledgeVisibility, authorRoleId: string,
-  ): Promise<boolean> {
-    const res = await run('上传文档', () => knowledgeApi.uploadDoc(file, visibility, authorRoleId))
+  async function uploadDoc(file: File): Promise<boolean> {
+    const res = await run('上传文档', () => knowledgeApi.uploadDoc(file))
     if (!res) return false
     await Promise.all([loadDocs(), loadStats(), loadJobs()])
     return true
@@ -207,14 +150,12 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
 
   /** 批量上传：逐个顺序入库 —— 服务端的同内容去重按落库先后生效，并发会撞去重窗口。
    *  失败明细只返回不写 store.error：部分成功时由调用方（导入对话框）就近展示。 */
-  async function uploadDocs(
-    files: File[], visibility: KnowledgeVisibility, authorRoleId: string,
-  ): Promise<{ ok: number; failed: string[] }> {
+  async function uploadDocs(files: File[]): Promise<{ ok: number; failed: string[] }> {
     const failed: string[] = []
     let ok = 0
     for (const f of files) {
       try {
-        await knowledgeApi.uploadDoc(f, visibility, authorRoleId)
+        await knowledgeApi.uploadDoc(f)
         ok += 1
       } catch (e) {
         failed.push(`${f.name}：${toFriendlyMessage(e, '导入失败')}`)
@@ -224,23 +165,16 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     return { ok, failed }
   }
 
-  async function importFromUrl(
-    url: string, visibility: KnowledgeVisibility, authorRoleId: string,
-  ): Promise<boolean> {
-    const res = await run('从网页导入', () =>
-      knowledgeApi.createDocFromUrl({ url, visibility, author_role_id: authorRoleId }))
+  async function importFromUrl(url: string): Promise<boolean> {
+    const res = await run('从网页导入', () => knowledgeApi.createDocFromUrl({ url }))
     if (!res) return false
     await Promise.all([loadDocs(), loadStats(), loadJobs()])
     return true
   }
 
-  async function importFromSession(
-    conversationId: string, visibility: KnowledgeVisibility, authorRoleId: string,
-  ): Promise<boolean> {
+  async function importFromSession(conversationId: string): Promise<boolean> {
     const res = await run('从会话抽取', () =>
-      knowledgeApi.createDocFromSession({
-        conversation_id: conversationId, visibility, author_role_id: authorRoleId,
-      }))
+      knowledgeApi.createDocFromSession({ conversation_id: conversationId }))
     if (!res) return false
     await Promise.all([loadDocs(), loadStats(), loadJobs()])
     return true
@@ -249,24 +183,23 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
   // ── 检索 / 统计 ──
 
   async function search(q: string): Promise<void> {
-    const view = viewSeq
     const mine = ++searchSeq
     const trimmed = q.trim()
     query.value = trimmed
     if (!trimmed) {
       hits.value = []
+      searching.value = false
       return
     }
-    const res = await run('检索知识', () =>
-      knowledgeApi.search({ role_id: currentRoleId.value, q: trimmed }))
-    if (view !== viewSeq || mine !== searchSeq) return
+    searching.value = true
+    const res = await run('检索知识', () => knowledgeApi.search({ q: trimmed }))
+    if (mine !== searchSeq) return
+    searching.value = false
     if (res) hits.value = res.hits
   }
 
   async function loadStats(): Promise<void> {
-    const view = viewSeq
-    const res = await run('加载统计', () => knowledgeApi.stats(currentRoleId.value))
-    if (view !== viewSeq) return
+    const res = await run('加载统计', () => knowledgeApi.stats())
     if (res) stats.value = res
   }
 
@@ -313,50 +246,6 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     streamError.value = message
   }
 
-  // ── 角色 CRUD ──
-
-  async function createRole(payload: KnowledgeRoleCreatePayload): Promise<KnowledgeRole | null> {
-    const created = await run('新建角色', () => knowledgeApi.createRole(payload))
-    if (created) await loadRoles()
-    return created
-  }
-
-  async function createRoleFromPersona(personaId: string): Promise<KnowledgeRole | null> {
-    const created = await run('从人格复制角色', () => knowledgeApi.createRoleFromPersona(personaId))
-    if (created) await loadRoles()
-    return created
-  }
-
-  async function updateRole(id: string, patch: KnowledgeRolePatch): Promise<boolean> {
-    const res = await run('保存角色', () => knowledgeApi.updateRole(id, patch))
-    if (!res) return false
-    await loadRoles()
-    return true
-  }
-
-  async function deleteRole(id: string): Promise<boolean> {
-    const res = await run('删除角色', () => knowledgeApi.deleteRole(id))
-    if (!res) return false
-    if (currentRoleId.value === id) {
-      currentRoleId.value = ''
-      persistRoleId('')
-    }
-    await loadRoles()
-    return true
-  }
-
-  async function loadRoleDocs(id: string): Promise<string[]> {
-    const res = await run('加载角色白名单', () => knowledgeApi.getRoleDocs(id))
-    return res?.doc_ids ?? []
-  }
-
-  async function saveRoleDocs(id: string, docIds: string[]): Promise<boolean> {
-    const res = await run('保存角色白名单', () => knowledgeApi.setRoleDocs(id, docIds))
-    if (!res) return false
-    await loadDocs()
-    return true
-  }
-
   // ── 用户画像 ──
 
   async function loadProfile(): Promise<void> {
@@ -372,16 +261,13 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
   }
 
   return {
-    currentRoleId,
-    currentRole,
-    roleScope,
-    roles,
     filters,
     docs,
     docsTotal,
     currentDoc,
     query,
     hits,
+    searching,
     jobStatus,
     jobs,
     jobsTotal,
@@ -392,8 +278,6 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     loading,
     error,
     clearError,
-    loadRoles,
-    setRole,
     loadDocs,
     setFilters,
     loadDoc,
@@ -413,12 +297,6 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     runWorker,
     applyJobEvent,
     setStreamError,
-    createRole,
-    createRoleFromPersona,
-    updateRole,
-    deleteRole,
-    loadRoleDocs,
-    saveRoleDocs,
     loadProfile,
     updateProfile,
   }

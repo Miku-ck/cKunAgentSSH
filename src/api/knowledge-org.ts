@@ -15,7 +15,7 @@ export interface KnowledgeFolder {
   sort_order: number
   created_at: string
   updated_at: string
-  /** 当前角色可见的文档数（后端在 SQL 层按可见性裁剪，不是全量计数） */
+  /** 文件夹下的文档数 */
   doc_count: number
 }
 
@@ -27,12 +27,7 @@ export interface KnowledgeFolderListResponse {
 
 export const knowledgeOrgApi = {
   // ── 文件夹 ──
-  listFolders: (roleId?: string) => {
-    const qs = new URLSearchParams()
-    if (roleId) qs.set('role_id', roleId)
-    const suffix = qs.toString()
-    return request<KnowledgeFolderListResponse>(`/knowledge/folders${suffix ? `?${suffix}` : ''}`)
-  },
+  listFolders: () => request<KnowledgeFolderListResponse>('/knowledge/folders'),
 
   createFolder: (name: string) =>
     request<KnowledgeFolder>('/knowledge/folders', {

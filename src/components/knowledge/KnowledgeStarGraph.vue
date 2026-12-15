@@ -19,9 +19,22 @@
         @pointerenter="pointerInside = true"
         @pointerleave="pointerInside = false"
       >
-        <!-- 星球本体：轮廓圆 + 只画正面半球的经纬参照线，负责「这是一颗球」 -->
-        <circle class="kgs-globe" :r="silhouette" />
-        <path v-for="g in rings" :key="g.id" class="kgs-ring" :d="g.d" />
+        <!-- 体积球渐变：十个角色档各一枚，--kg-stop 指角色令牌，stop 混色规则收敛在 CSS -->
+        <defs>
+          <radialGradient
+            v-for="g in ballGradients"
+            :id="g.id"
+            :key="g.id"
+            cx="0.38"
+            cy="0.3"
+            r="0.82"
+            :style="{ '--kg-stop': g.token }"
+          >
+            <stop class="kgs-ball-hi" offset="0" />
+            <stop class="kgs-ball-mid" offset="0.52" />
+            <stop class="kgs-ball-lo" offset="1" />
+          </radialGradient>
+        </defs>
         <line
           v-for="e in edgeMarks"
           :key="e.id"
@@ -31,7 +44,7 @@
           :y1="e.y1"
           :x2="e.x2"
           :y2="e.y2"
-          :stroke-width="e.w"
+          :style="{ '--kg-w': e.w }"
         >
           <title v-if="e.tip">{{ e.tip }}</title>
         </line>
@@ -48,7 +61,7 @@
           v-for="n in nodeMarks"
           :key="n.id"
           class="kgs-node"
-          :class="n.cls"
+          :class="[n.cls, n.id === nudgeId ? 'is-nudge' : '']"
           :transform="`translate(${n.x} ${n.y})`"
           @pointerdown.stop="onNodeDown($event, n)"
           @pointerenter="hoverId = n.id"
@@ -56,7 +69,6 @@
           @contextmenu.prevent.stop="onNodeContextMenu($event, n)"
         >
           <circle class="kgs-body" :r="n.r" />
-          <circle class="kgs-core" :r="n.r * 0.42" />
           <rect
             v-if="n.pill"
             class="kgs-pill"
@@ -84,6 +96,7 @@
   <KnowledgeDocPanel
     v-if="selectedDoc"
     :doc="selectedDoc"
+    placement="side"
     @close="clearSelection"
     @navigate="onPanelNavigate"
     @expand="expandSelectedDoc"
@@ -93,6 +106,7 @@
   <KnowledgeDocPanel
     v-else-if="selectedFolder"
     :folder="selectedFolder"
+    placement="side"
     @close="clearSelection"
     @navigate-doc="locateNode"
   />
@@ -101,6 +115,7 @@
     v-if="!selectedDoc && !selectedFolder && selectedEntity"
     :entity-id="selectedEntity.id"
     :name-of="nameOf"
+    placement="side"
     @close="clearSelection"
     @changed="load"
     @navigate="onNavigate"
@@ -122,19 +137,21 @@
 
 <script setup lang="ts">
 /**
- * 知识图谱星图视图：自动旋转的 SVG 手写星球，按文件夹分「大陆」。
+ * 知识图谱星图视图：自动旋转的 SVG 手写「分子群」，按文件夹分「分子」。
  *
  * GPU 全禁（electron/main.ts 追加 --disable-gpu 系列开关，守卫钉死），WebGL 不可用，
  * canvas 也已随旧球面档退役 —— 「3D」由本组件用纯 SVG 实现：布局与旋转投影全在
- * utils/knowledge-star-core.ts（纯函数、单测钉死），这里每帧绕 Y/X 轴自转、按深度
- * 画家算法重排节点，并承接指针交互（拖拽即转、悬停暂停、滚轮缩放）。
+ * utils/knowledge-star-core.ts（纯函数、单测钉死），这里每帧先做簇内自转、再叠加全局
+ * 公转，按深度画家算法重排节点，并承接指针交互（拖拽即转、悬停暂停、滚轮缩放）。
+ * 节点渲染是分子式「体积球」：defs 里十档径向渐变（焦点偏左上，高光→本色→暗部），
+ * 着色档类名各引一枚；连线加粗成圆头「棍」，球棍模型与预览页同一视觉语言。
  *
  * 「业务字段 → 形状与样式」的映射和面板与右键菜单走 composables/useKnowledgeGraphPanels，
- * 与平面视图同一分工同一接线，语义不会漂。与平面视图的差别只有两处：坐标来自球面
+ * 与平面视图同一分工同一接线，语义不会漂。与平面视图的差别只有两处：坐标来自分子
  * 布局（所以 useKnowledgeGraph 传 physics: false，不跑用不上的物理循环）；标签只贴
- * 正面半球，转到背面自动隐去。
+ * 正面，转到背面自动隐去。
  */
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useKnowledgeGraph } from '../../composables/useKnowledgeGraph'
 import { KG_EMPTY_LOADING, KG_EMPTY_SUB, KG_EMPTY_TITLE } from '../../composables/knowledge-graph/empty-copy'
 import { useKnowledgeGraphPanels } from '../../composables/useKnowledgeGraphPanels'
@@ -144,73 +161,21 @@ import KnowledgeEntityPanel from './KnowledgeEntityPanel.vue'
 import KnowledgeDocPanel from './KnowledgeDocPanel.vue'
 import KgNodeContextMenu from './KgNodeContextMenu.vue'
 import {
+  clampNudge,
   depthFactor,
-  globeSilhouetteRadius,
   labelWidthUnits,
-  layoutStarGlobe,
-  projectPoint,
+  layoutMolecules,
+  moleculeExtent,
+  projectWorld,
   PITCH_LIMIT,
   rotatePoint,
   starEdgeWidth,
   starNodeRadius,
-  yawPitchToFace,
+  type MoleculeCluster,
   type ProjectedPoint,
   type Vec3,
 } from '@/utils/knowledge-star-core'
-
-/** 布局的静态部分：球面落点与样式档位，旋转与投影每帧另算 */
-interface NodeBase {
-  id: string
-  /** 单位球面坐标 */
-  u: Vec3
-  /** 权重半径（未乘深度系数与显示系数） */
-  r: number
-  label: string
-  cls: string
-  /** 关键节点（簇心 / 选中 / 邻居 / hover）的标签垫一枚描边胶囊 */
-  pill: boolean
-}
-
-interface NodeMark {
-  id: string
-  x: number
-  y: number
-  /** 深度（大 = 远）：画家算法按它降序绘制 */
-  depth: number
-  r: number
-  label: string
-  cls: string
-  pill: boolean
-  pillW: number
-  pillH: number
-  labelY: number
-}
-
-interface EdgeMark {
-  id: string
-  x1: number
-  y1: number
-  x2: number
-  y2: number
-  w: number
-  cls: string
-  /** 中点与文字标签：共现/提及画在线上，语义关系留空 */
-  mx: number
-  my: number
-  label: string
-  /** 原生 tooltip：标签只能写「共现 n」/「提及」，具体是谁放这里 */
-  tip: string
-}
-
-interface DragState {
-  /** 拖拽起点的节点 id（空白处为空串）：球面上没有钉点，节点拖拽也是转球 */
-  id: string
-  startX: number
-  startY: number
-  lastX: number
-  lastY: number
-  moved: boolean
-}
+import type { DragState, EdgeMark, NodeBase, NodeMark } from './knowledge-star-marks'
 
 /** 着色档位数：与 KG_ENTITY_TYPES 等长，样式里 .kg-c0..kg-c6 一一对应 */
 const PALETTE = KG_ENTITY_TYPES.length
@@ -222,60 +187,22 @@ const MIN_VIEW = 120
 const LABEL_REM = 0.8462
 const PILL_HEIGHT = 20
 const PILL_PAD_X = 7
-/** 球的世界半径：节点半径、标签字号与视口尺寸都相对它取档 */
-const GLOBE_RADIUS = 400
-/** 视口收拢时在轮廓圆外留的余量（世界单位），给标签留地 */
-const GLOBE_PAD = 72
-/** 自转角速度（rad/s）：慢到不晕，能看出球在转 */
+/** 世界半径：节点半径、标签字号与视口尺寸都相对它取档 */
+const WORLD_RADIUS = 400
+/** 视口收拢时在分子云外接圆外留的余量（世界单位），给标签留地 */
+const WORLD_PAD = 90
+/** 全局公转速度（rad/s）：整片分子云绕场景中心的 Y 轴常速转 */
 const AUTO_SPEED = 0.08
+/** 簇内自转速度（rad/s）：每颗分子绕自己的轴转，相位各不相同 */
+const SPIN_SPEED = 0.12
 /** 拖拽旋转灵敏度（rad/px）与初始视角 */
 const DRAG_SENS = 0.006
 const YAW0 = 0.6
 const PITCH0 = -0.25
 const TAU = Math.PI * 2
-/** 轮廓圆半径（常量）：星球外圈 */
-const silhouette = globeSilhouetteRadius(GLOBE_RADIUS)
-
-// ---- 球面参照线：赤道 + 两条正交经线 + 南北回归线，随球一起转 ----
-
-const RING_N = 72
-/** 可见半球的 z 判据（单位球）：切点在 z = R²/D ≈ 0.238，取略靠内的值留出轮廓边 */
-const RING_LIMB_Z = 0.22
-/** 回归线的纬度：±30°，别贴着赤道挤成三线 */
-const RING_TILT = Math.PI / 6
-
-interface RingDef {
-  id: string
-  pts: Vec3[]
-}
-
-function sampleRing(gen: (t: number) => Vec3): Vec3[] {
-  const pts: Vec3[] = []
-  for (let i = 0; i < RING_N; i++) pts.push(gen((i / RING_N) * TAU))
-  return pts
-}
-
-const RING_DEFS: RingDef[] = [
-  { id: 'eq', pts: sampleRing(t => ({ x: Math.cos(t), y: 0, z: Math.sin(t) })) },
-  { id: 'mx', pts: sampleRing(t => ({ x: Math.cos(t), y: Math.sin(t), z: 0 })) },
-  { id: 'my', pts: sampleRing(t => ({ x: 0, y: Math.cos(t), z: Math.sin(t) })) },
-  {
-    id: 'n23',
-    pts: sampleRing(t => ({
-      x: Math.cos(t) * Math.cos(RING_TILT),
-      y: Math.sin(RING_TILT),
-      z: Math.sin(t) * Math.cos(RING_TILT),
-    })),
-  },
-  {
-    id: 's23',
-    pts: sampleRing(t => ({
-      x: Math.cos(t) * Math.cos(RING_TILT),
-      y: -Math.sin(RING_TILT),
-      z: Math.sin(t) * Math.cos(RING_TILT),
-    })),
-  },
-]
+/** 松手惯性：指数衰减时间常数（s），小于该角速度视为停稳 */
+const INERTIA_DECAY = 2.2
+const INERTIA_STOP = 0.02
 
 const graph = useKnowledgeGraph({ physics: false })
 const {
@@ -300,17 +227,29 @@ const svgRef = ref<SVGSVGElement | null>(null)
 const stageWidth = ref(0)
 const hoverId = ref('')
 const dragging = ref(false)
+/** 正在拖拽的原子 id：模板给它 is-nudge 态，渲染层照常叠加它的持久偏移 */
+const nudgeId = ref('')
+/** 单节点拖拽的持久偏移（投影平面系 / viewBox 像素）：每个原子一枚，松手保留，
+ *  视图重建即清零（与视角状态同级，不进后端、不落库）。
+ *  reactive：Map 的 set/delete 才会触发 projected 重算（ref(new Map) 的 set 不响应）。 */
+const nodeOffsets = reactive(new Map<string, Vec3>())
+/** 松手惯性（rad/s）：仅场景拖拽产出，loop 里指数衰减到停 */
+let inertia: { vx: number; vy: number } | null = null
 /** 指针在画布上：自转暂停，方便点选与读标签；移开即恢复 */
 const pointerInside = ref(false)
 const yaw = ref(YAW0)
 const pitch = ref(PITCH0)
+/** 视角平移（世界单位）：导航定位时把目标分子居中，resetView 清零 */
+const viewOffset = ref({ x: 0, y: 0 })
 /** 根字号实际像素：外观设置会改它，胶囊与标签的换算都吃这一枚 */
 const rootFontPx = ref(13)
 let observer: ResizeObserver | null = null
 let drag: DragState | null = null
 let rafId = 0
 let lastTs = 0
-/** 系统减少动态 / 全局动效开关关掉时自转不启动（拖拽仍可手动转球） */
+/** 自转时钟（s）：只给簇内自转用，与全局 yaw 同一节流条件 */
+let spinClock = 0
+/** 系统减少动态 / 全局动效开关关掉时自转不启动（拖拽仍可手动转场景） */
 let autoRotate = true
 
 function readRootFontPx(): void {
@@ -331,14 +270,39 @@ const clusterKeys = computed(() => {
   return map
 })
 
-/** 球面布局：每个文件夹一块「大陆」，成员铺在簇冠里。只在节点集变化时重算，
- *  自转的每一帧只做旋转 + 投影，不碰布局。 */
-const globe = computed(() => layoutStarGlobe(
+/** 分子布局：每个文件夹一颗分子（簇心原子 + 整球点云成员），散布互不相碰。
+ *  只在节点集变化时重算；自转的每一帧只做簇内自转 + 全局公转 + 投影，不碰布局。 */
+const molecules = computed(() => layoutMolecules(
   visibleLayout.value.nodes.map(n => ({ id: n.id, weight: n.weight, hub: folderById.value.has(n.id) })),
   clusterKeys.value,
 ))
 
+/** 簇键 → 分子：每帧双轴变换按它取自转参数，避免遍历查找 */
+const clusterByKey = computed(() => {
+  const map = new Map<string, MoleculeCluster>()
+  for (const c of molecules.value.clusters) map.set(c.key, c)
+  return map
+})
+
+/** 分子云外接半径（归一化）：视口收拢按它定尺寸 */
+const extent = computed(() => moleculeExtent(molecules.value))
+
 // ---- 形状映射（静态部分） ----
+
+/** 体积球渐变档位：id 与着色档类名一一对应（见 typeClass），
+ *  每枚只在 defs 上绑 --kg-stop 指向角色令牌，三段混色规则收敛在 CSS 一处 */
+const ballGradients = [
+  { id: 'kgb-c0', token: 'var(--accent-primary)' },
+  { id: 'kgb-c1', token: 'var(--accent-purple)' },
+  { id: 'kgb-c2', token: 'var(--accent-green)' },
+  { id: 'kgb-c3', token: 'var(--accent-orange)' },
+  { id: 'kgb-c4', token: 'var(--accent-cyan)' },
+  { id: 'kgb-c5', token: 'var(--accent-yellow)' },
+  { id: 'kgb-c6', token: 'var(--accent-indigo)' },
+  { id: 'kgb-cx', token: 'var(--text-tertiary)' },
+  { id: 'kgb-doc', token: 'var(--accent-cyan)' },
+  { id: 'kgb-folder', token: 'var(--kb-zhu)' },
+]
 
 const colorIndex = computed(() => render.value.colorIndex)
 /** 未登记的脏类型走中性档，不跟 person 抢同一个颜色；笔记/文件夹节点走各自的专档 */
@@ -375,14 +339,14 @@ const baseNodes = computed<NodeBase[]>(() => {
   const near = neighbors.value.nodes
   const labels = labelSet.value
   const ents = entityById.value
-  const docs = docById.value
   const folders = folderById.value
   const matched = matchedIds.value
   const sizeFactor = settings.sizeFactor
   const hover = hoverId.value
   const out: NodeBase[] = []
   for (const n of visibleLayout.value.nodes) {
-    const u = globe.value.points.get(n.id)
+    const key = clusterKeys.value.get(n.id) ?? ''
+    const u = molecules.value.members.get(key)?.get(n.id)
     if (!u) continue
     const e = ents.get(n.id)
     const isHub = folders.has(n.id)
@@ -390,33 +354,54 @@ const baseNodes = computed<NodeBase[]>(() => {
     const cls = [
       typeClass(n.group),
       isHub ? 'is-foldernode' : '',
-      docs.has(n.id) ? 'is-docnode' : '',
       e && e.confidence < 0.5 ? 'is-weak' : '',
       e?.status === 'rejected' ? 'is-gone' : '',
       n.id === sel ? 'is-selected' : '',
       sel && !hl ? 'is-dim' : '',
       matched !== null && !matched.has(n.id) ? 'is-filtered' : '',
+      hover && n.id === hover ? 'is-hover' : '',
     ].filter(Boolean).join(' ')
     // 半径只乘显示系数（100 = 现状）；深度系数在每帧投影时另乘
     out.push({
       id: n.id,
+      clusterKey: key,
       u,
       r: starNodeRadius(n.weight, sizeFactor),
       label: labels.has(n.id) ? n.label : '',
       cls,
-      pill: isHub || n.id === sel || near.has(n.id) || n.id === hover,
+      pill: isHub || n.id === sel || near.has(n.id) || n.id === hover || n.id === nudgeId.value,
     })
   }
   return out
 })
 
-// ---- 每帧的旋转与投影 ----
+// ---- 每帧的簇内自转 + 全局公转与投影 ----
 
 const projected = computed(() => {
   const y = yaw.value
   const p = pitch.value
+  const spin = spinClock * SPIN_SPEED
+  const ox = viewOffset.value.x
+  const oy = viewOffset.value.y
+  const clusters = clusterByKey.value
   const out = new Map<string, ProjectedPoint>()
-  for (const b of baseNodes.value) out.set(b.id, projectPoint(rotatePoint(b.u, y, p), GLOBE_RADIUS))
+  for (const b of baseNodes.value) {
+    const c = clusters.get(b.clusterKey)
+    if (!c) continue
+    // 第一轴：簇内自转（绕各自倾角的轴）——局部单位点 → 分子半径像素
+    const local = rotatePoint(b.u, spin + c.spinPhase, c.tilt)
+    const world = {
+      x: (c.center.x + c.radius * local.x) * WORLD_RADIUS,
+      y: (c.center.y + c.radius * local.y) * WORLD_RADIUS,
+      z: (c.center.z + c.radius * local.z) * WORLD_RADIUS,
+    }
+    // 第二轴：全局公转（绕场景中心的 Y/X）+ 透视投影 + 导航平移
+    const pr = projectWorld(rotatePoint(world, y, p), WORLD_RADIUS)
+    // 单节点拖拽的持久偏移：投影平面系（viewBox 像素）里的整体平移，与深度无关，
+    // 所以拖拽 1:1 跟手；z 恒 0 —— 偏移不参与前后景判定，原子不会「跑到背面」
+    const off = nodeOffsets.get(b.id)
+    out.set(b.id, { ...pr, x: pr.x + ox + (off?.x ?? 0), y: pr.y + oy + (off?.y ?? 0) })
+  }
   return out
 })
 
@@ -462,8 +447,9 @@ const edgeMarks = computed<EdgeMark[]>(() => {
   const mentions = mentionById.value
   // 连线粗细倍率（P2 滑杆）：只乘系数，starEdgeWidth 的钳制上下限照旧
   const weightFactor = settings.weightFactor
-  // 四种线型必须一眼可分：语义关系实线；从属细实线（弱化，纯结构）；
-  // 共现虚线 + 「共现 n」（统计相似度）；提及点线 + 「提及」（导航通路）。少一样都会让人误读。
+  // 一律实线（2026-12-14 口径：只画真实的线）：语义关系实线；从属细实线（弱化，
+  // 纯结构）；共现降存在感 + 「共现 n」（统计相似度）；提及黄色 + 「提及」（导航通路）。
+  // 少一样都会让人误读。
   const showAllLabels = visibleLayout.value.edges.length <= DENSE_LABELS
   const matched = matchedIds.value
   const out: EdgeMark[] = []
@@ -507,30 +493,6 @@ const edgeMarks = computed<EdgeMark[]>(() => {
   return out
 })
 
-/** 参照线每帧重画：只把可见半球的采样点连成折线，转到背面自动消失 */
-const rings = computed<{ id: string; d: string }[]>(() => {
-  const y = yaw.value
-  const p = pitch.value
-  const out: { id: string; d: string }[] = []
-  for (const ring of RING_DEFS) {
-    let d = ''
-    let open = false
-    // 多走一圈收尾：闭合的圈从背面绕回来时首尾正好接上
-    for (let i = 0; i <= RING_N; i++) {
-      const rp = rotatePoint(ring.pts[i % RING_N], y, p)
-      if (rp.z <= RING_LIMB_Z) {
-        const pr = projectPoint(rp, GLOBE_RADIUS)
-        d += `${open ? 'L' : 'M'}${pr.x.toFixed(1)} ${pr.y.toFixed(1)}`
-        open = true
-      } else {
-        open = false
-      }
-    }
-    if (d) out.push({ id: ring.id, d })
-  }
-  return out
-})
-
 /** 有没有图看的是「库里有没有节点」，不是「视口里此刻有没有」 */
 const showGraph = computed(() => !error.value && visibleLayout.value.nodes.length > 0)
 
@@ -542,10 +504,10 @@ const emptyTitle = computed(() => {
 /** 副句只在「真空」时给行动指引；加载中 / 报错保持单行，不叠无关文案 */
 const emptySub = computed(() => (error.value || loading.value ? '' : KG_EMPTY_SUB))
 
-// ---- 视口：把星球收拢进舞台（球心恒在原点，平移交给旋转） ----
+// ---- 视口：把分子云收拢进舞台（场景中心恒在原点，导航平移走 viewOffset） ----
 
 function fitView(): void {
-  const half = silhouette + GLOBE_PAD
+  const half = extent.value * WORLD_RADIUS + WORLD_PAD
   const aspect = viewBox.value.width / viewBox.value.height
   let w = Math.max(half * 2, MIN_VIEW)
   let h = w / aspect
@@ -558,8 +520,8 @@ function fitView(): void {
 
 /** 首次拿到「有节点 + 有舞台尺寸」才收拢一次；追加节点不重排视口（与平面视图同口径） */
 let needsFit = true
-watch([globe, stageWidth], () => {
-  if (!needsFit || stageWidth.value <= 0 || globe.value.points.size === 0) return
+watch([molecules, stageWidth], () => {
+  if (!needsFit || stageWidth.value <= 0 || molecules.value.members.size === 0) return
   needsFit = false
   fitView()
 })
@@ -580,30 +542,85 @@ function onWheel(e: WheelEvent): void {
 
 function listenPointer(): void {
   window.addEventListener('pointermove', onPointerMove)
+  // 只有主动松手才配走 onPointerUp（产惯性 / 当点击）；系统取消与失焦都纯收束
   window.addEventListener('pointerup', onPointerUp)
-  window.addEventListener('pointercancel', onPointerUp)
+  window.addEventListener('pointercancel', onPointerCancel)
+  // 拖出窗口 / Alt-Tab 切走时 pointerup 可能永远不来，blur 兜底收束，
+  // 否则 drag 永挂、dragging 永真，星图会僵住且之后所有拖拽都失效
+  window.addEventListener('blur', onPointerCancel)
+}
+
+/** 被动收束（系统取消手势 / 失焦）：本次位移保留在 nodeOffsets 里，不留惯性 */
+function onPointerCancel(): void {
+  clearPointer()
 }
 
 function clearPointer(): void {
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
   window.removeEventListener('pointercancel', onPointerUp)
+  window.removeEventListener('blur', onPointerCancel)
+  const d = drag
+  if (d && d.target) {
+    try {
+      if (d.target.hasPointerCapture?.(d.pid)) d.target.releasePointerCapture(d.pid)
+    } catch { /* 元素已卸载 / 不支持捕获时忽略 */ }
+  }
   drag = null
   dragging.value = false
+  nudgeId.value = ''
+}
+
+/** 指针捕获到事件当前元素：拖着跑出窗口再松手，pointerup 依然回到这里 */
+function captureDrag(e: PointerEvent): void {
+  try {
+    (e.currentTarget as Element | null)?.setPointerCapture?.(e.pointerId)
+  } catch { /* 不支持捕获的环境忽略 */ }
 }
 
 function onNodeDown(e: PointerEvent, n: NodeMark): void {
   if (e.button !== 0) return
-  drag = { id: n.id, startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false }
+  drag = {
+    id: n.id, startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY,
+    moved: false, vx: 0, vy: 0, lastT: 0,
+    pid: e.pointerId, target: e.currentTarget as Element | null,
+  }
   dragging.value = true
+  nudgeId.value = n.id
+  inertia = null
+  captureDrag(e)
   listenPointer()
 }
 
 function onStageDown(e: PointerEvent): void {
   if (e.button !== 0) return
-  drag = { id: '', startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false }
+  drag = {
+    id: '', startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY,
+    moved: false, vx: 0, vy: 0, lastT: 0,
+    pid: e.pointerId, target: e.currentTarget as Element | null,
+  }
   dragging.value = true
+  inertia = null
+  captureDrag(e)
   listenPointer()
+}
+
+/** 拖单个原子：屏幕位移按舞台尺寸折算成 viewBox 像素，叠加进它的持久偏移。
+ *  偏移存在投影平面系里 —— 渲染时在最终坐标上平移，深度不变，拖拽因此 1:1 跟手；
+ *  限幅 = 半个画面（viewBox 对角线的一半），节点可拖到画布任意位置而不被分子簇拴住。 */
+function nudgeNodeByPointer(d: DragState, e: PointerEvent): void {
+  const box = svgRef.value?.getBoundingClientRect()
+  if (!box || box.width <= 0 || box.height <= 0) return
+  const dxVb = ((e.clientX - d.lastX) / box.width) * viewBox.value.width
+  const dyVb = ((e.clientY - d.lastY) / box.height) * viewBox.value.height
+  const prev = nodeOffsets.get(d.id)
+  // 自适应全屏：半径取画布自身尺寸，缩放/视图变化时跟着走，不写死世界单位
+  const limit = Math.hypot(viewBox.value.width, viewBox.value.height) / 2
+  const limited = clampNudge(
+    { x: (prev?.x ?? 0) + dxVb, y: (prev?.y ?? 0) + dyVb, z: 0 },
+    limit,
+  )
+  nodeOffsets.set(d.id, limited)
 }
 
 function onPointerMove(e: PointerEvent): void {
@@ -611,17 +628,32 @@ function onPointerMove(e: PointerEvent): void {
   if (!d) return
   if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < DRAG_THRESHOLD) return
   d.moved = true
+  if (d.id) {
+    nudgeNodeByPointer(d, e)
+    d.lastX = e.clientX
+    d.lastY = e.clientY
+    return
+  }
+  // 场景拖拽：改 yaw/pitch，同时平滑出角速度给松手惯性用
+  const now = performance.now()
+  const dtSec = Math.min(0.1, Math.max(0.008, (now - d.lastT) / 1000))
+  d.vx = d.vx * 0.7 + ((e.clientX - d.lastX) * DRAG_SENS) / dtSec * 0.3
+  d.vy = d.vy * 0.7 + ((e.clientY - d.lastY) * DRAG_SENS) / dtSec * 0.3
   yaw.value = (yaw.value + (e.clientX - d.lastX) * DRAG_SENS) % TAU
   pitch.value = Math.min(PITCH_LIMIT, Math.max(-PITCH_LIMIT, pitch.value + (e.clientY - d.lastY) * DRAG_SENS))
   d.lastX = e.clientX
   d.lastY = e.clientY
+  d.lastT = now
 }
 
 function onPointerUp(): void {
   const d = drag
   clearPointer()
-  // 没拖过 = 点击：选中并补齐邻居；拖过 = 转了球，不再当点击
-  if (d && d.id && !d.moved) void selectNode(d.id)
+  if (!d) return
+  // 场景拖拽松手且还有速度 → 惯性接管（减少动态模式不产惯性；节点拖拽不产惯性）
+  if (!d.id && d.moved && autoRotate) inertia = { vx: d.vx, vy: d.vy }
+  // 没拖过 = 点击：选中并补齐邻居；拖过 = 已经动过了，不再当点击
+  if (d.id && !d.moved) void selectNode(d.id)
 }
 
 function onNodeContextMenu(e: MouseEvent, n: NodeMark): void {
@@ -630,30 +662,35 @@ function onNodeContextMenu(e: MouseEvent, n: NodeMark): void {
 
 // ---- 页头契约：导航定位 / 复位 / 重载，与另两个视图同名同型 ----
 
-/** 图谱节点导航的星图定位：把目标节点转到面向相机的一侧 + hover 高亮。
- *  不 selectNode —— 选中会补邻居，节点一变球面布局整体重算，导航反而成了捣乱。 */
+/** 把目标所在的分子的簇心平移到场景中心（viewOffset），画面聚焦这颗分子。
+ *  不转 yaw/pitch：分子各自在转，转到「正对相机」没有稳定解，平移才是确定动作。 */
+function centerOn(id: string): void {
+  const marks = nodeMarks.value
+  // 文件夹簇的键就是 hub 节点 id；空串簇没有 hub，退化为目标节点自身
+  const key = clusterKeys.value.get(id)
+  const hubId = key && folderById.value.has(key) ? key : id
+  const mark = marks.find(m => m.id === hubId) ?? marks.find(m => m.id === id)
+  if (!mark) return
+  viewOffset.value = { x: -mark.x, y: -mark.y }
+}
+
+/** 图谱节点导航的星图定位：居中目标分子 + hover 高亮。
+ *  不 selectNode —— 选中会补邻居，节点一变分子布局整体重算，导航反而成了捣乱。 */
 function focusNode(id: string): void {
-  const u = globe.value.points.get(id)
-  if (!u) return
-  const f = yawPitchToFace(u)
-  yaw.value = f.yaw
-  pitch.value = f.pitch
+  centerOn(id)
   hoverId.value = id
 }
 
-/** 面板行导航：转到节点正面 + 选中（与平面视图的 locateNode 同口径） */
+/** 面板行导航：居中目标分子 + 选中（与平面视图的 locateNode 同口径） */
 function locateNode(id: string): void {
-  const u = globe.value.points.get(id)
-  if (!u) return
-  const f = yawPitchToFace(u)
-  yaw.value = f.yaw
-  pitch.value = f.pitch
+  centerOn(id)
   void selectNode(id)
 }
 
 function resetView(): void {
   yaw.value = YAW0
   pitch.value = PITCH0
+  viewOffset.value = { x: 0, y: 0 }
   needsFit = false
   fitView()
 }
@@ -669,14 +706,27 @@ defineExpose({
   nodeDirectory, graphCounts, matchCount, focusNode,
 })
 
-// ---- 主循环：常速自转，悬停 / 拖拽 / 无节点时停（停了就一帧都不重算） ----
+// ---- 主循环：常速公转 + 簇内自转，悬停 / 拖拽 / 无节点时停（停了就一帧都不重算） ----
 
 function loop(ts: number): void {
   rafId = requestAnimationFrame(loop)
   const dt = lastTs > 0 ? (ts - lastTs) / 1000 : 0
   lastTs = ts
-  if (dt <= 0 || !autoRotate || dragging.value || pointerInside.value || !showGraph.value) return
-  yaw.value = (yaw.value + AUTO_SPEED * dt) % TAU
+  if (dt <= 0 || !showGraph.value) return
+  // 交互期（拖拽/悬停）自转公转全停；减少动态模式下也不自动转
+  if (dragging.value || pointerInside.value || !autoRotate) return
+  if (inertia) {
+    // 松手惯性：按末速度继续转，指数衰减到停稳
+    yaw.value = (yaw.value + inertia.vx * dt) % TAU
+    pitch.value = Math.min(PITCH_LIMIT, Math.max(-PITCH_LIMIT, pitch.value + inertia.vy * dt))
+    const decay = Math.exp(-INERTIA_DECAY * dt)
+    inertia.vx *= decay
+    inertia.vy *= decay
+    if (Math.hypot(inertia.vx, inertia.vy) < INERTIA_STOP) inertia = null
+  } else {
+    yaw.value = (yaw.value + AUTO_SPEED * dt) % TAU
+  }
+  spinClock += dt
 }
 
 onMounted(() => {

@@ -109,14 +109,15 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useKnowledgeStore } from '@/stores/knowledge'
 import { useKnowledgeGraphSettingsStore } from '@/stores/knowledge-graph-settings'
 import { type KgNodeDirItem } from '../../composables/useKnowledgeGraph'
+import { KG_MAX_NODES } from '../../composables/knowledge-graph/limits'
 import KnowledgeGraphView from './KnowledgeGraphView.vue'
 import KnowledgeStarGraph from './KnowledgeStarGraph.vue'
 import KnowledgeRadialTree from './KnowledgeRadialTree.vue'
 import KnowledgeConcentric from './KnowledgeConcentric.vue'
 import KnowledgeGraphSettings from './KnowledgeGraphSettings.vue'
 
-/** 命中列表 DOM 行数闸：画布上限 600，全部平铺既慢也翻不到底 */
-const MAX_HIT_ITEMS = 600
+/** 命中列表 DOM 行数闸：画布上限即上限，全部平铺既慢也翻不到底 */
+const MAX_HIT_ITEMS = KG_MAX_NODES
 
 /** 视图档位表：**加一档只动这里**（外加一个组件 ref 与一段挂载分支）。
  *  group = 下拉里的 optgroup 分组；数组顺序 = 下拉里看到的顺序 */
@@ -306,14 +307,19 @@ function onModeChange(e: Event): void {
   if (VIEW_IDS.has(v)) viewMode.value = v as ViewMode
 }
 
-/** 适应画布：平面 = fitView 收拢全图；其余三档 = resetView 复位视口与选中 */
+/** 适应画布：平面 = fitView 收拢全图；其余三档 = resetView 复位视口与选中。
+ *  两个入口都连显示设置一并还原默认（2026-12-15 用户指定）——否则滑块停在上次的值，
+ *  画面不是初始状态，「适应」就只适应了一半。 */
 function fitOrReset() {
+  settings.resetDefaults()
   if (viewMode.value === 'flat') graphRef.value?.fitView()
   else svgViewRef.value?.resetView()
 }
 
-/** 重新加载：两个视图都 expose 了 reload，统一入口省得模板里写分支 */
+/** 重新加载：两个视图都 expose 了 reload，统一入口省得模板里写分支。
+ *  与「适应画布」同口径，先还原显示设置再重拉，避免旧调节参数混进新数据。 */
 function reload() {
+  settings.resetDefaults()
   void activeRef.value?.reload()
 }
 

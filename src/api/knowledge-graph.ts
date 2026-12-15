@@ -75,13 +75,6 @@ export interface KgMention {
   char_end: number
 }
 
-export interface KgPerspective {
-  role_id: string
-  role_name: string
-  stance: string
-  weight: number
-}
-
 export interface KgAuditEntry {
   entity_type: string
   entity_id: string
@@ -95,7 +88,6 @@ export interface KgEntityDetail {
   entity: KgEntity
   mentions: KgMention[]
   relations: KgRelation[]
-  perspectives: KgPerspective[]
   audit: KgAuditEntry[]
 }
 
@@ -111,12 +103,6 @@ export interface KgDocEntity {
 export interface KgDocEntitiesResult {
   entities: KgDocEntity[]
   count: number
-}
-
-export interface KgRole {
-  id: string
-  name: string
-  knowledge_scope: string
 }
 
 /** 文档视角的节点：一篇文档 */
@@ -155,10 +141,6 @@ export interface KgDocRelationsResult {
   count: number
 }
 
-export interface KgRoleList {
-  roles: KgRole[]
-}
-
 export interface KgEntityPatch {
   name?: string
   type?: string
@@ -177,34 +159,33 @@ function qs(params: Record<string, string | number | undefined>): string {
 const seg = (id: string) => encodeURIComponent(id)
 
 export const knowledgeGraphApi = {
-  /** 当前角色可见文档产生的实体与关系 */
-  graph: (params: { role_id?: string; hops?: number; limit?: number } = {}) =>
+  /** 文档实体与关系 */
+  graph: (params: { hops?: number; limit?: number } = {}) =>
     request<KgGraphResult>(`/knowledge/graph${qs(params)}`),
 
   /** 实体列表（limit 默认 50，1–500） */
-  entities: (params: { role_id?: string; q?: string; status?: KgStatus; limit?: number } = {}) =>
+  entities: (params: { q?: string; status?: KgStatus; limit?: number } = {}) =>
     request<KgEntityListResult>(`/knowledge/entities${qs(params)}`),
 
-  /** 文档视角子图：节点 = 文档，边 = 共现实体数（虚线，标「共现 n」） */
-  docGraph: (params: { role_id?: string; limit?: number; min_shared?: number } = {}) =>
+  /** 文档视角子图：节点 = 文档，边 = 共现实体数（降存在感实线，标「共现 n」） */
+  docGraph: (params: { limit?: number; min_shared?: number } = {}) =>
     request<KgDocGraphResult>(`/knowledge/graph/docs${qs(params)}`),
 
-  /** 本文提到的实体（笺纸内联 chip 与点文档节点展开的数据源；墓碑实体不回）。
-   * 文档对该角色不可见时后端回空列表 —— 实体名与 surface 写法本身就是文档内容的摘要。 */
-  docEntities: (docId: string, params: { role_id?: string; limit?: number } = {}) =>
+  /** 本文提到的实体（笺纸内联 chip 与点文档节点展开的数据源；墓碑实体不回）。 */
+  docEntities: (docId: string, params: { limit?: number } = {}) =>
     request<KgDocEntitiesResult>(`/knowledge/docs/${seg(docId)}/entities${qs(params)}`),
 
   /** 本文实体之间的语义关系（点文档节点 → 查看实体关系；两端都在本文提及才回） */
-  docRelations: (docId: string, roleId?: string) =>
-    request<KgDocRelationsResult>(`/knowledge/docs/${seg(docId)}/relations${qs({ role_id: roleId })}`),
+  docRelations: (docId: string) =>
+    request<KgDocRelationsResult>(`/knowledge/docs/${seg(docId)}/relations`),
 
-  /** 提及该实体的可见文档（点实体节点后追加文档节点用；墓碑实体回空列表） */
-  entityDocs: (id: string, params: { role_id?: string; limit?: number } = {}) =>
+  /** 提及该实体的文档（点实体节点后追加文档节点用；墓碑实体回空列表） */
+  entityDocs: (id: string, params: { limit?: number } = {}) =>
     request<KgEntityDocsResult>(`/knowledge/entities/${seg(id)}/docs${qs(params)}`),
 
-  /** 实体详情：证据 / 关系 / 各角色视角 / 审计；实体在该角色可见范围外时后端回 404 */
-  entity: (id: string, roleId?: string) =>
-    request<KgEntityDetail>(`/knowledge/entities/${seg(id)}${qs({ role_id: roleId })}`),
+  /** 实体详情：证据 / 关系 / 审计 */
+  entity: (id: string) =>
+    request<KgEntityDetail>(`/knowledge/entities/${seg(id)}`),
 
   updateEntity: (id: string, patch: KgEntityPatch) =>
     request<unknown>(`/knowledge/entities/${seg(id)}`, {
@@ -219,30 +200,10 @@ export const knowledgeGraphApi = {
       body: JSON.stringify({ target_id: targetId }),
     }),
 
-  /** 角色视角列表（读写端点在 routes/knowledge_roles.py：视角的主语是角色） */
-  perspectives: (id: string) =>
-    request<{ perspectives: KgPerspective[] }>(`/knowledge/entities/${seg(id)}/perspectives`),
-
-  /** 写/改一个角色视角（UPSERT）；实体或角色不存在 → 404 */
-  setPerspective: (id: string, payload: { role_id: string; stance: string; weight?: number }) =>
-    request<{ perspectives: KgPerspective[] }>(`/knowledge/entities/${seg(id)}/perspectives`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    }),
-
-  /** 删一个角色视角；本来就不存在 → 404 */
-  deletePerspective: (id: string, roleId: string) =>
-    request<{ ok: boolean }>(
-      `/knowledge/entities/${seg(id)}/perspectives/${seg(roleId)}`,
-      { method: 'DELETE' },
-    ),
-
   /** status='rejected'，不物理删 */
   rejectEntity: (id: string) =>
     request<unknown>(`/knowledge/entities/${seg(id)}/reject`, { method: 'POST' }),
 
   rejectRelation: (id: string) =>
     request<unknown>(`/knowledge/relations/${seg(id)}/reject`, { method: 'POST' }),
-
-  roles: () => request<KgRoleList>('/knowledge/roles'),
 }

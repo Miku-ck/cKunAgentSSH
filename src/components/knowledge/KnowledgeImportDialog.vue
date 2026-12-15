@@ -70,24 +70,6 @@
               <p class="kid-hint">把这条会话的对话内容抽成一篇文档，切片后进入队列。</p>
             </div>
 
-            <div class="kid-shared">
-              <label class="kid-field" :for="visId">
-                <span class="kid-field-label">可见性</span>
-                <select :id="visId" v-model="visibility" class="kid-input">
-                  <option value="global">全部角色</option>
-                  <option value="role">仅本角色</option>
-                  <option value="private">仅自己</option>
-                </select>
-              </label>
-              <label class="kid-field" :for="authorId">
-                <span class="kid-field-label">作者角色</span>
-                <select :id="authorId" v-model="authorRoleId" class="kid-input">
-                  <option value="">未指定</option>
-                  <option v-for="role in store.roles" :key="role.id" :value="role.id">{{ role.name }}</option>
-                </select>
-              </label>
-            </div>
-
             <p v-if="localError || store.error" class="kid-error">{{ localError || store.error }}</p>
           </div>
 
@@ -111,7 +93,6 @@ import { computed, onMounted, onUnmounted, ref, useId } from 'vue'
 import type { Conversation } from '@/api/core'
 import { api } from '@/api/core'
 import { toFriendlyMessage } from '@/api/base'
-import type { KnowledgeVisibility } from '@/api/knowledge'
 import { useKnowledgeStore } from '@/stores/knowledge'
 import { useModalFocusTrap } from '@/composables/useModalFocusTrap'
 
@@ -127,8 +108,6 @@ const trap = useModalFocusTrap(dialogRef, { initialFocus: '.modal-close' })
 const titleId = useId()
 const urlId = useId()
 const convId = useId()
-const visId = useId()
-const authorId = useId()
 
 type ImportKind = 'file' | 'url' | 'session'
 const TABS: { key: ImportKind; label: string }[] = [
@@ -144,8 +123,6 @@ const url = ref('')
 const conversationId = ref('')
 const conversations = ref<Conversation[]>([])
 const loadingConvs = ref(false)
-const visibility = ref<KnowledgeVisibility>('global')
-const authorRoleId = ref('')
 const submitting = ref(false)
 const localError = ref('')
 
@@ -172,10 +149,6 @@ function isHttpUrl(value: string): boolean {
 async function onSubmit(): Promise<void> {
   if (submitting.value) return
   localError.value = ''
-  if (!authorRoleId.value) {
-    localError.value = '导入要指定作者角色'
-    return
-  }
   let ok = false
   if (kind.value === 'file') {
     if (!files.value.length) {
@@ -183,7 +156,7 @@ async function onSubmit(): Promise<void> {
       return
     }
     submitting.value = true
-    const res = await store.uploadDocs(files.value, visibility.value, authorRoleId.value)
+    const res = await store.uploadDocs(files.value)
     submitting.value = false
     if (res.failed.length) {
       // 部分成功也留在对话框里：失败明细要连着「已入库 N 篇」一起看才明白
@@ -201,14 +174,14 @@ async function onSubmit(): Promise<void> {
       return
     }
     submitting.value = true
-    ok = await store.importFromUrl(trimmed, visibility.value, authorRoleId.value)
+    ok = await store.importFromUrl(trimmed)
   } else {
     if (!conversationId.value) {
       localError.value = '先选一条会话'
       return
     }
     submitting.value = true
-    ok = await store.importFromSession(conversationId.value, visibility.value, authorRoleId.value)
+    ok = await store.importFromSession(conversationId.value)
   }
   submitting.value = false
   if (!ok) return
@@ -230,7 +203,6 @@ onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
   trap.activate()
   store.clearError()
-  authorRoleId.value = store.currentRoleId
   loadingConvs.value = true
   try {
     conversations.value = await api.listConversations(50, 0)
@@ -307,14 +279,6 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-8);
-}
-
-.kid-shared {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-12);
-  padding-top: var(--spacing-12);
-  border-top: 1px solid var(--divider-primary);
 }
 
 .kid-field {

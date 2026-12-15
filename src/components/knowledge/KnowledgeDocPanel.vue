@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <Transition name="kdp-fade" @after-leave="onAfterLeave">
-      <div v-if="visible" class="kdp-overlay" @click.self="requestClose">
+      <div v-if="visible" class="kdp-overlay" :class="{ 'is-side': placement === 'side' }" @click.self="requestClose">
         <div
           ref="dialogRef"
           class="kdp-dialog"
@@ -89,12 +89,14 @@ import { toFriendlyMessage } from '@/api/base'
 import { KG_TYPE_LABEL, knowledgeGraphApi, type KgDocEntity, type KgDocNode } from '@/api/knowledge-graph'
 import { MAX_DOC_ENTITIES } from '../../composables/knowledge-graph/limits'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   /** 笔记档（点笔记节点）：二选一必传 */
   doc?: KgDocNode | null
   /** 文件夹档（点文件夹节点）：从属笔记清单由视图从 containById 推导 */
   folder?: { id: string; name: string; docs: KgDocNode[] } | null
-}>()
+  /** 展示形态：默认居中弹窗；星图侧传 side，贴右竖向展示（2026-12-15 用户指定） */
+  placement?: 'center' | 'side'
+}>(), { placement: 'center' })
 const emit = defineEmits<{ close: []; navigate: [id: string]; 'navigate-doc': [id: string]; expand: [] }>()
 
 const isFolder = computed(() => !props.doc && !!props.folder)
@@ -118,9 +120,8 @@ async function fetchEntities() {
   loading.value = true
   error.value = ''
   try {
-    // 卡片只读展示所需的实体列表：单次取回，不做多角色并集。
+    // 卡片只读展示所需的实体列表：单次取回。
     // limit 多要一个：只有真超出后端上限才知道该不该提示「未列全」。
-    // 不给 role_id 时后端按 global 可见性返回。
     const res = await knowledgeGraphApi.docEntities(props.doc!.id, { limit: MAX_DOC_ENTITIES + 1 })
     const all = res.entities
     truncated.value = all.length > MAX_DOC_ENTITIES
@@ -196,6 +197,19 @@ onUnmounted(() => {
   overflow: hidden;
   /* 卡面底色 / 描边 / 圆角 / 投影由 global.css 的 [role="dialog"] 统一给 */
   outline: none;
+}
+
+/* 星图侧：不挡画面中心，贴右竖向展示（2026-12-15 用户指定；平面视图仍居中） */
+.kdp-overlay.is-side {
+  justify-content: flex-end;
+}
+
+.kdp-overlay.is-side .kdp-dialog {
+  width: min(400px, calc(100vw - 48px));
+  /* 竖着的：高度撑满可用视口，窄条比例（内容不足时主区留白、超出一屏内部滚）；
+     基础样式的 max-height 会把它钳回居中弹窗尺寸，这里必须放开 */
+  height: min(760px, calc(100vh - 48px));
+  max-height: none;
 }
 
 .kdp-head {

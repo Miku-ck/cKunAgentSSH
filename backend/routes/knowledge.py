@@ -137,6 +137,21 @@ def _detail_or_404(doc_id: str) -> dict:
     return detail
 
 
+async def _fail_if_unusable(doc: dict) -> None:
+    """入库结果是 failed 时清掉孤儿行并回 422，把可读原因交给调用方。
+
+    failed 文档在列表与详情里都不满足可见性条件，留着只会变成删不掉的不可达行；
+    错误原因原样作为 422 detail 返回，前端导入对话框按失败项展示。
+    """
+    if doc.get("status") != "failed":
+        return
+    reason = (doc.get("error") or "").strip() or "解析失败，未产出可检索内容"
+    doc_id = doc.get("id")
+    if doc_id:
+        await asyncio.to_thread(ingest.discard_document, doc_id)
+    raise HTTPException(status_code=422, detail=reason)
+
+
 def _doc_visible(doc_id: str, role_id: "Optional[str]") -> bool:
     """文档是否在该角色可见范围内。详情与切片上下文必须与列表同一口径 —— 正文全文比
     标题更能泄露内容，不可见的文档一律按「不存在」回 404。
@@ -303,6 +318,7 @@ async def create_knowledge_doc(req: DocCreateRequest):
         )
     except ingest.IngestError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    await _fail_if_unusable(doc)
     _kick_worker()
     return _detail_or_404(doc["id"])
 
@@ -326,10 +342,14 @@ async def upload_knowledge_doc(
     if not data:
         raise HTTPException(status_code=400, detail="文件内容为空")
 
-    doc = await ingest.ingest_upload(
-        filename=safe_name, mime=content_type, data=data,
-        visibility=visibility, author_role_id=author_role_id or None,
-    )
+    try:
+        doc = await ingest.ingest_upload(
+            filename=safe_name, mime=content_type, data=data,
+            visibility=visibility, author_role_id=author_role_id or None,
+        )
+    except ingest.IngestError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    await _fail_if_unusable(doc)
     _kick_worker()
     return _detail_or_404(doc["id"])
 
@@ -341,6 +361,7 @@ async def create_knowledge_doc_from_url(req: DocFromUrlRequest):
             url=req.url, visibility=req.visibility, author_role_id=req.author_role_id)
     except ingest.IngestError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    await _fail_if_unusable(doc)
     _kick_worker()
     return _detail_or_404(doc["id"])
 
@@ -354,6 +375,7 @@ async def create_knowledge_doc_from_session(req: DocFromSessionRequest):
         )
     except ingest.IngestError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    await _fail_if_unusable(doc)
     _kick_worker()
     return _detail_or_404(doc["id"])
 

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import asyncio
+import shutil
 
 import pytest
 
@@ -28,7 +29,12 @@ def kb(base_db):
     finally:
         conn.close()
     store.reset_flags()
+    # 沙箱降级路径下 uploads_root 落在仓库根、跨用例共用：起止各清一次，
+    # 否则上一个用例留下的原件会打穿本用例「只剩 1 份」的断言
+    uploads = ingest.uploads_root()
+    shutil.rmtree(uploads, ignore_errors=True)
     yield base_db
+    shutil.rmtree(uploads, ignore_errors=True)
     store.reset_flags()
 
 

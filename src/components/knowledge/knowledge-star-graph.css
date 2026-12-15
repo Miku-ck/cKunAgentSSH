@@ -1,10 +1,12 @@
 /**
- * KnowledgeStarGraph（旋转球面）的 scoped 样式 —— 与 knowledge-graph-view.css 同一范式外链。
+ * KnowledgeStarGraph（分子群）的 scoped 样式 —— 与 knowledge-graph-view.css 同一范式外链。
  *
- * 星球感由三件 SVG 件承担：轮廓圆（.kgs-globe）勾出球体边界、正面半球的经纬线
- * （.kgs-ring）随球转动、背面节点/边减淡（.is-back）压出前后景。节点是「外圈按
- * 类型着色 + 统一青色内芯」的两层同心圆；标签与节点同色，关键节点（簇心 / 选中 /
- * 邻居 / hover）的标签下面垫一枚描边胶囊。
+ * 每颗分子由节点自身呈现：簇心原子 + 整球点云成员 + 圆头「棍」连线；转到背面的
+ * 节点/边减淡（.is-back）压出前后景。没有大球轮廓件 —— 多分子散布就是全部场景。
+ *
+ * 节点渲染是分子式「体积球」：defs 里十档径向渐变（焦点偏左上，.kgs-ball-hi/mid/lo
+ * 三段高光→本色→暗部），着色档类名各引一枚（.kgb-c0..cx/doc/folder）。标签与节点
+ * 同色，关键节点（簇心 / 选中 / 邻居 / hover）的标签下面垫一枚描边胶囊。
  *
  * 标签填色是 color-mix(角色色 75%, 文本主色)：纯角色色在暗底上只有约 3.0:1，
  * 达不到正文 4.5:1 的对比度要求（见 variables.css 的 --kb-zhu 注释），混一点主色
@@ -37,22 +39,6 @@
   cursor: grabbing;
 }
 
-/* ---- 星球本体：轮廓圆 + 正面半球的经纬参照线，只描边不填实底 ---- */
-
-.kgs-globe {
-  fill: color-mix(in srgb, var(--text-secondary) 6%, transparent);
-  stroke: color-mix(in srgb, var(--text-secondary) 22%, transparent);
-  stroke-width: 1;
-  pointer-events: none;
-}
-
-.kgs-ring {
-  fill: none;
-  stroke: color-mix(in srgb, var(--text-secondary) 12%, transparent);
-  stroke-width: 1;
-  pointer-events: none;
-}
-
 .kgs-empty {
   flex: 1;
   display: flex;
@@ -75,37 +61,43 @@
   color: var(--text-secondary);
 }
 
-/* ---- 连线：四种线型与平面视图逐条对齐，少一样都会让人误读 ---- */
+/* ---- 连线：一律实线（2026-12-14 口径：只画真实的线，虚线/点线退役）。
+   语义差异转由颜色与透明度承担：从属最淡、共现降存在感、提及黄色 ---- */
 
 .kgs-edge {
   stroke: color-mix(in srgb, var(--text-secondary) 30%, transparent);
   stroke-linecap: round;
+  /* 球棍模型的「棍」：世界单位宽度（--kg-w 来自 starEdgeWidth）乘档加粗 */
+  stroke-width: calc(var(--kg-w, 1) * 1.8);
   pointer-events: none;
 }
 
+/* 弱置信边：把握不足的关系，用更淡的实线表达，不靠虚线 */
 .kgs-edge.is-weak {
-  stroke-dasharray: 4 3;
+  opacity: 0.55;
 }
 
-/* 从属边（文件夹→文档）：纯结构关系，弱化到几乎隐形的细实线，不与共现/提及抢注意力 */
+/* 从属边（文件夹→文档）：纯结构关系，保持细实线不加粗，不与共现/提及抢注意力 */
 .kgs-edge.is-contain {
   stroke: color-mix(in srgb, var(--text-secondary) 14%, transparent);
+  stroke-width: calc(var(--kg-w, 1) * 1);
 }
 
-/* 共现边：虚线是硬要求 —— 它是统计相似度，不是模型抽取的语义关系 */
+/* 共现边：它是统计相似度，不是模型抽取的语义关系 —— 降一档存在感，但仍是实线 */
 .kgs-edge.is-cooc {
-  stroke-dasharray: 5 4;
+  opacity: 0.62;
 }
 
-/* 「提及」边：点线 + 「提及」标签，第三种线型 —— 既不是语义关系，
-   也不是共现统计，是「这篇笔记提到了这个实体」的导航通路 */
+/* 「提及」边：黄色实线 + 「提及」标签 —— 既不是语义关系，也不是共现统计，
+   是「这篇笔记提到了这个实体」的导航通路 */
 .kgs-edge.is-mention {
   stroke: var(--accent-yellow);
-  stroke-dasharray: 2 4;
 }
 
 .kgs-edge.is-hl {
   stroke: var(--accent-primary);
+  /* 选中/邻居高亮：棍再加粗一档 */
+  stroke-width: calc(var(--kg-w, 1) * 2.6);
 }
 
 .kgs-edge.is-gone {
@@ -131,48 +123,65 @@
   /* 显示设置的「文本透明度」档：100% = 1（现状），变量由 svg style 下发 */
   opacity: var(--kg-text-opacity, 1);
   paint-order: stroke fill;
-  stroke: color-mix(in srgb, var(--bg-elevated) 85%, transparent);
+  /* 同 -solid 档：liquid 的 --bg-elevated 是渐变，color-mix 不吃 gradient */
+  stroke: color-mix(in srgb, var(--bg-elevated-solid) 85%, transparent);
   stroke-width: calc(5px * var(--kg-zoom, 1));
   stroke-linejoin: round;
   pointer-events: none;
 }
 
-/* ---- 节点：外圈按类型着色 + 统一青色内芯，没有光晕层 ---- */
+/* ---- 节点：分子式体积球（共享径向渐变，十档各一枚）---- */
 
 .kgs-node {
   cursor: pointer;
 }
 
 .kgs-body {
-  fill: color-mix(in srgb, var(--kg-role) 26%, transparent);
+  /* 兜底中性档；九个着色档类名在下方各引自己的渐变 */
+  fill: url(#kgb-cx);
   stroke: var(--kg-role);
-  stroke-width: 2;
+  stroke-width: 1.6;
 }
 
-/* 内芯全图统一青色：一眼分出「这是一个节点」，外圈才轮到说「它是哪一类」 */
-.kgs-core {
-  fill: var(--accent-cyan);
-  pointer-events: none;
-}
+/* 三段混色规则一处收敛：角色令牌绑定在 defs 的 --kg-stop 上，两端读主题令牌 */
+.kgs-ball-hi { stop-color: color-mix(in srgb, var(--kg-stop) 45%, var(--kg-shade-hi)); }
+.kgs-ball-mid { stop-color: var(--kg-stop); }
+.kgs-ball-lo { stop-color: color-mix(in srgb, var(--kg-stop) 55%, var(--kg-shade-lo)); }
 
+.kg-c0 .kgs-body { fill: url(#kgb-c0); }
+.kg-c1 .kgs-body { fill: url(#kgb-c1); }
+.kg-c2 .kgs-body { fill: url(#kgb-c2); }
+.kg-c3 .kgs-body { fill: url(#kgb-c3); }
+.kg-c4 .kgs-body { fill: url(#kgb-c4); }
+.kg-c5 .kgs-body { fill: url(#kgb-c5); }
+.kg-c6 .kgs-body { fill: url(#kgb-c6); }
+.kg-cx .kgs-body { fill: url(#kgb-cx); }
+.kg-doc .kgs-body { fill: url(#kgb-doc); }
+.kg-folder .kgs-body { fill: url(#kgb-folder); }
+
+/* 弱置信：降饱和压暗，填实球上仍可辨（不靠虚线） */
 .kgs-node.is-weak .kgs-body {
-  fill: color-mix(in srgb, var(--kg-role) 12%, transparent);
-  stroke-dasharray: 3 2;
+  filter: saturate(0.55) brightness(0.85);
 }
 
+/* 选中：描边加粗 + 同色柔光；hover：只给柔光，不改尺寸（球面布局位置不跳） */
 .kgs-node.is-selected .kgs-body {
-  fill: color-mix(in srgb, var(--kg-role) 46%, transparent);
+  stroke-width: 3;
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--kg-role) 68%, transparent));
+}
+
+.kgs-node.is-hover .kgs-body {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--kg-role) 55%, transparent));
+}
+
+/* 拖动态：与选中同档描边加粗，手上有个「捏住」的反馈（不改尺寸，布局不跳） */
+.kgs-node.is-nudge .kgs-body {
   stroke-width: 3;
 }
 
 .kgs-node.is-gone .kgs-body {
   fill: transparent;
   stroke: var(--text-tertiary);
-  stroke-dasharray: none;
-}
-
-.kgs-node.is-gone .kgs-core {
-  fill: var(--text-tertiary);
 }
 
 /* 背面档：转到地球背面的节点与边减淡，压出前后景 —— 在 .is-dim 之前声明，同落时取更弱值 */
@@ -189,11 +198,7 @@
   opacity: 0.18;
 }
 
-/* 笔记节点：青色虚线外圈，与实心外圈的实体节点区分开；
-   与中性档 .kg-cx 落同一元素时这里特异性更高，青色必胜出 */
-.kgs-node.is-docnode .kgs-body {
-  stroke-dasharray: 5 3;
-}
+/* 笔记节点不再有专属描边档：体积球时代靠 kg-doc 的青色渐变与实体类型色区分 */
 
 /* 文件夹节点：簇心，外圈加粗到 3 —— 不用放大半径，簇心位置不变 */
 .kgs-node.is-foldernode .kgs-body {
@@ -209,7 +214,8 @@
   opacity: var(--kg-text-opacity, 1);
   /* 胶囊底衬：粗描边垫到文字下层（同 FileTypeIcon 的 paint-order 手法），免测文字宽画 rect */
   paint-order: stroke fill;
-  stroke: color-mix(in srgb, var(--bg-elevated) 85%, transparent);
+  /* 同 -solid 档：liquid 的 --bg-elevated 是渐变，color-mix 不吃 gradient */
+  stroke: color-mix(in srgb, var(--bg-elevated-solid) 85%, transparent);
   stroke-width: calc(6px * var(--kg-zoom, 1));
   stroke-linejoin: round;
 }
@@ -219,8 +225,12 @@
   stroke: none;
 }
 
+/* 胶囊底衬走 -solid 档：liquid 的 --bg-elevated 是多层玻璃渐变（给卡片用），
+   而 SVG fill 的合法 paint 不含 gradient 函数，会整块掉成默认黑 */
 .kgs-pill {
-  fill: var(--bg-elevated);
+  fill: var(--bg-elevated-solid);
+  /* 与标签文字同吃「文本透明度」档：调到 0 时胶囊一并隐去，不留空药丸 */
+  opacity: var(--kg-text-opacity, 1);
   stroke: var(--kg-role);
   stroke-width: calc(1px * var(--kg-zoom, 1));
 }

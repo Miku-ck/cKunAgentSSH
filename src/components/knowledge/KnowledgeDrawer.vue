@@ -23,8 +23,8 @@
         <input
           class="kbd-search"
           type="search"
-          :value="store.filters.q"
-          placeholder="搜索文件…"
+          :value="store.query"
+          placeholder="搜索笔记…"
           aria-label="搜索笔记"
           @input="onQuery"
         />
@@ -34,7 +34,14 @@
       </div>
     </div>
 
-    <ul class="cards" @dragover.prevent="onDragOverLoose" @drop.prevent="onDropLoose">
+    <KnowledgeSearchHits
+      v-if="isSearching"
+      :hits="store.hits"
+      :searching="store.searching"
+      @pick="onHit"
+    />
+
+    <ul v-else class="cards" @dragover.prevent="onDragOverLoose" @drop.prevent="onDropLoose">
       <!-- 文件夹分组卡：一张白卡收一个分组，组内行用虚线枝杈连到组头 -->
       <li
         v-for="folder in visibleFolders"
@@ -160,6 +167,8 @@
         </button>
       </li>
 
+      <li v-if="!items.length && !org.folders.length" class="folder-empty">还没有笔记，点 ＋ 新建或导入</li>
+
     </ul>
 
     <KnowledgeNewMenu
@@ -193,9 +202,10 @@ import { useKnowledgeStore } from '@/stores/knowledge'
 import { useKnowledgeOrgStore } from '@/stores/knowledge-org'
 import { useConfirm } from '@/composables/useConfirm'
 import { toFriendlyMessage } from '@/api/base'
-import { knowledgeApi } from '@/api/knowledge'
+import { knowledgeApi, type KnowledgeSearchHit } from '@/api/knowledge'
 import KnowledgeNewMenu, { type NewKind } from './KnowledgeNewMenu.vue'
 import KnowledgeDocMenu, { type DocMenuAction, type DocMenuTarget } from './KnowledgeDocMenu.vue'
+import KnowledgeSearchHits from './KnowledgeSearchHits.vue'
 
 export type ItemKind = 'doc'
 
@@ -215,7 +225,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  select: [id: string, kind: ItemKind]
+  select: [id: string, kind: ItemKind, chunkId?: string]
   create: [kind: NewKind]
   /** 左栏内删除了文档：让页面清掉指向它的 activeId */
   deleted: [id: string]
@@ -230,7 +240,7 @@ const menuOpen = ref(false)
 const dragging = ref<CardItem | null>(null)
 const dropFolderId = ref('')
 
-const query = computed(() => store.filters.q.trim())
+const isSearching = computed(() => !!store.query)
 
 const items = computed<CardItem[]>(() => {
   return store.docs.map(d => ({
@@ -244,14 +254,16 @@ const items = computed<CardItem[]>(() => {
 
 const looseItems = computed(() => items.value.filter(i => !i.folderId))
 
-const visibleFolders = computed(() =>
-  org.folders.filter(f => !query.value || itemsOf(f.id).length > 0),
-)
+const visibleFolders = computed(() => org.folders)
 
 const totalLabel = computed(() => {
-  const n = items.value.length
-  return query.value ? `${n} / ${store.docsTotal} 条` : `${n} 条`
+  if (isSearching.value) return `${store.hits.length} 条结果`
+  return `${store.docsTotal} 条`
 })
+
+function onHit(h: KnowledgeSearchHit): void {
+  emit('select', h.doc_id, 'doc', h.chunk_id)
+}
 
 function itemsOf(folderId: string): CardItem[] {
   return items.value.filter(i => i.folderId === folderId)
@@ -263,11 +275,11 @@ function isActive(item: CardItem): 'true' | undefined {
 
 let queryTimer: ReturnType<typeof setTimeout> | undefined
 
-/** 搜索即时化：input 触发 + 250ms 防抖（原来要按回车才搜，可用性差） */
+/** 检索：input 触发 + 250ms 防抖，走后端三路融合检索（全文 + 向量 + 图谱扩展） */
 function onQuery(e: Event): void {
   const value = (e.target as HTMLInputElement).value
   clearTimeout(queryTimer)
-  queryTimer = setTimeout(() => { void store.setFilters({ q: value }) }, 250)
+  queryTimer = setTimeout(() => { void store.search(value) }, 250)
 }
 
 onUnmounted(() => clearTimeout(queryTimer))
@@ -385,8 +397,6 @@ async function duplicateDoc(item: CardItem): Promise<void> {
   const created = await store.createManualDoc({
     title: `${detail.title || item.title} 副本`,
     content: detail.content,
-    visibility: detail.visibility,
-    author_role_id: detail.author_role_id || store.currentRoleId,
     // 副本内容与原文完全相同：显式跳过同内容去重，用户就是要第二篇
     allow_duplicate: true,
   })

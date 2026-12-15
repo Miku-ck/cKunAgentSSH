@@ -105,6 +105,7 @@
 
 .kgc-node text {
   fill: var(--text-primary);
+  opacity: var(--kg-text-opacity, 1);
   font-size: calc(0.7692rem * var(--kg-zoom, 1));
   paint-order: stroke fill;
   /* 描边垫底统一画布底，与径向树同口径：缩放到很小时字仍然可读 */

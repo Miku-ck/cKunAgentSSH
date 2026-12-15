@@ -1,14 +1,16 @@
 /**
- * 星图（旋转球面）几何核心的单测 —— 确定性、球冠互斥与投影口径在这里钉死。
+ * 星图（分子群）几何核心的单测 —— 确定性、整球点云与簇心互斥口径在这里钉死。
  * 与 knowledge-radial-core.test.ts 同法：纯函数、无 DOM、无随机。
  */
 import { describe, expect, it } from 'vitest'
 import {
   depthFactor,
-  globeSilhouetteRadius,
   labelWidthUnits,
-  layoutStarGlobe,
-  projectPoint,
+  clampNudge,
+  layoutMolecules,
+  moleculeExtent,
+  MOLECULE_BASE_RADIUS,
+  projectWorld,
   rotatePoint,
   SCALE_FAR,
   SCALE_NEAR,
@@ -17,8 +19,6 @@ import {
   starEdgeWidth,
   starNodeRadius,
   type StarNodeInput,
-  type Vec3,
-  yawPitchToFace,
 } from './knowledge-star-core'
 
 /** 三个文件夹各带几篇笔记，另加未归档与游离节点 */
@@ -44,95 +44,121 @@ function fixture(): { nodes: StarNodeInput[]; keys: Map<string, string> } {
   return { nodes, keys }
 }
 
-/** 两个单位向量之间的球面角距 */
-function angleBetween(a: Vec3, b: Vec3): number {
-  const dot = Math.min(1, Math.max(-1, a.x * b.x + a.y * b.y + a.z * b.z))
-  return Math.acos(dot)
-}
-
-describe('layoutStarGlobe', () => {
+describe('layoutMolecules', () => {
   it('空输入给空布局，不给半个节点', () => {
-    const out = layoutStarGlobe([], new Map())
-    expect(out.points.size).toBe(0)
+    const out = layoutMolecules([], new Map())
+    expect(out.clusterOf.size).toBe(0)
+    expect(out.members.size).toBe(0)
     expect(out.clusters).toEqual([])
   })
 
   it('同一份输入永远产出同一组坐标（确定性硬要求）', () => {
     const a = fixture()
     const b = fixture()
-    const first = layoutStarGlobe(a.nodes, a.keys)
-    const second = layoutStarGlobe(b.nodes, b.keys)
-    expect([...first.points.entries()]).toEqual([...second.points.entries()])
+    const first = layoutMolecules(a.nodes, a.keys)
+    const second = layoutMolecules(b.nodes, b.keys)
     expect(first.clusters).toEqual(second.clusters)
-  })
-
-  it('每个节点都是单位向量，且落在自己簇的球冠角半径内', () => {
-    const { nodes, keys } = fixture()
-    const out = layoutStarGlobe(nodes, keys)
-    expect(out.points.size).toBe(nodes.length)
-    for (const n of nodes) {
-      const p = out.points.get(n.id)
-      expect(p, `${n.id} 没有落点`).toBeDefined()
-      expect(Math.hypot(p!.x, p!.y, p!.z), `${n.id} 不是单位向量`).toBeCloseTo(1, 6)
-      const cluster = out.clusters.find(c => c.key === keys.get(n.id))
-      expect(cluster, `${n.id} 的簇不存在`).toBeDefined()
-      expect(angleBetween(p!, cluster!.center), `${n.id} 落在簇冠外`)
-        .toBeLessThanOrEqual(cluster!.radius + 1e-6)
+    for (const [key, members] of first.members) {
+      expect([...members.entries()]).toEqual([...second.members.get(key)!.entries()])
     }
+    expect([...first.clusterOf.entries()].sort()).toEqual([...second.clusterOf.entries()].sort())
   })
 
-  it('簇与簇不重叠：簇心角距 ≥ 两簇角半径之和（末态互斥的收尾保证）', () => {
+  it('clusterOf 覆盖每个节点：登记了的给簇键，没登记的进空串簇', () => {
+    const out = layoutMolecules(
+      [{ id: 'a', weight: 1 }, { id: 'b', weight: 1 }],
+      new Map([['a', 'k1']]),
+    )
+    expect(out.clusterOf.get('a')).toBe('k1')
+    expect(out.clusterOf.get('b')).toBe('')
+    expect([...out.members.keys()].sort()).toEqual(['', 'k1'])
+  })
+
+  it('成员点守恒：每个节点恰好一个点；簇心原子在原点，其余是单位向量', () => {
     const { nodes, keys } = fixture()
-    const out = layoutStarGlobe(nodes, keys)
+    const out = layoutMolecules(nodes, keys)
+    let total = 0
+    for (const members of out.members.values()) {
+      total += members.size
+      for (const p of members.values()) {
+        expect(Math.hypot(p.x, p.y, p.z)).toBeLessThanOrEqual(1 + 1e-9)
+      }
+    }
+    expect(total).toBe(nodes.length)
+    // hub 排序后必然是簇内第 0 个 → 落局部原点
+    for (const c of out.clusters) {
+      const hub = nodes.find(n => n.hub && keys.get(n.id) === c.key)
+      if (!hub) continue
+      expect(out.members.get(c.key)!.get(hub.id), `${c.key} 的簇心没落在原点`)
+        .toEqual({ x: 0, y: 0, z: 0 })
+    }
+    // 非簇心成员严格在单位球面上（整球点云，不是球面帽）
+    const d1 = out.members.get('f1')!.get('d1')!
+    expect(Math.hypot(d1.x, d1.y, d1.z)).toBeCloseTo(1, 9)
+  })
+
+  it('分子半径随成员数缓增：单原子取基础半径，同规模同半径', () => {
+    const { nodes, keys } = fixture()
+    const out = layoutMolecules(nodes, keys)
+    const byKey = new Map(out.clusters.map(c => [c.key, c]))
+    // f1/f2/f3 各 3 成员、空串簇 2 成员：半径只随规模走，同规模相等
+    expect(byKey.get('f1')!.radius).toBeCloseTo(byKey.get('f2')!.radius, 9)
+    expect(byKey.get('')!.radius).toBeLessThan(byKey.get('f2')!.radius)
+    const single = layoutMolecules(
+      [{ id: 's', weight: 1, hub: true }],
+      new Map([['s', 's']]),
+    )
+    expect(single.clusters[0].radius).toBeCloseTo(MOLECULE_BASE_RADIUS, 9)
+  })
+
+  it('分子之间不重叠：簇心平面距 ≥ 两半径之和 + 空隙（末态互斥的收尾保证）', () => {
+    const { nodes, keys } = fixture()
+    const out = layoutMolecules(nodes, keys)
     for (let i = 0; i < out.clusters.length; i++) {
       for (let j = i + 1; j < out.clusters.length; j++) {
         const a = out.clusters[i]
         const b = out.clusters[j]
-        expect(angleBetween(a.center, b.center), `簇 ${a.key} 与 ${b.key} 叠在一起`)
+        const dist = Math.hypot(b.center.x - a.center.x, b.center.y - a.center.y)
+        expect(dist, `分子 ${a.key} 与 ${b.key} 叠在一起`)
           .toBeGreaterThanOrEqual(a.radius + b.radius - 1e-6)
       }
     }
   })
 
-  it('簇心节点（文件夹）落在簇心，其余成员围着它', () => {
-    const { nodes, keys } = fixture()
-    const out = layoutStarGlobe(nodes, keys)
-    for (const c of out.clusters) {
-      const hub = nodes.find(n => n.hub && keys.get(n.id) === c.key)
-      if (!hub) continue
-      const p = out.points.get(hub.id)!
-      expect(angleBetween(p, c.center)).toBeCloseTo(0, 9)
-    }
-    const d1 = out.points.get('d1')!
-    const f1 = out.points.get('f1')!
-    expect(angleBetween(d1, f1)).toBeGreaterThan(0)
-  })
-
-  it('脏入参不炸：NaN 权重、缺簇键', () => {
+  it('脏入参不炸：NaN/无穷权重、缺簇键，坐标全有限', () => {
     const nodes: StarNodeInput[] = [
       { id: 'a', weight: Number.NaN },
       { id: 'b', weight: 1 },
       { id: 'c', weight: Number.POSITIVE_INFINITY, hub: true },
     ]
-    const out = layoutStarGlobe(nodes, new Map([['a', 'k1']]))
-    expect(out.points.size).toBe(3)
-    for (const p of out.points.values()) {
-      expect(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)).toBe(true)
+    const out = layoutMolecules(nodes, new Map([['a', 'k1']]))
+    expect(out.clusterOf.size).toBe(3)
+    expect([...out.members.keys()].sort()).toEqual(['', 'k1'])
+    for (const members of out.members.values()) {
+      for (const p of members.values()) {
+        expect(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)).toBe(true)
+      }
     }
-    // 没登记簇键的节点一律进空串簇，不猜它属于谁
-    expect(out.clusters.map(c => c.key).sort()).toEqual(['', 'k1'])
+    for (const c of out.clusters) {
+      expect(Number.isFinite(c.center.x) && Number.isFinite(c.center.y) && Number.isFinite(c.center.z)).toBe(true)
+      expect(c.spinPhase).toBeGreaterThanOrEqual(0)
+      expect(c.spinPhase).toBeLessThanOrEqual(Math.PI * 2 + 1e-9)
+      expect(Math.abs(c.tilt)).toBeLessThanOrEqual(0.45 + 1e-9)
+    }
   })
 
-  it('只有一个簇时：簇冠占住球面一大块，成员全在其中', () => {
-    const nodes: StarNodeInput[] = [{ id: 'f', weight: 1, hub: true }, { id: 'd', weight: 1 }]
-    const out = layoutStarGlobe(nodes, new Map([['f', 'f'], ['d', 'f']]))
+  it('只有一个分子时：簇心居中（xy 为 0），extent 就是它的半径', () => {
+    const out = layoutMolecules(
+      [{ id: 'f', weight: 1, hub: true }, { id: 'd', weight: 1 }],
+      new Map([['f', 'f'], ['d', 'f']]),
+    )
     expect(out.clusters).toHaveLength(1)
-    const c = out.clusters[0]
-    expect(c.radius).toBeGreaterThan(1)
-    for (const p of out.points.values()) expect(angleBetween(p, c.center)).toBeLessThanOrEqual(c.radius + 1e-6)
+    expect(out.clusters[0].center.x).toBe(0)
+    expect(out.clusters[0].center.y).toBe(0)
+    expect(moleculeExtent(out)).toBeCloseTo(out.clusters[0].radius, 9)
   })
 
-  it('规模压测档：60 簇 600 节点仍互斥、落点有限（渲染上限的同量级）', () => {
+  it('规模压测档：60 分子 600 节点仍互斥、外接半径有限（渲染上限的同量级）', () => {
     const nodes: StarNodeInput[] = []
     const keys = new Map<string, string>()
     for (let i = 0; i < 600; i++) {
@@ -144,19 +170,39 @@ describe('layoutStarGlobe', () => {
       nodes.push({ id: `f${i}`, weight: 10, hub: true })
       keys.set(`f${i}`, `f${i}`)
     }
-    const out = layoutStarGlobe(nodes, keys)
+    const out = layoutMolecules(nodes, keys)
+    expect(out.clusters).toHaveLength(60)
     for (let i = 0; i < out.clusters.length; i++) {
       for (let j = i + 1; j < out.clusters.length; j++) {
         const a = out.clusters[i]
         const b = out.clusters[j]
-        // 大规模下松弛允许 1e-3 的收尾残差（球面上一瞬间的 0.4 世界单位，肉眼不可见）
-        expect(angleBetween(a.center, b.center)).toBeGreaterThanOrEqual(a.radius + b.radius - 1e-3)
+        const dist = Math.hypot(b.center.x - a.center.x, b.center.y - a.center.y)
+        // 大规模下松弛允许 1e-3 的收尾残差（平面上的一瞬间，肉眼不可见）
+        expect(dist).toBeGreaterThanOrEqual(a.radius + b.radius - 1e-3)
       }
     }
+    expect(Number.isFinite(moleculeExtent(out))).toBe(true)
   })
 })
 
-describe('rotatePoint / projectPoint / depthFactor / yawPitchToFace', () => {
+describe('clampNudge', () => {
+  it('界内原样返回，零向量不动，z 恒归 0', () => {
+    expect(clampNudge({ x: 3, y: -4, z: 9 }, 10)).toEqual({ x: 3, y: -4, z: 0 })
+    expect(clampNudge({ x: 0, y: 0, z: 5 }, 2)).toEqual({ x: 0, y: 0, z: 0 })
+  })
+
+  it('界外收到 limit 且保持方向（长度恰为 limit）', () => {
+    const out = clampNudge({ x: 6, y: 8, z: 0 }, 5)
+    expect(Math.hypot(out.x, out.y)).toBeCloseTo(5, 9)
+    expect(out.x / out.y).toBeCloseTo(6 / 8, 9)
+  })
+
+  it('limit=0 直接把偏移清零，不产生 NaN', () => {
+    expect(clampNudge({ x: 2, y: 1, z: 0 }, 0)).toEqual({ x: 0, y: 0, z: 0 })
+  })
+})
+
+describe('rotatePoint / projectWorld / depthFactor', () => {
   it('yaw=90° 把 (1,0,0) 转到正对相机 (0,0,-1)', () => {
     const p = rotatePoint({ x: 1, y: 0, z: 0 }, Math.PI / 2, 0)
     expect(p.x).toBeCloseTo(0, 9)
@@ -169,47 +215,26 @@ describe('rotatePoint / projectPoint / depthFactor / yawPitchToFace', () => {
     expect(p.z).toBeCloseTo(1, 9)
   })
 
-  it('yawPitchToFace 反解闭环：任意点转完都正对相机（极区停在俯仰限位内仍朝前）', () => {
-    const unit = (v: Vec3): Vec3 => {
-      const l = Math.hypot(v.x, v.y, v.z)
-      return { x: v.x / l, y: v.y / l, z: v.z / l }
-    }
-    const samples: Vec3[] = [
-      { x: 1, y: 0, z: 0 },
-      { x: -1, y: 0, z: 0 },
-      { x: 0, y: 0, z: 1 },
-      { x: 0, y: 0, z: -1 },
-      { x: 0.5, y: 0.5, z: Math.SQRT1_2 },
-      { x: -0.3, y: -0.8, z: 0.52 },
-      { x: 0.01, y: 0.9999, z: 0.01 },
-    ].map(unit)
-    for (const u of samples) {
-      const { yaw, pitch } = yawPitchToFace(u)
-      expect(Math.abs(pitch)).toBeLessThanOrEqual(1.45 + 1e-9)
-      const p = rotatePoint(u, yaw, pitch)
-      expect(p.z, `${JSON.stringify(u)} 没转到正面`).toBeLessThan(-0.9)
-      expect(Math.hypot(p.x, p.y, p.z)).toBeCloseTo(1, 9)
-    }
-  })
-
-  it('投影：y 翻转向下、scale 单调且落在理论区间内', () => {
+  it('投影：y 翻转向下、scale 随深度单调递减且恒在 (0,1]', () => {
     const R = 400
-    const near = projectPoint({ x: 0.6, y: 0.8, z: -1 }, R)
-    const far = projectPoint({ x: 0.6, y: 0.8, z: 1 }, R)
-    expect(near.scale).toBeCloseTo(SCALE_NEAR, 9)
-    expect(far.scale).toBeCloseTo(SCALE_FAR, 9)
-    // 北极（y=+1）投影到屏幕上方（SVG y 更小）
-    const north = projectPoint({ x: 0, y: 1, z: 0 }, R)
-    expect(north.y).toBeLessThan(0)
+    const near = projectWorld({ x: 0.6 * R, y: 0.8 * R, z: -0.55 * R }, R)
+    const far = projectWorld({ x: 0.6 * R, y: 0.8 * R, z: 0.55 * R }, R)
+    expect(far.scale).toBeLessThan(near.scale)
+    expect(near.scale).toBeLessThanOrEqual(SCALE_NEAR)
+    expect(far.scale).toBeGreaterThanOrEqual(SCALE_FAR)
+    // 世界坐标先乘 scale 再翻转 y
+    expect(near.x).toBeCloseTo(0.6 * R * near.scale, 6)
+    expect(near.y).toBeCloseTo(-0.8 * R * near.scale, 6)
+    // 深度恒正：gap > 0 兜底任何 z
+    const deep = projectWorld({ x: 0, y: 0, z: -3 * R }, R)
+    expect(deep.depth).toBeGreaterThan(0)
+    expect(Number.isFinite(deep.scale)).toBe(true)
     // z 越小（越近）scale 越大
-    const mid = projectPoint({ x: 0, y: 0, z: 0 }, R)
-    expect(far.scale).toBeLessThan(mid.scale)
-    expect(mid.scale).toBeLessThan(near.scale)
-    for (const p of [near, far, north, mid]) {
-      expect(p.scale).toBeGreaterThanOrEqual(SCALE_FAR)
-      expect(p.scale).toBeLessThanOrEqual(SCALE_NEAR)
-      expect(p.depth).toBeGreaterThan(0)
-    }
+    const mid = projectWorld({ x: 0, y: 0, z: 0 }, R)
+    expect(mid.scale).toBeGreaterThan(far.scale)
+    expect(near.scale).toBeGreaterThan(mid.scale)
+    // scale 理论式钉一遍：focal/(focal+gap·R+z)
+    expect(mid.scale).toBeCloseTo(R * SPHERE_FOCAL_RATIO / (R * SPHERE_FOCAL_RATIO + R * SPHERE_CAM_GAP_RATIO), 9)
   })
 
   it('depthFactor：远端 0、近端 1，区间外钳住不给 NaN', () => {
@@ -218,16 +243,6 @@ describe('rotatePoint / projectPoint / depthFactor / yawPitchToFace', () => {
     expect(depthFactor(SCALE_FAR - 1)).toBe(0)
     expect(depthFactor(SCALE_NEAR + 1)).toBe(1)
     expect(depthFactor(Number.NaN)).toBe(0)
-  })
-
-  it('轮廓半径：比赤道投影略大、比最近点投影小（正好包住可见半球）', () => {
-    const R = 400
-    const sil = globeSilhouetteRadius(R)
-    const equator = projectPoint({ x: 1, y: 0, z: 0 }, R)
-    expect(sil).toBeCloseTo(
-      SPHERE_FOCAL_RATIO / Math.sqrt((SPHERE_FOCAL_RATIO + SPHERE_CAM_GAP_RATIO) ** 2 - 1) * R, 6)
-    expect(sil).toBeGreaterThan(equator.x)
-    expect(sil).toBeLessThan(SCALE_NEAR * R)
   })
 })
 

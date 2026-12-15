@@ -133,6 +133,12 @@
   --kg-role-folder: var(--kb-zhu);
   --kg-role-doc: var(--accent-cyan);
 
+  /* 星图体积球渐变的两端着色（KnowledgeStarGraph 的 defs 十档径向渐变共用）：
+     纯几何 shading，不随主题走 —— 暗底与浅底都需要同一枚高光白与同一枚暗部黑，
+     角色色由组件逐档注入 --kg-stop。消费方：knowledge-star-graph.css。 */
+  --kg-shade-hi: #ffffff;
+  --kg-shade-lo: #000000;
+
   /* 圆角：xs→xl 是同一根刻度（2/4/6/8/10），pill 是「完全圆头」的语义档 */
   --radius-xs: 2px;
   --radius-sm: 4px;

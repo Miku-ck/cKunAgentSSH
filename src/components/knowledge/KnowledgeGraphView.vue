@@ -69,6 +69,7 @@
   <KnowledgeDocPanel
     v-if="selectedDoc"
     :doc="selectedDoc"
+    placement="side"
     @close="clearSelection"
     @navigate="onPanelNavigate"
     @expand="expandSelectedDoc"
@@ -78,6 +79,7 @@
   <KnowledgeDocPanel
     v-else-if="selectedFolder"
     :folder="selectedFolder"
+    placement="side"
     @close="clearSelection"
     @navigate-doc="locateNode"
   />
@@ -86,6 +88,7 @@
     v-if="!selectedDoc && !selectedFolder && selectedEntity"
     :entity-id="selectedEntity.id"
     :name-of="nameOf"
+    placement="side"
     @close="clearSelection"
     @changed="load"
     @navigate="onNavigate"
@@ -257,8 +260,9 @@ const edgeMarks = computed<EdgeMark[]>(() => {
   const mentions = mentionById.value
   // 连线粗细倍率（P2 滑杆）：只乘系数，strokeOf 的钳制上下限照旧
   const weightFactor = settings.weightFactor
-  // 四种线型必须一眼可分：语义关系实线；从属细实线（弱化，纯结构）；
-  // 共现虚线 + 「共现 n」（统计相似度）；提及点线 + 「提及」（导航通路）。少一样都会让人误读。
+  // 一律实线（2026-12-14 口径：只画真实的线）：语义关系实线；从属细实线（弱化，
+  // 纯结构）；共现降存在感 + 「共现 n」（统计相似度）；提及黄色 + 「提及」（导航通路）。
+  // 少一样都会让人误读。
   const showAllLabels = render.value.edges.length <= DENSE_LABELS
   const matched = matchedIds.value
   const out: EdgeMark[] = []

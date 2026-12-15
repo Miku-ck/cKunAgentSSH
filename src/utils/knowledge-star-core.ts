@@ -1,14 +1,15 @@
 /**
- * 知识图谱星图（旋转球面）视图的纯几何核心 —— 零依赖叶子模块（不 import store / composable）。
+ * 知识图谱星图（分子群）视图的纯几何核心 —— 零依赖叶子模块（不 import store / composable）。
  *
  * 与 knowledge-radial-core.ts 同一分工：算在这里、画在组件里、单测钉在这里。
- * 星图的语义：每个文件夹在球面上占一块「大陆」（簇），簇心是簇里最重的节点
- * （文件夹节点优先），成员以向日葵螺旋铺满簇的球冠；视图层每帧绕 Y/X 轴旋转后
- * 透视投影到手写 SVG 上（GPU 全禁，canvas 已随旧球面档退役，SVG 是守卫钉死的
- * 唯一渲染面）。
+ * 星图的语义：每个文件夹是一颗「分子」——簇心是文件夹节点（最重的原子），成员
+ * （笔记/实体）铺满以簇心为球心的整球点云，各自带自转相位与倾角；所有分子散布在
+ * 场景里互不相碰，形成一片「分子云」。视图层每帧先做簇内自转、再叠加全局 yaw/pitch
+ * 公转，透视投影到手写 SVG 上（GPU 全禁，SVG 是守卫钉死的唯一渲染面）。
  *
- * 坐标系：球心在原点、y 向上、z 轴朝向相机（z 越小离相机越近，正面半球 z ≤ 0）；
- * projectPoint 输出已是 SVG 世界坐标（y 翻转向下）。
+ * 坐标系：世界原点在场景中心、y 向上、z 轴朝向相机（z 越小离相机越近）。
+ * layoutMolecules 输出「以世界半径为单位」的归一化坐标（乘 RW 得像素）；成员局部
+ * 点是单位向量（乘簇半径像素后加到簇心世界坐标上）。
  *
  * 确定性是硬要求：不用 Math.random()，同一份输入永远产出同一组坐标。
  */
@@ -17,7 +18,7 @@ import { fnv1a } from '../../shared/knowledge-graph-layout'
 export interface StarNodeInput {
   id: string
   weight: number
-  /** 簇心候选（文件夹节点）：排序时优先，落在簇心 */
+  /** 簇心候选（文件夹节点）：排序时优先，落在簇心（局部原点） */
   hub?: boolean
 }
 
@@ -27,150 +28,122 @@ export interface Vec3 {
   z: number
 }
 
-export interface StarCluster {
+/** 一颗分子：簇心（分子中心）+ 半径 + 自转参数 */
+export interface MoleculeCluster {
   key: string
-  /** 簇心方向（单位向量） */
+  /** 簇心世界坐标（归一化，乘世界半径得像素；z 为景深，∈ [-MOLECULE_DEPTH_SPAN, +…]） */
   center: Vec3
-  /** 簇冠角半径（rad）：成员落点与簇心的球面角距全在此圆内 */
+  /** 分子半径（归一化）：成员局部点云的外接球半径 */
   radius: number
   size: number
+  /** 自转相位（rad）：只差各分子的初始朝向 */
+  spinPhase: number
+  /** 自转轴倾角（rad）：各分子自转平面各不相同，群落不机械 */
+  tilt: number
 }
 
-export interface StarGlobe {
-  /** 节点 id → 单位球面坐标 */
-  points: Map<string, Vec3>
-  clusters: StarCluster[]
-}
-
-export interface StarGlobeOptions {
-  /** 簇冠总面积占全球面积的比例（0.2–1）：小于 1 给簇间留出「海洋」空隙 */
-  fill?: number
-  /** 簇心松弛步数（固定值，不随机） */
-  iterations?: number
+export interface MoleculesLayout {
+  /** 节点 id → 簇键（未登记的一律空串簇） */
+  clusterOf: Map<string, string>
+  /** 簇键 → (节点 id → 局部单位点)；簇心原子恒在原点 */
+  members: Map<string, Map<string, Vec3>>
+  clusters: MoleculeCluster[]
 }
 
 export interface ProjectedPoint {
-  /** SVG 世界坐标（球心在原点，y 已翻转向下） */
+  /** SVG 世界坐标（场景中心在原点，y 已翻转向下） */
   x: number
   y: number
-  /** 透视缩放：近大远小，理论区间 [SCALE_FAR, SCALE_NEAR] */
+  /** 透视缩放：近大远小，理论区间 [SCALE_FAR, SCALE_NEAR]（世界坐标下会被钳制） */
   scale: number
   /** 深度：大 = 离相机远。画家算法按 depth 降序绘制（远先近后） */
   depth: number
-  /** 旋转后的 z（单位球）：z ≤ 0 为正面半球 */
+  /** 旋转后的 z（世界单位，像素量纲）：z ≤ 0 为正面 */
   z: number
 }
 
-/** 焦点距离 / 相机离球面最近点的间距，按球半径取比例：最近点 scale≈0.94、最远≈0.58，
+/** 焦点距离 / 相机离场景中心的间距，按世界半径取比例：近处 scale≈0.82、远处≈0.63，
  *  透视感明显但不畸变。调参只改这两个常量，语义由 test 钉住。 */
 export const SPHERE_FOCAL_RATIO = 3
 export const SPHERE_CAM_GAP_RATIO = 1.2
 
-/** 最近 / 最远点的 scale 理论值（z = ∓1 代入投影式） */
+/** 单位球口径下的最近 / 最远 scale 理论值（z = ∓1 代入投影式）：depthFactor 的标尺 */
 export const SCALE_NEAR =
   SPHERE_FOCAL_RATIO / (SPHERE_FOCAL_RATIO + SPHERE_CAM_GAP_RATIO - 1)
 export const SCALE_FAR =
   SPHERE_FOCAL_RATIO / (SPHERE_FOCAL_RATIO + SPHERE_CAM_GAP_RATIO + 1)
 
-/** 簇冠总面积占全球面积的比例：剩下近四成留给簇间「海洋」（连线与标签穿行）。
- *  上限是数学约束 —— 簇心间距要求是「角半径和 + 空隙」，折算成等圆堆积占比约
- *  fill×1.2，超过球面等圆堆积极限（≈0.91）时松弛无解，簇永远分不开。 */
-export const STAR_GLOBE_FILL = 0.62
-/** 簇心松弛步数（固定值，无随机，同一份输入的收敛轨迹逐位可复现） */
-export const STAR_ITERATIONS = 200
-/** 俯仰限位（rad）：转到 ±83° 为止，极区节点停在近前偏上/偏下，仍可见 */
+/** 单原子分子（只有簇心）的半径（归一化，×400 ≈ 56px）：让单节点也有「球」的体积感 */
+export const MOLECULE_BASE_RADIUS = 0.14
+/** 分子半径随 √(成员数−1) 的增长步长：5 个成员 ≈ 0.22、50 个 ≈ 0.42 */
+export const MOLECULE_RADIUS_PER_SQRT = 0.04
+/** 分子之间的最小空隙（归一化）：互斥松弛按此收口，末态不重叠 */
+export const MOLECULE_GAP = 0.012
+/** 簇心景深幅度（归一化）：每颗分子在 z 向上错开 ±0.55，前后景拉开 */
+export const MOLECULE_DEPTH_SPAN = 0.55
+/** 自转轴最大倾角（rad）：±26° 以内，分子各自歪着转 */
+export const MOLECULE_TILT_MAX = 0.45
+/** 簇心互斥松弛步数（固定值，无随机，同一份输入的收敛轨迹逐位可复现） */
+export const CLUSTER_RELAX_ITERATIONS = 200
+/** 俯仰限位（rad）：转到 ±83° 为止，拖拽手感与旧版一致 */
 export const PITCH_LIMIT = 1.45
-const STAR_CLUSTER_GAP_ANGLE = 0.04
-const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 
-interface StarDraft {
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
+const TAU = Math.PI * 2
+
+/** 分子半径（归一化）：随成员数平方根缓增，单原子取基础半径 */
+function moleculeRadius(size: number): number {
+  const s = Number.isFinite(size) && size > 0 ? size : 1
+  return MOLECULE_BASE_RADIUS + MOLECULE_RADIUS_PER_SQRT * Math.sqrt(s - 1)
+}
+
+/** 簇成员的整球点云：第 0 个（簇心原子）恒在原点，其余均匀铺满整球。
+ *  y 分层取 k−0.5 避开极区堆点；黄金角错相 + 每点哈希微抖，去掉 Fibonacci 的机械对称。 */
+function moleculeMembers(members: StarNodeInput[]): Map<string, Vec3> {
+  const map = new Map<string, Vec3>()
+  const m = members.length
+  for (let k = 0; k < m; k++) {
+    if (k === 0) {
+      map.set(members[0].id, { x: 0, y: 0, z: 0 })
+      continue
+    }
+    const h = fnv1a(members[k].id)
+    const jitter = (((h >>> 8) & 0xff) / 255 - 0.5) * 0.5
+    const y = 1 - ((k - 0.5) / (m - 1)) * 2
+    const ring = Math.sqrt(Math.max(0, 1 - y * y))
+    const theta = k * GOLDEN_ANGLE + jitter
+    map.set(members[k].id, {
+      x: Math.cos(theta) * ring,
+      y,
+      z: Math.sin(theta) * ring,
+    })
+  }
+  return map
+}
+
+interface ClusterDraft {
   key: string
   size: number
   radius: number
   members: StarNodeInput[]
+  /** 平面落位（x/y）+ 景深（z），全部归一化 */
   center: Vec3
 }
 
-function clampNum(v: number | undefined, fallback: number, min: number, max: number): number {
-  if (v === undefined || !Number.isFinite(v)) return fallback
-  return Math.min(Math.max(v, min), max)
-}
-
-/** 球面上 c 处指向 q 的单位切向（把 q 投到 c 的切平面再归一）；away = 反向（离开 q） */
-function tangentTo(c: Vec3, q: Vec3, away: boolean): Vec3 {
-  const dot = c.x * q.x + c.y * q.y + c.z * q.z
-  let x = q.x - dot * c.x
-  let y = q.y - dot * c.y
-  let z = q.z - dot * c.z
-  let len = Math.sqrt(x * x + y * y + z * z)
-  if (len < 1e-9) {
-    // q 与 c 共线（重合或对跖）：取一个与 c 垂直的固定方向，仍然是确定性的
-    x = -c.y
-    y = c.x
-    z = 0
-    len = Math.sqrt(x * x + y * y)
-    if (len < 1e-9) {
-      x = 1
-      y = 0
-      z = 0
-      len = 1
-    }
-  }
-  const s = (away ? -1 : 1) / len
-  return { x: x * s, y: y * s, z: z * s }
-}
-
-/** 把 c 沿切向 dir（单位向量、⊥c）旋转 delta 弧度 */
-function slideOnSphere(c: Vec3, dir: Vec3, delta: number): void {
-  const cos = Math.cos(delta)
-  const sin = Math.sin(delta)
-  c.x = c.x * cos + dir.x * sin
-  c.y = c.y * cos + dir.y * sin
-  c.z = c.z * cos + dir.z * sin
-}
-
-function normalizeInPlace(c: Vec3): void {
-  const len = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z)
-  if (len < 1e-9) return
-  c.x /= len
-  c.y /= len
-  c.z /= len
-}
-
-/** 簇心的局部切平面基底（u、v 与 c 构成正交右手系）：成员螺旋在这张切面上展开 */
-function tangentBasis(c: Vec3): { u: Vec3; v: Vec3 } {
-  const ref = Math.abs(c.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 }
-  // u = ref × c 归一（天然 ⊥ c）；v = c × u 补全正交系
-  const cx = ref.y * c.z - ref.z * c.y
-  const cy = ref.z * c.x - ref.x * c.z
-  const cz = ref.x * c.y - ref.y * c.x
-  const ul = Math.sqrt(cx * cx + cy * cy + cz * cz) || 1
-  const u = { x: cx / ul, y: cy / ul, z: cz / ul }
-  const v = {
-    x: c.y * u.z - c.z * u.y,
-    y: c.z * u.x - c.x * u.z,
-    z: c.x * u.y - c.y * u.x,
-  }
-  return { u, v }
-}
-
 /**
- * 布星球：nodes 由组件从 composable 的节点表展平而来（保持本模块零依赖），
+ * 布分子云：nodes 由组件从 composable 的节点表展平而来（保持本模块零依赖），
  * clusterKeyOf 给出「节点 → 簇键」的映射（组件按文件夹推导，未归档与游离节点给空串）。
  * 簇键缺失的节点一律进空串簇，不猜它该属于谁。
  *
- * 步骤：① 分簇 → ② 按成员数分球面面积得簇冠角半径 → ③ 簇心 Fibonacci 初始落位 →
- * ④ 簇心沿球面松弛互斥（只排斥、无吸引，末态不重叠）→ ⑤ 成员以向日葵螺旋铺进簇冠。
+ * 步骤：① 分簇（簇心候选优先 + 权重降序 + id 字典序，三键全确定性）→
+ * ② 簇内整球点云（第 0 个落原点）→ ③ 簇心按面积 Fibonacci 圆盘初始散布 →
+ * ④ 簇心两两松弛互斥（只排斥、无吸引，末态不重叠；z 景深不参与）→
+ * ⑤ 每簇按哈希取景深 z / 自转相位 / 倾角。
  */
-export function layoutStarGlobe(
-  nodes: readonly StarNodeInput[],
+export function layoutMolecules(
+  nodes: StarNodeInput[],
   clusterKeyOf: ReadonlyMap<string, string>,
-  opts?: StarGlobeOptions,
-): StarGlobe {
-  const fill = clampNum(opts?.fill, STAR_GLOBE_FILL, 0.2, 1)
-  const iterations = Math.round(clampNum(opts?.iterations, STAR_ITERATIONS, 1, 2000))
-  if (!nodes.length) return { points: new Map(), clusters: [] }
-
+): MoleculesLayout {
   // ① 分簇
   const groups = new Map<string, StarNodeInput[]>()
   for (const n of nodes) {
@@ -180,108 +153,118 @@ export function layoutStarGlobe(
     else groups.set(key, [n])
   }
 
-  // ② 簇冠角半径：cap 面积 2π(1−cosφ) = 成员数 × 人均面积（人均 = 4π·fill/总数）
-  const total = nodes.length
-  const drafts: StarDraft[] = []
+  const drafts: ClusterDraft[] = []
   for (const [key, list] of groups) {
     const sorted = [...list].sort((a, b) => {
-      const ha = a.hub ? 1 : 0
-      const hb = b.hub ? 1 : 0
-      if (ha !== hb) return hb - ha
-      const wa = Number.isFinite(a.weight) ? a.weight : 0
-      const wb = Number.isFinite(b.weight) ? b.weight : 0
-      if (wa !== wb) return wb - wa
+      if (!!b.hub !== !!a.hub) return b.hub ? 1 : -1
+      const w = (Number.isFinite(b.weight) ? b.weight : 0) - (Number.isFinite(a.weight) ? a.weight : 0)
+      if (w !== 0) return w
       return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
     })
-    const cosPhi = Math.min(1, Math.max(-1, 1 - (2 * fill * sorted.length) / total))
     drafts.push({
       key,
       size: sorted.length,
-      radius: Math.acos(cosPhi),
+      radius: moleculeRadius(sorted.length),
       members: sorted,
-      center: { x: 0, y: 1, z: 0 },
+      center: { x: 0, y: 0, z: 0 },
     })
   }
+  // 簇序按规模降序（大的先挑好位置）、同规模按 key 字典序：散布确定
+  drafts.sort((a, b) => b.size - a.size || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
 
-  // ③ 簇心初始落位：Fibonacci 球面均匀采样，大的簇排在螺旋前段（先占好位置）
-  const ordered = [...drafts].sort((a, b) => (
-    (b.size - a.size) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
-  ))
-  const clusterCount = ordered.length
-  ordered.forEach((d, i) => {
-    const y = 1 - ((i + 0.5) / clusterCount) * 2
-    const ring = Math.sqrt(Math.max(0, 1 - y * y))
-    const a = i * GOLDEN_ANGLE
-    d.center = { x: Math.cos(a) * ring, y, z: Math.sin(a) * ring }
-  })
+  const n = drafts.length
+  // ② 簇内点云
+  const members = new Map<string, Map<string, Vec3>>()
+  for (const d of drafts) members.set(d.key, moleculeMembers(d.members))
 
-  // ④ 簇心松弛：球冠角距不足（radius_a + radius_b + 空隙）就把两个簇心沿球面
-  //    各推开一半缺口。只排斥不吸引，步数固定，收尾状态不重叠。
-  for (let it = 0; it < iterations; it++) {
-    for (let i = 0; i < ordered.length; i++) {
-      for (let j = i + 1; j < ordered.length; j++) {
-        const A = ordered[i]
-        const B = ordered[j]
-        const a = A.center
-        const b = B.center
-        let dx = b.x - a.x
-        let dy = b.y - a.y
-        let dz = b.z - a.z
-        let d = Math.sqrt(dx * dx + dy * dy + dz * dz)
-        if (d < 1e-9) {
-          dx = 1
-          dy = 0
-          dz = 0
-          d = 1
+  if (n === 0) {
+    return {
+      clusterOf: new Map(nodes.map(nd => [nd.id, clusterKeyOf.get(nd.id) ?? ''])),
+      members,
+      clusters: [],
+    }
+  }
+
+  // ③ 初始散布：Fibonacci 圆盘（半径按圆堆积面积反推），单簇居中
+  const spread = n <= 1 ? 0 : Math.sqrt(drafts.reduce((acc, d) => acc + (d.radius + MOLECULE_GAP) ** 2, 0))
+  for (let i = 0; i < n; i++) {
+    const ang = i * GOLDEN_ANGLE
+    const rr = spread * Math.sqrt((i + 0.5) / n)
+    const h = fnv1a(drafts[i].key)
+    drafts[i].center.x = Math.cos(ang) * rr
+    drafts[i].center.y = Math.sin(ang) * rr
+    drafts[i].center.z = ((((h >>> 8) & 0xffff) / 0x10000) * 2 - 1) * MOLECULE_DEPTH_SPAN
+  }
+
+  // ④ 平面互斥松弛：过近的簇心互相推开的量减半，迭代固定步数
+  for (let iter = 0; iter < CLUSTER_RELAX_ITERATIONS; iter++) {
+    let moved = false
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const a = drafts[i]
+        const b = drafts[j]
+        let dx = b.center.x - a.center.x
+        let dy = b.center.y - a.center.y
+        let dist = Math.hypot(dx, dy)
+        const min = a.radius + b.radius + MOLECULE_GAP
+        if (dist >= min) continue
+        if (dist < 1e-9) {
+          // 完全重合：给一对确定的方向，谁也不吃偏差
+          const t = (i + j) * GOLDEN_ANGLE
+          dx = Math.cos(t)
+          dy = Math.sin(t)
+          dist = 1
         }
-        const ang = 2 * Math.asin(Math.min(1, d / 2))
-        const min = A.radius + B.radius + STAR_CLUSTER_GAP_ANGLE
-        if (ang >= min) continue
-        const push = (min - ang) / 2
-        slideOnSphere(a, tangentTo(a, b, true), push)
-        slideOnSphere(b, tangentTo(b, a, true), push)
+        const push = (min - dist) / 2
+        const ux = dx / dist
+        const uy = dy / dist
+        a.center.x -= ux * push
+        a.center.y -= uy * push
+        b.center.x += ux * push
+        b.center.y += uy * push
+        moved = true
       }
     }
-    for (const d of ordered) normalizeInPlace(d.center)
+    if (!moved) break
   }
 
-  // ⑤ 成员落位：向日葵螺旋铺满簇冠（r ∝ √k），叠一层由 id 哈希决定的抖动
-  //    （半径 ±10%、角度 ±0.2rad）去掉机械感。第 0 位（簇心）不动。
-  const points = new Map<string, Vec3>()
-  for (const d of ordered) {
-    const m = d.members.length
-    const { u, v } = tangentBasis(d.center)
-    d.members.forEach((n, k) => {
-      if (k === 0) {
-        points.set(n.id, { ...d.center })
-        return
-      }
-      const h = fnv1a(n.id)
-      const jr = ((h & 0xff) / 255 - 0.5) * 0.2
-      const ja = (((h >>> 8) & 0xff) / 255 - 0.5) * 0.4
-      const phi = Math.min(d.radius, d.radius * Math.sqrt(k / m) * (1 + jr))
-      const theta = k * GOLDEN_ANGLE + ja
-      const wu = Math.cos(theta) * u.x + Math.sin(theta) * v.x
-      const wv = Math.cos(theta) * u.y + Math.sin(theta) * v.y
-      const ww = Math.cos(theta) * u.z + Math.sin(theta) * v.z
-      const cp = Math.cos(phi)
-      const sp = Math.sin(phi)
-      points.set(n.id, {
-        x: d.center.x * cp + wu * sp,
-        y: d.center.y * cp + wv * sp,
-        z: d.center.z * cp + ww * sp,
-      })
-    })
-  }
-  return {
-    points,
-    clusters: ordered.map(d => ({
+  // ⑤ 自转参数：相位与倾角都取自簇键哈希的不同字节段
+  const clusters: MoleculeCluster[] = drafts.map(d => {
+    const h = fnv1a(d.key)
+    return {
       key: d.key,
       center: { ...d.center },
       radius: d.radius,
       size: d.size,
-    })),
+      spinPhase: (((h >>> 16) & 0xffff) / 0x10000) * TAU,
+      tilt: (((h >>> 24) & 0xff) / 255 - 0.5) * 2 * MOLECULE_TILT_MAX,
+    }
+  })
+
+  return {
+    clusterOf: new Map(nodes.map(nd => [nd.id, clusterKeyOf.get(nd.id) ?? ''])),
+    members,
+    clusters,
   }
+}
+
+/** 分子云的外接半径（归一化，乘世界半径得像素）：视口收拢按它定尺寸 */
+export function moleculeExtent(layout: MoleculesLayout): number {
+  let extent = 0
+  for (const c of layout.clusters) {
+    const r = Math.hypot(c.center.x, c.center.y) + c.radius
+    if (r > extent) extent = r
+  }
+  return extent
+}
+
+/** 节点拖拽偏移的限幅：偏移定义在投影平面系（viewBox 像素，z 恒 0），
+ *  拖太远会把原子甩进相邻分子 —— 收到 limit 以内并保持方向。返回新对象。 */
+export function clampNudge(offset: Vec3, limit: number): Vec3 {
+  const len = Math.hypot(offset.x, offset.y)
+  if (!(len > limit) || len <= 0) return { x: offset.x, y: offset.y, z: 0 }
+  const k = limit / len
+  return { x: offset.x * k, y: offset.y * k, z: 0 }
 }
 
 /** 绕 Y 轴（yaw，自转）再绕 X 轴（pitch，俯仰）旋转；返回新点不改入参。
@@ -296,13 +279,14 @@ export function rotatePoint(p: Vec3, yaw: number, pitch: number): Vec3 {
   return { x, y: p.y * cp - z1 * sp, z: p.y * sp + z1 * cp }
 }
 
-/** 透视投影：单位球面上的点（已旋转）映到以球心为原点的 SVG 世界坐标。
- *  depth 恒正（gap > radius），scale 随 z 单调递增（z 小 = 近 = 大）。 */
-export function projectPoint(p: Vec3, radius: number): ProjectedPoint {
-  const focal = radius * SPHERE_FOCAL_RATIO
-  const depth = radius * SPHERE_CAM_GAP_RATIO + p.z * radius
+/** 透视投影：世界坐标点（像素量纲，场景中心在原点）映到 SVG 世界坐标。
+ *  depth 钳在 ≥1px（正常域内恒正：gap·R + z），保证极端 z 也不出负 scale；
+ *  scale 随 z 单调递增（z 小 = 近 = 大）。 */
+export function projectWorld(p: Vec3, worldRadius: number): ProjectedPoint {
+  const focal = worldRadius * SPHERE_FOCAL_RATIO
+  const depth = Math.max(worldRadius * SPHERE_CAM_GAP_RATIO + p.z, 1)
   const scale = focal / (focal + depth)
-  return { x: p.x * radius * scale, y: -p.y * radius * scale, scale, depth, z: p.z }
+  return { x: p.x * scale, y: -p.y * scale, scale, depth, z: p.z }
 }
 
 /** 深度系数 0..1（0 = 最远，1 = 最近）：节点大小 / 前后景衰减都吃它。
@@ -311,23 +295,6 @@ export function depthFactor(scale: number): number {
   if (!Number.isFinite(scale)) return 0
   const t = (scale - SCALE_FAR) / (SCALE_NEAR - SCALE_FAR)
   return Math.min(1, Math.max(0, t))
-}
-
-/** 球体在投影面上的轮廓半径：透视下比赤道投影略大，画「星球」外圈用 */
-export function globeSilhouetteRadius(radius: number): number {
-  const focal = radius * SPHERE_FOCAL_RATIO
-  const cam = focal + radius * SPHERE_CAM_GAP_RATIO
-  return (focal * radius) / Math.sqrt(cam * cam - radius * radius)
-}
-
-/** 反解旋转：把单位球面上的点 u 转到正对相机（rotatePoint(u, yaw, pitch) ≈ (0,0,−1)）。
- *  俯仰钳到 PITCH_LIMIT：极区节点停在近前偏上/偏下，仍可见。 */
-export function yawPitchToFace(u: Vec3): { yaw: number; pitch: number } {
-  const h = Math.hypot(u.x, u.z)
-  return {
-    yaw: Math.atan2(u.x, -u.z),
-    pitch: clampNum(Math.atan2(-u.y, h), 0, -PITCH_LIMIT, PITCH_LIMIT),
-  }
 }
 
 /** 权重 → 节点半径（px）：log2 缓增、钳到 [6, 22]，再乘显示设置的尺寸系数。

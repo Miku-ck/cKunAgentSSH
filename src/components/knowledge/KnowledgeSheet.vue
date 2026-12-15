@@ -73,6 +73,7 @@
 
       <div class="ink-wrap">
         <KnowledgeBlocks
+          v-if="loaded"
           ref="editorRef"
           :key="props.docId"
           :doc-id="props.docId"
@@ -122,6 +123,7 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { knowledgeApi } from '@/api/knowledge'
 import { knowledgeGraphApi, type KgDocEntity } from '@/api/knowledge-graph'
+import { toFriendlyMessage } from '@/api/base'
 import { useKnowledgeStore } from '@/stores/knowledge'
 import { useKnowledgeGraphFocusStore } from '@/stores/knowledge-graph-focus'
 import { useConfirm } from '@/composables/useConfirm'
@@ -164,6 +166,9 @@ function closeSummaryIfEmpty(): void {
 const summary = ref('')
 /** 只在切文档时喂给编辑器的种子（之后编辑器是事实源，避免回灌重绘丢光标） */
 const contentSeed = ref('')
+/** 当前 docId 是否已成功加载并同步进编辑器：加载失败时禁止保存，避免拿空/旧内容覆盖 */
+const loaded = ref(false)
+const loadError = ref('')
 /** 本文提到的实体：异步加载，正文里的 surface 会变成可点 chip */
 const entities = ref<KgDocEntity[]>([])
 const statusText = ref('')
@@ -173,7 +178,11 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined
 
 const created = computed(() => store.currentDoc?.created_at?.slice(0, 10) ?? '—')
 const chars = computed(() => content.value.replace(/\s+/g, '').length)
-const docError = computed(() => store.currentDoc?.error || '')
+const docError = computed(() => {
+  if (loadError.value) return loadError.value
+  const doc = store.currentDoc
+  return doc && doc.id === props.docId ? (doc.error || '') : ''
+})
 /** 内部链接候选（菜单「在下方添加 ▸ 内部链接」面板） */
 const docOptions = computed(() => store.docs.map((d) => ({ id: d.id, title: d.title })))
 
@@ -317,6 +326,7 @@ function syncFromDoc(): void {
   summary.value = doc.summary || ''
   contentSeed.value = doc.content
   dirty.value = false
+  loaded.value = true
   statusText.value = '已保存'
 }
 
@@ -327,7 +337,6 @@ function onEdit(md: string): void {
 
 async function loadEntities(id: string): Promise<void> {
   try {
-    // 不给 role_id 时后端按 global 可见性返回，与图谱底座之外的展示口径一致
     entities.value = (await knowledgeGraphApi.docEntities(id)).entities
   } catch (e) {
     // chip 只是写作页的增强：图谱接口挂了也不该挡住正文
@@ -342,6 +351,8 @@ function onEntity(id: string): void {
 }
 
 function markDirty(): void {
+  // 文档没加载成功时编辑器不接受编辑（见模板 disabled 的种子态），这里再兜一层
+  if (!loaded.value) return
   dirty.value = true
   statusText.value = '正在保存…'
   clearTimeout(saveTimer)
@@ -352,6 +363,10 @@ function markDirty(): void {
 async function saveNow(): Promise<void> {
   clearTimeout(saveTimer)
   if (!props.docId) return
+  if (!loaded.value || store.currentDoc?.id !== props.docId) {
+    statusText.value = loadError.value || '文档尚未加载完成'
+    return
+  }
   const trimmed = title.value.trim()
   if (!trimmed) {
     statusText.value = '标题不能为空'
@@ -368,8 +383,13 @@ async function saveNow(): Promise<void> {
     summary: summary.value.trim(),
   })
   busy.value = false
-  dirty.value = false
-  statusText.value = ok ? '已保存' : (store.error || '保存失败')
+  if (ok) {
+    dirty.value = false
+    statusText.value = '已保存'
+  } else {
+    // 失败保留 dirty：切走/卸载时的补存仍会把它带上，且提示保持可见
+    statusText.value = store.error || '保存失败'
+  }
 }
 
 /** 「AI 续写这一段」：真模型出一稿，插到该段下方，用户改完随自动保存入库 */
@@ -381,7 +401,7 @@ async function onAiContinue(text: string, index: number): Promise<void> {
     editorRef.value?.insertBelow(index, res.text)
     statusText.value = '已插入续写草稿，可继续编辑'
   } catch (err) {
-    statusText.value = err instanceof Error ? err.message : (store.error || '续写失败，可重试')
+    statusText.value = toFriendlyMessage(err, '续写失败，可重试')
   } finally {
     busy.value = false
   }
@@ -424,7 +444,7 @@ async function highlight(): Promise<void> {
 watch(() => props.docId, async (id, oldId) => {
   clearTimeout(saveTimer)
   // 切走前把没存上的改动补存到旧文档（1200ms 防抖窗口内点别的卡片不丢字）
-  if (oldId && oldId !== id && dirty.value && title.value.trim() && content.value.trim()) {
+  if (oldId && oldId !== id && dirty.value && loaded.value && title.value.trim() && content.value.trim()) {
     await store.updateDoc(oldId, {
       title: title.value.trim(),
       content: content.value,
@@ -434,18 +454,38 @@ watch(() => props.docId, async (id, oldId) => {
   statusText.value = ''
   outlineActive.value = -1
   closeMore()
+  // 先清空编辑器种子：加载失败时编辑区不会拿上一篇的正文顶包，也不会写回新文档
+  title.value = ''
+  content.value = ''
+  contentSeed.value = ''
+  summary.value = ''
+  entities.value = []
+  dirty.value = false
+  loaded.value = false
+  loadError.value = ''
   if (!id) return
   await Promise.all([store.loadDoc(id), loadEntities(id)])
+  if (store.currentDoc?.id !== id) {
+    loadError.value = store.error || '文档加载失败，请重试'
+    return
+  }
   syncFromDoc()
   await highlight()
 }, { immediate: true })
+
+// 同一篇里换命中切片（检索结果列表连点时）：docId 没变，watch 不会触发，这里单独补
+watch(() => props.highlightChunkId, async (chunkId, oldChunk) => {
+  if (!chunkId || chunkId === oldChunk) return
+  if (!loaded.value || store.currentDoc?.id !== props.docId) return
+  await highlight()
+})
 
 onUnmounted(() => {
   clearTimeout(saveTimer)
   window.removeEventListener('resize', closeTip)
   document.removeEventListener('keydown', onMoreKeydown)
   // 离开知识库页时编辑器随之卸载，未存上的改动补一枪（fire-and-forget）
-  if (dirty.value && props.docId && title.value.trim() && content.value.trim()) {
+  if (dirty.value && loaded.value && props.docId && title.value.trim() && content.value.trim()) {
     void store.updateDoc(props.docId, {
       title: title.value.trim(),
       content: content.value,

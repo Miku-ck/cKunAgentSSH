@@ -55,8 +55,9 @@
   pointer-events: none;
 }
 
+/* 弱置信边：把握不足的关系，用更淡的实线表达，不靠虚线 */
 .kgv-edge.is-weak {
-  stroke-dasharray: 4 3;
+  opacity: 0.55;
 }
 
 /* 从属边（文件夹→文档）：纯结构关系，弱化到几乎隐形的细实线，不与共现/提及抢注意力 */
@@ -64,16 +65,15 @@
   stroke: color-mix(in srgb, var(--text-secondary) 14%, transparent);
 }
 
-/* 共现边：虚线是硬要求 —— 它是统计相似度，不是模型抽取的语义关系 */
+/* 共现边：它是统计相似度，不是模型抽取的语义关系 —— 降一档存在感，但仍是实线 */
 .kgv-edge.is-cooc {
-  stroke-dasharray: 5 4;
+  opacity: 0.62;
 }
 
-/* 「提及」边：点线 + 「提及」标签，第三种线型 —— 既不是语义关系，
-   也不是共现统计，是「这篇笔记提到了这个实体」的导航通路 */
+/* 「提及」边：黄色实线 + 「提及」标签 —— 既不是语义关系，也不是共现统计，
+   是「这篇笔记提到了这个实体」的导航通路 */
 .kgv-edge.is-mention {
   stroke: var(--accent-yellow);
-  stroke-dasharray: 2 4;
 }
 
 .kgv-edge-label {
@@ -133,10 +133,10 @@
   fill: color-mix(in srgb, var(--kg-role) 22%, transparent);
 }
 
+/* 弱置信节点的环也是实线：靠填充透明度（body 22%）表达把握不足，不靠虚线 */
 .kgv-node.is-weak .kgv-halo {
   fill: none;
   stroke: color-mix(in srgb, var(--kg-role) 45%, transparent);
-  stroke-dasharray: 3 2;
 }
 
 .kgv-node.is-selected .kgv-halo {
@@ -190,13 +190,13 @@
   opacity: 0.18;
 }
 
-/* 笔记节点：青色虚线描边环，与实心球的实体节点区分开；
+/* 笔记节点：青色环 + 半透明填充 + 青芯，与实心球的实体节点区分开；
    与中性档 .kg-cx 落同一元素时这里特异性更高，青色必胜出 */
 .kgv-node.is-docnode {
   --kg-role: var(--accent-cyan);
 }
 
-/* 文件夹节点：知识库身份朱红 + 实线环，与笔记的青色虚线环、实体的实心球三方互异 */
+/* 文件夹节点：知识库身份朱红 + 实线环，与笔记的青色环、实体的实心球三方互异 */
 .kgv-node.is-foldernode {
   --kg-role: var(--kb-zhu);
 }
@@ -211,7 +211,6 @@
   fill: color-mix(in srgb, var(--kg-role) 28%, transparent);
   stroke: var(--kg-role);
   stroke-width: 1.5;
-  stroke-dasharray: 5 3;
 }
 
 .kgv-node.is-docnode .kgv-core {

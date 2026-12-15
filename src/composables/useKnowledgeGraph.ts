@@ -3,7 +3,7 @@
  *
  * 交互模型（2026-12-08 第二版，按用户口径「默认按文件夹和文档名成图」）：
  * - 默认画**文件夹节点 + 文档节点**（文件夹 → 文档从属边），文档间仍以共现实体数
- *   连统计边（虚线「共现 n」）；文件夹节点由文档行自带的 folder_id/folder_name 推导，
+ *   连统计边（降存在感实线 + 「共现 n」）；文件夹节点由文档行自带的 folder_id/folder_name 推导，
  *   后端只回「至少有一篇可见文档」的文件夹，天然不泄露不可见文档所在的文件夹；
  * - 点文档节点 → 弹文档信息面板（列出它提到的实体），面板里可「展开到图」；
  * - 点实体节点 → 把提及它的笔记长进图里（实体→文档导航）；
@@ -29,7 +29,6 @@ import {
   type LayoutOptions,
   type Rect,
 } from '../../shared/knowledge-graph-layout'
-import { collectByRole, unionById } from '../../shared/knowledge-graph-roles'
 import { toFriendlyMessage } from '@/api/base'
 import {
   knowledgeGraphApi,
@@ -39,7 +38,6 @@ import {
   type KgDocNode,
   type KgEntity,
   type KgRelation,
-  type KgRole,
 } from '@/api/knowledge-graph'
 import { useKnowledgeGraphSettingsStore } from '@/stores/knowledge-graph-settings'
 import { logWarn } from '@/utils/logger'
@@ -80,7 +78,7 @@ export function useKnowledgeGraph(options: KnowledgeGraphOptions = {}) {
   const relationById = shallowRef(new Map<string, KgRelation>())
   /** 文档节点（默认视图的底座；点实体追加进来的笔记也挂这里） */
   const docById = shallowRef(new Map<string, KgDocNode>())
-  /** 文档间的共现边（统计相似度，虚线 + 「共现 n」） */
+  /** 文档间的共现边（统计相似度，降存在感实线 + 「共现 n」） */
   const linkById = shallowRef(new Map<string, KgDocLink>())
   /** 文件夹节点（默认视图的分组底座）：由文档行自带的 folder_id/folder_name 推导 */
   const folderById = shallowRef(new Map<string, { id: string; name: string; docCount: number }>())
@@ -88,7 +86,6 @@ export function useKnowledgeGraph(options: KnowledgeGraphOptions = {}) {
   const containById = shallowRef(new Map<string, { folderId: string; docId: string }>())
   /** 「提及」边（文档 → 实体）：键 = mentionEdgeId，值 = 边两端的 id */
   const mentionById = shallowRef(new Map<string, { docId: string; entityId: string }>())
-  const roles = ref<KgRole[]>([])
   const viewBox = ref<Rect>({ x: 0, y: 0, width: 960, height: 720 })
   const aspect = ref(4 / 3)
   const loading = ref(false)
@@ -198,16 +195,12 @@ export function useKnowledgeGraph(options: KnowledgeGraphOptions = {}) {
     id: linkId(l), source: l.src, target: l.dst, weight: l.shared_entities,
   })
 
-  /** 统一图加载：角色列表 + 文档共现图。实体与关系按点击逐文档 / 逐实体追加。 */
+  /** 统一图加载：文档共现图。实体与关系按点击逐文档 / 逐实体追加。 */
   async function load() {
     loading.value = true
     error.value = ''
     try {
-      if (!roles.value.length) {
-        const res = await knowledgeGraphApi.roles()
-        roles.value = res.roles
-      }
-      const part = await fetchDocGraph(roles.value.map(r => r.id))
+      const part = await fetchDocGraph()
       resetDocGraph(part.documents, part.links)
     } catch (e) {
       error.value = toFriendlyMessage(e, '知识图谱加载失败')
@@ -219,8 +212,8 @@ export function useKnowledgeGraph(options: KnowledgeGraphOptions = {}) {
   /** 重置为「文件夹 + 文档」共现图：文件夹节点由文档行推导（后端只回含可见文档的
    * 文件夹，推导即安全），边 = 从属（文件夹→文档）+ 共现（文档↔文档）。 */
   function resetDocGraph(docs: KgDocNode[], links: KgDocLink[]) {
-    // 底座图同样受规模闸约束：多角色 union 的文档数是「每角色 KG_MAX_DOCS」之和，
-    // 不设闸等于把 O(n²) 的斥力计算推给上千个节点。截断留标记，由 overLimit 提示。
+    // 底座图同样受规模闸约束：不设闸等于把 O(n²) 的斥力计算推给上千个节点。
+    // 截断留标记，由 overLimit 提示。
     let truncated = docs.length > KG_MAX_NODES
     const kept = truncated ? docs.slice(0, KG_MAX_NODES) : docs
     const map = new Map<string, KgDocNode>()
@@ -661,14 +654,11 @@ export function useKnowledgeGraph(options: KnowledgeGraphOptions = {}) {
     if (!docById.value.has(docId) || expanding.value) return
     expanding.value = true
     try {
-      const ids = roles.value.map(r => r.id)
-      const [entities, relations] = await Promise.all([
-        collectByRole(ids, async roleId =>
-          (await knowledgeGraphApi.docEntities(docId, { role_id: roleId, limit: MAX_DOC_ENTITIES })).entities),
-        collectByRole(ids, async roleId =>
-          (await knowledgeGraphApi.docRelations(docId, roleId)).relations),
+      const [entityRes, relationRes] = await Promise.all([
+        knowledgeGraphApi.docEntities(docId, { limit: MAX_DOC_ENTITIES }),
+        knowledgeGraphApi.docRelations(docId),
       ])
-      appendDocGraph(docId, unionById(entities), unionById(relations))
+      appendDocGraph(docId, entityRes.entities, relationRes.relations)
     } catch (e) {
       // 静默失败会让「点了没反应」无从排查；已加载的图还在，不打断用户
       logWarn('knowledge-graph', '文档实体/关系拉取失败', e)
@@ -691,7 +681,7 @@ export function useKnowledgeGraph(options: KnowledgeGraphOptions = {}) {
     if (!entityById.value.has(id)) return
     expanding.value = true
     try {
-      const docs = await fetchEntityDocs(id, roles.value.map(r => r.id))
+      const docs = await fetchEntityDocs(id)
       appendEntityDocs(id, docs)
     } catch (e) {
       // 补齐失败只损失「多长一层」，已加载的图还在
@@ -707,7 +697,7 @@ export function useKnowledgeGraph(options: KnowledgeGraphOptions = {}) {
   async function focusEntity(id: string) {
     if (!entityById.value.has(id)) {
       try {
-        const part = await fetchEntityGraph(roles.value.map(r => r.id))
+        const part = await fetchEntityGraph()
         const keep = new Set<string>([id])
         for (const r of part.relations) {
           if (r.status === 'merged') continue
@@ -736,7 +726,6 @@ export function useKnowledgeGraph(options: KnowledgeGraphOptions = {}) {
     folderById,
     containById,
     mentionById,
-    roles,
     viewBox,
     loading,
     error,

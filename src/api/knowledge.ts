@@ -1,9 +1,8 @@
 /**
- * 知识库域 API —— 文档 / 队列 / 角色 / 用户画像。
+ * 知识库域 API —— 文档 / 检索 / 队列 / 用户画像。
  *
- * 图谱端点不在这里（在 knowledge-graph.ts）。可见性由后端在 SQL 层按 role_id
- * 过滤：这里只负责把 role_id 原样带上，不做二次过滤（后过滤会让 top_k 缩水、
- * 排名失真），`knowledge_scope='none'` 的角色也照发 role_id，不回落成「全部」。
+ * 图谱端点不在这里（在 knowledge-graph.ts）。当前版本知识库不做角色绑定：
+ * 请求不带 role_id，后端按 global 可见性返回。
  */
 import { ensureApiToken, getBaseUrl, request, toFriendlyMessage, withApiToken } from '@/api/base'
 import { logError } from '@/utils/logger'
@@ -15,7 +14,6 @@ export type KnowledgeDocStatus =
   | 'pending' | 'parsing' | 'chunked' | 'extracting' | 'ready' | 'failed' | 'archived'
 export type KnowledgeVisibility = 'global' | 'role' | 'private'
 export type KnowledgeJobKind = 'parse' | 'chunk' | 'embed' | 'extract' | 'normalize' | 'reindex'
-export type KnowledgeScope = 'all' | 'whitelist' | 'none'
 export type KnowledgeProfileKind = 'lexicon' | 'preference' | 'domain' | 'style'
 export type KnowledgeSearchVia = 'fts' | 'vec' | 'graph:1' | 'graph:2'
 
@@ -54,7 +52,6 @@ export interface KnowledgeDocListResponse {
 }
 
 export interface KnowledgeDocListParams {
-  role_id?: string
   source_type?: KnowledgeSourceType
   status?: KnowledgeDocStatus
   q?: string
@@ -65,8 +62,6 @@ export interface KnowledgeDocListParams {
 export interface KnowledgeDocCreatePayload {
   title: string
   content: string
-  visibility: KnowledgeVisibility
-  author_role_id: string
   /** 「创建副本」专用：显式落第二篇，跳过服务端同内容去重 */
   allow_duplicate?: boolean
 }
@@ -75,20 +70,14 @@ export interface KnowledgeDocPatch {
   title?: string
   content?: string
   summary?: string
-  visibility?: KnowledgeVisibility
-  author_role_id?: string
 }
 
 export interface KnowledgeDocFromUrlPayload {
   url: string
-  visibility: KnowledgeVisibility
-  author_role_id: string
 }
 
 export interface KnowledgeDocFromSessionPayload {
   conversation_id: string
-  visibility: KnowledgeVisibility
-  author_role_id: string
 }
 
 /** 切片在原文里的落点：前端据此高亮 [char_start, char_end) 区间 */
@@ -160,29 +149,7 @@ export interface KnowledgeJobStreamEvent {
   error?: string
 }
 
-// ── 角色 / 用户画像 ──
-
-export interface KnowledgeRole {
-  id: string
-  name: string
-  identity: string
-  tone: string
-  values_text: string
-  style: string
-  knowledge_scope: KnowledgeScope
-  source_persona_id: string | null
-}
-
-export interface KnowledgeRoleCreatePayload {
-  name: string
-  identity?: string
-  tone?: string
-  values_text?: string
-  style?: string
-  knowledge_scope?: KnowledgeScope
-}
-
-export type KnowledgeRolePatch = Partial<KnowledgeRoleCreatePayload>
+// ── 用户画像 ──
 
 export interface KnowledgeProfileItem {
   id: string
@@ -232,7 +199,6 @@ export const knowledgeApi = {
   // ── 文档 ──
   listDocs: (params: KnowledgeDocListParams = {}) => {
     const qs = new URLSearchParams()
-    if (params.role_id) qs.set('role_id', params.role_id)
     if (params.source_type) qs.set('source_type', params.source_type)
     if (params.status) qs.set('status', params.status)
     if (params.q) qs.set('q', params.q)
@@ -246,11 +212,9 @@ export const knowledgeApi = {
     request<KnowledgeDocRow>('/knowledge/docs', { method: 'POST', body: JSON.stringify(payload) }),
 
   /** 上限：文本 10MB、二进制 20MB（后端校验） */
-  uploadDoc: (file: File, visibility: KnowledgeVisibility, authorRoleId: string) => {
+  uploadDoc: (file: File) => {
     const fd = new FormData()
     fd.append('file', file)
-    fd.append('visibility', visibility)
-    fd.append('author_role_id', authorRoleId)
     return request<KnowledgeDocRow>('/knowledge/docs/upload', { method: 'POST', body: fd })
   },
 
@@ -287,20 +251,14 @@ export const knowledgeApi = {
     }),
 
   // ── 检索 / 统计 ──
-  search: (params: { role_id?: string; q: string; limit?: number }) => {
+  search: (params: { q: string; limit?: number }) => {
     const qs = new URLSearchParams()
-    if (params.role_id) qs.set('role_id', params.role_id)
     qs.set('q', params.q)
     qs.set('limit', String(clampLimit(params.limit)))
     return request<KnowledgeSearchResponse>(`/knowledge/search?${qs.toString()}`)
   },
 
-  stats: (roleId?: string) => {
-    const qs = new URLSearchParams()
-    if (roleId) qs.set('role_id', roleId)
-    const suffix = qs.toString()
-    return request<KnowledgeStats>(`/knowledge/stats${suffix ? `?${suffix}` : ''}`)
-  },
+  stats: () => request<KnowledgeStats>('/knowledge/stats'),
 
   // ── 队列 ──
   listJobs: (params: { status?: string; limit?: number } = {}) => {
@@ -317,33 +275,6 @@ export const knowledgeApi = {
   /** 手动触发一次消费 */
   runWorker: () =>
     request<{ ok: boolean }>('/knowledge/worker/run', { method: 'POST' }),
-
-  // ── 角色 ──
-  listRoles: () => request<{ roles: KnowledgeRole[] }>('/knowledge/roles'),
-
-  createRole: (payload: KnowledgeRoleCreatePayload) =>
-    request<KnowledgeRole>('/knowledge/roles', { method: 'POST', body: JSON.stringify(payload) }),
-
-  updateRole: (id: string, patch: KnowledgeRolePatch) =>
-    request<KnowledgeRole>(`/knowledge/roles/${encodeURIComponent(id)}`, {
-      method: 'PATCH', body: JSON.stringify(patch),
-    }),
-
-  deleteRole: (id: string) =>
-    request<{ ok: boolean }>(`/knowledge/roles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-
-  /** 一次性从 cKunBot 人格复制为知识角色（只记 source_persona_id，运行时不建依赖） */
-  createRoleFromPersona: (personaId: string) =>
-    request<KnowledgeRole>(`/knowledge/roles/from-persona/${encodeURIComponent(personaId)}`, { method: 'POST' }),
-
-  /** 白名单文档 id 列表 */
-  getRoleDocs: (id: string) =>
-    request<{ doc_ids: string[] }>(`/knowledge/roles/${encodeURIComponent(id)}/docs`),
-
-  setRoleDocs: (id: string, docIds: string[]) =>
-    request<{ ok: boolean }>(`/knowledge/roles/${encodeURIComponent(id)}/docs`, {
-      method: 'PUT', body: JSON.stringify({ doc_ids: docIds }),
-    }),
 
   // ── 用户画像 ──
   getProfile: () => request<{ items: KnowledgeProfileItem[] }>('/knowledge/profile'),

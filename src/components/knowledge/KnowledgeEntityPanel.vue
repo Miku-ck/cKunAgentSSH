@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <Transition name="kep-fade" @after-leave="onAfterLeave">
-      <div v-if="visible" class="kep-overlay" @click.self="requestClose">
+      <div v-if="visible" class="kep-overlay" :class="{ 'is-side': placement === 'side' }" @click.self="requestClose">
         <div
           ref="dialogRef"
           class="kep-dialog"
@@ -176,7 +176,12 @@ import {
   type KgStatus,
 } from '@/api/knowledge-graph'
 
-const props = defineProps<{ entityId: string; nameOf?: (id: string) => string }>()
+const props = withDefaults(defineProps<{
+  entityId: string
+  nameOf?: (id: string) => string
+  /** 展示形态：默认居中弹窗；星图侧传 side，贴右竖向展示（2026-12-15 用户指定） */
+  placement?: 'center' | 'side'
+}>(), { placement: 'center' })
 const emit = defineEmits<{ close: []; changed: []; navigate: [id: string]; renamed: [entity: KgEntity] }>()
 
 const STATUS_TEXT: Record<KgStatus, string> = {
@@ -242,8 +247,7 @@ async function fetchDetail() {
   mergeQuery.value = ''
   mergeError.value = ''
   try {
-    // 卡片只读图谱展示所需的详情：单次取回，不做多角色并集。
-    // 不给 role_id 时后端按 global 可见性返回，与图谱底座之外的展示口径一致。
+    // 卡片只读图谱展示所需的详情：单次取回。
     const detail = await knowledgeGraphApi.entity(props.entityId)
     entity.value = detail.entity
     mentions.value = detail.mentions ?? []
@@ -412,6 +416,19 @@ onUnmounted(() => {
   overflow: hidden;
   /* 卡面底色 / 描边 / 圆角 / 投影由 global.css 的 [role="dialog"] 统一给 */
   outline: none;
+}
+
+/* 星图侧：不挡画面中心，贴右竖向展示（2026-12-15 用户指定；平面视图仍居中） */
+.kep-overlay.is-side {
+  justify-content: flex-end;
+}
+
+.kep-overlay.is-side .kep-dialog {
+  width: min(400px, calc(100vw - 48px));
+  /* 竖着的：高度撑满可用视口，窄条比例（内容不足时主区留白、超出一屏内部滚）；
+     基础样式的 max-height 会把它钳回居中弹窗尺寸，这里必须放开 */
+  height: min(760px, calc(100vh - 48px));
+  max-height: none;
 }
 
 .kep-head {

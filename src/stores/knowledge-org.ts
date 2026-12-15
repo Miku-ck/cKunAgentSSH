@@ -2,8 +2,7 @@
  * 知识库组织结构 Store —— 文件夹 / 文档归属。
  *
  * 与 `stores/knowledge.ts` 的分工：那边是文档与检索，这边是「怎么摆」。
- * 文件夹的文档计数由后端按当前角色可见性裁剪好再下发，这里不做二次过滤
- * （前端后过滤会让计数与列表对不上，且会把不可见文档的存在泄露给 UI）。
+ * 文件夹的文档计数由后端下发，这里不做二次过滤。
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -12,7 +11,6 @@ import {
   knowledgeOrgApi,
   type KnowledgeFolder,
 } from '@/api/knowledge-org'
-import { useKnowledgeStore } from '@/stores/knowledge'
 import { logError } from '@/utils/logger'
 
 export const useKnowledgeOrgStore = defineStore('knowledge-org', () => {
@@ -21,8 +19,6 @@ export const useKnowledgeOrgStore = defineStore('knowledge-org', () => {
   const docFolders = ref<Record<string, string>>({})
   const loading = ref(false)
   const error = ref('')
-
-  const knowledge = useKnowledgeStore()
 
   const folderById = computed(() => {
     const map = new Map<string, KnowledgeFolder>()
@@ -49,7 +45,7 @@ export const useKnowledgeOrgStore = defineStore('knowledge-org', () => {
 
   async function loadFolders(): Promise<void> {
     loading.value = true
-    const res = await run('加载文件夹', () => knowledgeOrgApi.listFolders(knowledge.currentRoleId))
+    const res = await run('加载文件夹', () => knowledgeOrgApi.listFolders())
     loading.value = false
     if (!res) return
     folders.value = res.folders

@@ -1,18 +1,16 @@
 /**
- * 知识库 store 回归 —— 全局角色视角联动请求参数、currentRoleId 持久化、错误不吞。
+ * 知识库 store 回归 —— 文档列表 / 检索 / 详情加载 / 错误不吞。
  *
  * 无组件测试环境（未装 @vue/test-utils），直接驱动 store（仓库先例：
- * sftp-sort-filter.test.ts / goal-plan.test.ts）。测试跑在 node 环境，故补一个
- * 最小 localStorage 垫片。
+ * sftp-sort-filter.test.ts / goal-plan.test.ts）。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import type { KnowledgeDocRow, KnowledgeRole } from '@/api/knowledge'
+import type { KnowledgeDocRow, KnowledgeSearchHit } from '@/api/knowledge'
 
 vi.mock('@/api/knowledge', () => ({
   knowledgeApi: {
     listDocs: vi.fn(),
-    listRoles: vi.fn(),
     stats: vi.fn(),
     search: vi.fn(),
     listJobs: vi.fn(),
@@ -27,12 +25,6 @@ vi.mock('@/api/knowledge', () => ({
     uploadDoc: vi.fn(),
     createDocFromUrl: vi.fn(),
     createDocFromSession: vi.fn(),
-    createRole: vi.fn(),
-    updateRole: vi.fn(),
-    deleteRole: vi.fn(),
-    createRoleFromPersona: vi.fn(),
-    getRoleDocs: vi.fn(),
-    setRoleDocs: vi.fn(),
     getProfile: vi.fn(),
     updateProfile: vi.fn(),
   },
@@ -41,40 +33,6 @@ vi.mock('@/api/knowledge', () => ({
 
 import { knowledgeApi } from '@/api/knowledge'
 import { useKnowledgeStore } from './knowledge'
-
-const g = globalThis as unknown as Record<string, unknown>
-const ROLE_KEY = 'ckun.knowledge.current-role'
-
-interface StorageShim {
-  getItem(k: string): string | null
-  setItem(k: string, v: string): void
-  removeItem(k: string): void
-}
-
-function installStorage(): StorageShim {
-  const mem = new Map<string, string>()
-  const shim: StorageShim = {
-    getItem: (k) => (mem.has(k) ? mem.get(k) as string : null),
-    setItem: (k, v) => { mem.set(k, String(v)) },
-    removeItem: (k) => { mem.delete(k) },
-  }
-  g.localStorage = shim
-  return shim
-}
-
-function role(over: Partial<KnowledgeRole> = {}): KnowledgeRole {
-  return {
-    id: 'r1',
-    name: '运维老手',
-    identity: '',
-    tone: '',
-    values_text: '',
-    style: '',
-    knowledge_scope: 'all',
-    source_persona_id: null,
-    ...over,
-  }
-}
 
 function docRow(over: Partial<KnowledgeDocRow> = {}): KnowledgeDocRow {
   return {
@@ -97,8 +55,23 @@ function docRow(over: Partial<KnowledgeDocRow> = {}): KnowledgeDocRow {
   }
 }
 
+function hit(over: Partial<KnowledgeSearchHit> = {}): KnowledgeSearchHit {
+  return {
+    chunk_id: 'c1',
+    doc_id: 'd1',
+    doc_title: 'nginx 502 排查',
+    heading: '排查',
+    char_start: 0,
+    char_end: 10,
+    snippet: '先看 upstream',
+    score: 0.9,
+    via: 'fts',
+    has_embedding: true,
+    ...over,
+  }
+}
+
 beforeEach(() => {
-  installStorage()
   setActivePinia(createPinia())
   vi.mocked(knowledgeApi.listDocs).mockReset().mockResolvedValue({ items: [], total: 0 })
   vi.mocked(knowledgeApi.stats).mockReset().mockResolvedValue({
@@ -106,107 +79,99 @@ beforeEach(() => {
   })
   vi.mocked(knowledgeApi.search).mockReset().mockResolvedValue({ hits: [] })
   vi.mocked(knowledgeApi.listJobs).mockReset().mockResolvedValue({ items: [], total: 0 })
-  vi.mocked(knowledgeApi.listRoles).mockReset().mockResolvedValue({ roles: [] })
+  vi.mocked(knowledgeApi.getDoc).mockReset()
 })
 
-describe('角色切换联动请求参数', () => {
-  it('列表 / 检索 / 统计都带新的 role_id', async () => {
-    const store = useKnowledgeStore()
-    await store.search('502 排查')
-    vi.mocked(knowledgeApi.listDocs).mockClear()
-    vi.mocked(knowledgeApi.stats).mockClear()
-    vi.mocked(knowledgeApi.search).mockClear()
-
-    await store.setRole('r2')
-
-    expect(store.currentRoleId).toBe('r2')
-    expect(vi.mocked(knowledgeApi.listDocs).mock.calls.at(-1)?.[0])
-      .toMatchObject({ role_id: 'r2' })
-    expect(vi.mocked(knowledgeApi.stats).mock.calls.at(-1)?.[0]).toBe('r2')
-    expect(vi.mocked(knowledgeApi.search).mock.calls.at(-1)?.[0])
-      .toMatchObject({ role_id: 'r2', q: '502 排查' })
-  })
-
-  it('未选角色时 role_id 为空，API 层不会发出这个键', async () => {
+describe('不做角色绑定：请求不带 role_id', () => {
+  it('列表 / 检索 / 统计都不发 role_id', async () => {
     const store = useKnowledgeStore()
     await store.loadDocs()
-    expect(vi.mocked(knowledgeApi.listDocs).mock.calls.at(-1)?.[0]?.role_id).toBe('')
-  })
+    await store.search('502 排查')
+    await store.loadStats()
 
-  it('scope=none 的角色照发 role_id，前端不回落成「全部」', async () => {
-    vi.mocked(knowledgeApi.listRoles).mockResolvedValue({
-      roles: [role({ id: 'r-none', name: '不读知识', knowledge_scope: 'none' })],
-    })
-    const store = useKnowledgeStore()
-    await store.loadRoles()
-    await store.setRole('r-none')
-
-    expect(store.roleScope).toBe('none')
     expect(vi.mocked(knowledgeApi.listDocs).mock.calls.at(-1)?.[0])
-      .toMatchObject({ role_id: 'r-none' })
+      .not.toHaveProperty('role_id')
+    expect(vi.mocked(knowledgeApi.search).mock.calls.at(-1)?.[0])
+      .toEqual({ q: '502 排查' })
+    expect(vi.mocked(knowledgeApi.stats).mock.calls.at(-1)).toEqual([])
+    expect(store).not.toHaveProperty('currentRoleId')
   })
 
-  it('同一个角色重复 setRole 不重发请求', async () => {
-    const store = useKnowledgeStore()
-    await store.setRole('r1')
-    vi.mocked(knowledgeApi.listDocs).mockClear()
-    await store.setRole('r1')
-    expect(knowledgeApi.listDocs).not.toHaveBeenCalled()
-  })
-
-  it('筛选条件随角色一起重发，切换后列表结果跟着变', async () => {
+  it('筛选条件照旧随列表请求发出', async () => {
     const store = useKnowledgeStore()
     await store.setFilters({ status: 'failed', q: 'nginx' })
-    vi.mocked(knowledgeApi.listDocs).mockClear()
-
-    await store.setRole('r2')
 
     expect(vi.mocked(knowledgeApi.listDocs).mock.calls.at(-1)?.[0]).toMatchObject({
-      role_id: 'r2', status: 'failed', q: 'nginx',
+      status: 'failed', q: 'nginx',
     })
   })
+})
 
-  it('晚到的旧视角响应不覆盖新视角的列表', async () => {
-    // 赋值发生在 Promise executor 回调里，TS 的控制流分析看不到它，会把 release 窄化成
-    // null 让 release?.() 变成 never；确定赋值断言是这类场景的标准写法。
+describe('检索', () => {
+  it('命中结果写入 hits，清空查询时一并清零', async () => {
+    vi.mocked(knowledgeApi.search).mockResolvedValue({ hits: [hit()] })
+    const store = useKnowledgeStore()
+
+    await store.search('  upstream  ')
+    expect(store.query).toBe('upstream')
+    expect(store.hits).toHaveLength(1)
+    expect(store.searching).toBe(false)
+
+    await store.search('   ')
+    expect(store.query).toBe('')
+    expect(store.hits).toEqual([])
+  })
+
+  it('晚到的旧检索响应不覆盖新检索结果', async () => {
     let release!: (() => void) | undefined
-    vi.mocked(knowledgeApi.listDocs)
+    vi.mocked(knowledgeApi.search)
       .mockImplementationOnce(() => new Promise((resolve) => {
-        release = () => resolve({ items: [docRow({ id: 'stale' })], total: 1 })
+        release = () => resolve({ hits: [hit({ chunk_id: 'stale' })] })
       }))
-      .mockResolvedValue({ items: [docRow({ id: 'fresh' })], total: 1 })
+      .mockResolvedValue({ hits: [hit({ chunk_id: 'fresh' })] })
 
     const store = useKnowledgeStore()
-    const pending = store.loadDocs()
-    await store.setRole('r2')
+    const pending = store.search('旧词')
+    await store.search('新词')
     release?.()
     await pending
 
-    expect(store.docs.map(d => d.id)).toEqual(['fresh'])
+    expect(store.hits.map(h => h.chunk_id)).toEqual(['fresh'])
+    expect(store.query).toBe('新词')
   })
 })
 
-describe('currentRoleId 持久化', () => {
-  it('切换后落 localStorage，新 store 实例读回同一个角色', async () => {
+describe('文档详情加载', () => {
+  it('切到另一篇时先清空上一篇；加载失败不回落到旧文档', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(knowledgeApi.getDoc).mockResolvedValueOnce({
+      ...docRow({ id: 'd1' }), content: '第一篇正文',
+    })
     const store = useKnowledgeStore()
-    await store.setRole('r2')
-    expect((g.localStorage as StorageShim).getItem(ROLE_KEY)).toBe('r2')
+    await store.loadDoc('d1')
+    expect(store.currentDoc?.id).toBe('d1')
 
-    setActivePinia(createPinia())
-    expect(useKnowledgeStore().currentRoleId).toBe('r2')
+    vi.mocked(knowledgeApi.getDoc).mockRejectedValueOnce(new Error('文档不存在'))
+    const ok = await store.loadDoc('d2')
+
+    expect(ok).toBe(false)
+    expect(store.currentDoc).toBeNull()
+    errSpy.mockRestore()
   })
 
-  it('持久化的角色已被删除时回落成未选择，不留一个永远空返回的 id', async () => {
-    const shim = installStorage()
-    shim.setItem(ROLE_KEY, 'gone')
-    setActivePinia(createPinia())
-    vi.mocked(knowledgeApi.listRoles).mockResolvedValue({ roles: [role()] })
-
+  it('重新加载同一篇失败时保留已有内容', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(knowledgeApi.getDoc).mockResolvedValueOnce({
+      ...docRow({ id: 'd1' }), content: '第一篇正文',
+    })
     const store = useKnowledgeStore()
-    await store.loadRoles()
+    await store.loadDoc('d1')
 
-    expect(store.currentRoleId).toBe('')
-    expect(shim.getItem(ROLE_KEY)).toBeNull()
+    vi.mocked(knowledgeApi.getDoc).mockRejectedValueOnce(new Error('服务暂不可用'))
+    await store.loadDoc('d1')
+
+    expect(store.currentDoc?.id).toBe('d1')
+    errSpy.mockRestore()
   })
 })
 
