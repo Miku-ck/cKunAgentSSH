@@ -128,6 +128,8 @@
   stroke-width: calc(5px * var(--kg-zoom, 1));
   stroke-linejoin: round;
   pointer-events: none;
+  /* 画布标签不是文档文字：可选中会让拖拽旋转时误选，染出 ::selection 的 --wash 底色 */
+  user-select: none;
 }
 
 /* ---- 节点：分子式体积球（共享径向渐变，十档各一枚）---- */
@@ -218,6 +220,10 @@
   stroke: color-mix(in srgb, var(--bg-elevated-solid) 85%, transparent);
   stroke-width: calc(6px * var(--kg-zoom, 1));
   stroke-linejoin: round;
+  /* 与平面/径向树/同心圆同口径：标签不拦指针（交互在父 <g> 上），也不可被选中
+     —— 否则拖拽旋转会误选文字，染出 ::selection 的 --wash 黄底（两种底色观感） */
+  pointer-events: none;
+  user-select: none;
 }
 
 /* 垫了胶囊的标签不再自描边：底衬已经由 .kgs-pill 提供，再描一层会糊住胶囊的描边 */

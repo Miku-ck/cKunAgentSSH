@@ -113,4 +113,6 @@
   stroke-width: calc(4px * var(--kg-zoom, 1));
   stroke-linejoin: round;
   pointer-events: none;
+  /* 画布标签不可选中，防拖拽误选染出 ::selection 底色（同星图） */
+  user-select: none;
 }
