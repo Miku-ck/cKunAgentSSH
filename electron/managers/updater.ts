@@ -12,7 +12,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { get as httpGet } from 'node:http'
 import { get as httpsGet } from 'node:https'
 import { basename, join } from 'node:path'
@@ -39,6 +39,30 @@ import { resolveTarExecutable } from '../utils/tar-exe'
  * `force` 只吞 ENOENT，吞不掉这种竞态。
  */
 const RM_OPTS = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 } as const
+
+/**
+ * 原子落盘（CONTEXT.md：项目内所有落盘必须 tmp+rename/os.replace）。
+ * 半写的 `pending.json` 会让启动时 consumePending 判为损坏并直接丢弃这次更新；
+ * 半写的 config.json 会让设置页地址凭空消失。Windows 上 rename 到正被占用的
+ * 目标会 EPERM/EACCES/EBUSY（杀毒/索引），此时回退直写目标文件并清掉临时文件。
+ */
+function atomicWriteSync(path: string, data: string): void {
+  const tmp = `${path}.tmp`
+  writeFileSync(tmp, data, 'utf8')
+  try {
+    renameSync(tmp, path)
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException | null)?.code
+    if (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY') {
+      try { rmSync(tmp, { force: true }) } catch { /* 清理失败只是留一个 tmp，不影响正确性 */ }
+      throw e
+    }
+    // 同步路径不做 200ms 睡眠重试（会卡住主线程）：回退直写，内容先落地，
+    // 再清 tmp；这里丢的是原子性，不是更新本身。
+    writeFileSync(path, data, 'utf8')
+    try { rmSync(tmp, { force: true }) } catch { /* 同上 */ }
+  }
+}
 
 export interface UpdaterOptions {
   /** 应用所在目录（打包后 = win-unpacked，开发时 = 仓库根之外的其他目录，不做更新） */
@@ -255,7 +279,7 @@ export class Updater {
     this.manifest = null
     try {
       mkdirSync(this.updateDir, { recursive: true })
-      writeFileSync(this.configFile, JSON.stringify({ feedUrl: url }, null, 2), 'utf8')
+      atomicWriteSync(this.configFile, JSON.stringify({ feedUrl: url }, null, 2))
     } catch (e) {
       this.log('warn', `清单地址落盘失败（本次仍生效）：${(e as Error).message}`)
     }
@@ -330,9 +354,9 @@ export class Updater {
     const scriptPath = join(this.updateDir, 'applier.ps1')
     const script = buildApplierScript(pending, join(this.updateDir, 'applier.log'))
     try {
-      writeFileSync(this.pendingFile, JSON.stringify(pending, null, 2), 'utf8')
+      atomicWriteSync(this.pendingFile, JSON.stringify(pending, null, 2))
       // PowerShell 脚本带中文注释：写 UTF-8 BOM，否则 Windows PowerShell 5.1 会按 ANSI 解析
-      writeFileSync(scriptPath, `\uFEFF${script}`, 'utf8')
+      atomicWriteSync(scriptPath, `\uFEFF${script}`)
       const spawnApplier = this.opts.spawnApplier ?? this.defaultSpawnApplier.bind(this)
       spawnApplier(scriptPath)
       this.setState({ phase: 'applying', error: null })
@@ -434,7 +458,7 @@ export class Updater {
     })
   }
 
-  private defaultFetchJson(url: string): Promise<unknown> {
+  private defaultFetchJson(url: string, redirectsLeft = 5): Promise<unknown> {
     return new Promise((resolve, reject) => {
       // 每一跳都重判（入口判过一次不够）：静态托管后面的 302/307 完全可以从
       // https 跳回明文，只在入口判等于给跳转留一个降级口子
@@ -448,7 +472,20 @@ export class Updater {
         const status = res.statusCode ?? 0
         if (status >= 300 && status < 400 && res.headers.location) {
           res.resume()
-          this.defaultFetchJson(new URL(res.headers.location, url).toString()).then(resolve, reject)
+          // 循环重定向（A→B→A）此前没有次数上限，会一路递归到有栈/有网为止；
+          // Location 畸形时 new URL 在回调里抛出同样会让 promise 永不 settle。
+          if (redirectsLeft <= 0) {
+            reject(new Error('清单重定向次数过多（>5），已中止'))
+            return
+          }
+          let next: string
+          try {
+            next = new URL(res.headers.location, url).toString()
+          } catch {
+            reject(new Error('清单重定向地址无法解析'))
+            return
+          }
+          this.defaultFetchJson(next, redirectsLeft - 1).then(resolve, reject)
           return
         }
         if (status !== 200) {
@@ -483,6 +520,7 @@ export class Updater {
     url: string,
     dest: string,
     onProgress: (done: number, total: number) => void,
+    redirectsLeft = 5,
   ): Promise<string> {
     return new Promise((resolve, reject) => {
       // 同 defaultFetchJson：产物地址的跳转跳数比清单还多（CDN 常见），每一跳都得判
@@ -502,13 +540,28 @@ export class Updater {
         reject(e)
       }
       const getter = url.startsWith('https:') ? httpsGet : httpGet
-      const req = getter(url, { headers: { 'User-Agent': 'cKunAgentSSH-updater' } }, (res) => {
+      // timeout 是 socket 空闲超时（不是总时长）：171MB 的包只要数据在动就不受影响，
+      // 但链路静默时不会像清单那样有 10s 上限 —— 这里对齐同一口径。
+      const req = getter(url, { timeout: LIST_TIMEOUT_MS, headers: { 'User-Agent': 'cKunAgentSSH-updater' } }, (res) => {
         const status = res.statusCode ?? 0
         if (status >= 300 && status < 400 && res.headers.location) {
           res.resume()
           out.destroy()
           rmSync(dest, { force: true })
-          this.defaultDownloadFile(new URL(res.headers.location, url).toString(), dest, onProgress).then(resolve, reject)
+          // 同 defaultFetchJson：循环重定向与畸形 Location 都要有终点，
+          // 否则递归不 settle，download() 的 await 永久挂起（UI 停在 downloading）。
+          if (redirectsLeft <= 0) {
+            fail(new Error('下载重定向次数过多（>5），已中止'))
+            return
+          }
+          let next: string
+          try {
+            next = new URL(res.headers.location, url).toString()
+          } catch {
+            fail(new Error('下载重定向地址无法解析'))
+            return
+          }
+          this.defaultDownloadFile(next, dest, onProgress, redirectsLeft - 1).then(resolve, reject)
           return
         }
         if (status !== 200) {
@@ -531,6 +584,7 @@ export class Updater {
         res.on('error', fail)
         out.on('error', fail)
       })
+      req.on('timeout', () => fail(new Error('下载请求超时')))
       req.on('error', fail)
     })
   }
@@ -560,6 +614,12 @@ export class Updater {
    * PowerShell 被孤儿化，宿主进程死后它照常跑完。
    */
   private defaultSpawnApplier(scriptPath: string): void {
+    // spawn 的 'error'（cmd/powershell/pwsh 缺失或不可执行）不挂监听会成为
+    // 未捕获异常直接把主进程带走；这里只记 warn —— 助手拉不起来等于本次更新
+    // 没应用，用户仍停在「已就绪」，可再点一次。
+    const onChildError = (e: Error) => {
+      this.log('warn', `拉起换包助手失败：${e.message}`)
+    }
     if (process.platform === 'win32') {
       // 正斜杠：Node 的 path.join 在 Windows 上照单全收，也避免源码里满屏双反斜杠
       const sysRoot = process.env['SystemRoot'] || 'C:/Windows'
@@ -569,6 +629,7 @@ export class Updater {
         stdio: 'ignore',
         windowsHide: true,
       })
+      child.on('error', onChildError)
       child.unref()
       return
     }
@@ -576,6 +637,7 @@ export class Updater {
       detached: true,
       stdio: 'ignore',
     })
+    child.on('error', onChildError)
     // 不 unref 的话主进程退出会被这个子进程拖住；助手本来就是要在宿主死后继续活的
     child.unref()
   }
