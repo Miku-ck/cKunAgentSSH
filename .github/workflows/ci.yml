@@ -12,6 +12,8 @@
 #   4. 前端 vitest 单测
 #   5. electron-vite 构建（验证 main/preload/renderer 三方编译）
 #   6. 网关 mux 字节漂移自检（hillgw.mjs 与 shared/gateway-mux.ts 双实现金样对拍）
+#   7. 前端 any 门禁（只降不升，防类型系统被掏空）
+#   8. 文件行数门禁（新增生产文件 ≤800 行，存量超限禁止增行）
 #
 # 本文件的形状由 backend/tests/test_ci_matrix_contract.py 钉住：改这里必须同步改那里。
 # 拆两条单 OS job 而不是 runs-on 矩阵：矩阵逼着每个 step 挂 if: matrix.os，
@@ -62,7 +64,7 @@ jobs:
         run: npm run test:backend
 
       # 只钉「死代码 + 必炸错误」两类（F=未用导入/未定义名，E9=语法错），全库 0 命中。
-      # 宽规则集那 1100+ 条存量告警是 ruff.toml 首行与 docs/superpowers 记录的
+      # 宽规则集那 1100+ 条存量告警是 backend/ruff.toml 首行记录的
       # 「渐进式整改、非本次范围」，在这里扩规则集只会把永久红灯变成惯例。
       # Windows job 没有 setup-python（那条 job 的 Python 是 runtime/ 内嵌的），
       # 所以 lint 只在 ubuntu 上跑一次，与后端 pytest 同一位置。
@@ -77,8 +79,17 @@ jobs:
       - name: Frontend typecheck
         run: npm run typecheck
 
+      # 与本地 scripts/ci-check.sh 同一条命令，口径只有一个来源；两条 job 都跑
+      # （平台中立，没必要只在一侧），与 pre-push 全量闸门保持同一检查集。
+      - name: Frontend any gate
+        run: node scripts/check-any.mjs
+
+      - name: File size gate
+        run: node scripts/check-file-size.mjs
+
       - name: Frontend unit tests
-        run: npx vitest run
+        # 与本地 npm run test / scripts/ci-check.sh 同一条命令（run-vitest.mjs run）
+        run: npm run test
 
       - name: Build
         run: npm run build
@@ -114,8 +125,15 @@ jobs:
       - name: Frontend typecheck
         run: npm run typecheck
 
+      - name: Frontend any gate
+        # 与 ubuntu job 同一条：平台中立，两条 job 都跑
+        run: node scripts/check-any.mjs
+
+      - name: File size gate
+        run: node scripts/check-file-size.mjs
+
       - name: Frontend unit tests
-        run: npx vitest run
+        run: npm run test
 
       - name: Build
         run: npm run build

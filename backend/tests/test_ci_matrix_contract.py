@@ -123,9 +123,14 @@ def test_native_compile_failure_is_visible_on_windows():
 
 GATES = {
     "typecheck": r"npm run typecheck",
-    "vitest": r"vitest run",
+    # 与本地口径同一来源（npm run test → run-vitest.mjs run），不再直接 npx vitest：
+    # 后者绕过了 run-vitest.mjs，两处收集范围会各自漂移。
+    "vitest": r"npm run test(?=\s|$)",
     "build": r"npm run build",
     "package": r"npm run package",
+    # 平台中立的两条硬闸门，两条 job 都要跑（与 pre-push 全量闸门同一检查集）
+    "any-gate": r"node scripts/check-any\.mjs",
+    "file-size": r"node scripts/check-file-size\.mjs",
 }
 
 
