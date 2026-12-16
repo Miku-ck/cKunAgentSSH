@@ -587,11 +587,18 @@ export class GhDownloadManager {
             this.send({ ...cur.status })
           }
         })
-        src.on('error', (e: Error) => {
+        // 原始响应与（gunzip 分支的）解压流都要挂 error：pipe 不转发上游 'error'，
+        // 只监听 src 时 gunzip 分支收不到 res 的连接中断/TLS 错误 —— promise 永不
+        // settle（任务永久停在 downloading），裸 'error' 事件还会冒泡到进程导致退出。
+        // 两处共用同一处理并以 settled 幂等，直连分支 src===res 的重复回调不会二次收尾。
+        const onStreamError = (e: Error) => {
+          if (settled) return
           stream.destroy()
           this.finish(id, 'error', e.message)
           settle('error')
-        })
+        }
+        res.on('error', onStreamError)
+        src.on('error', onStreamError)
         stream.on('error', (e: Error) => {
           res.destroy()
           this.finish(id, 'error', e.message)
