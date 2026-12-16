@@ -209,7 +209,12 @@ async def chat_stream(
             await inner.aclose()
         except Exception:
             pass
-        _client_in_flight[_key] = max(0, _client_in_flight.get(_key, 0) - 1)
+        # 计数归零即摘键：invalidate_client_cache 只遍历 _client_cache，deferred
+        # 的键当时不在缓存里；若把 0 值键留在这里，后续 invalidate 再也遍历不到它，
+        # 字典会随每次「策略变更 + 在途请求」无界滞留（本段是同步代码，不会被切换）。
+        _client_in_flight[_key] = _client_in_flight.get(_key, 0) - 1
+        if _client_in_flight[_key] <= 0:
+            _client_in_flight.pop(_key, None)
 
 
 async def _chat_stream_impl(
