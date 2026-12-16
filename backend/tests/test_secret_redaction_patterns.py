@@ -32,6 +32,12 @@ def test_key_value_token_and_apikey_masked():
     assert redact_secrets("api_key: sk-live-123") == "api_key=***"
 
 
+def test_mysql_pwd_env_masked():
+    # MYSQL_PWD 是 MySQL 官方口令环境变量；漏掉它等于凭据直接进日志/审计
+    assert redact_secrets("MYSQL_PWD=hunter2 mysql -u root") == \
+        "MYSQL_PWD=*** mysql -u root"
+
+
 def test_bearer_masked():
     out = redact_secrets("Authorization: Bearer eyJhbGciOi.12345678")
     assert "Bearer ***" in out

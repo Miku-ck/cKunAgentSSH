@@ -23,7 +23,7 @@ from netconfig import redact_urls_in_text
 # key=value / key: value。键白名单只收凭据语义的词；
 # 引号包裹的值吃整段，裸值吃到第一个空白/引号/常见分隔符。
 _KEY_VALUE_RE = re.compile(
-    r"(?P<key>\b(?:password|passwd|pwd|pgpassword|secret|token|"
+    r"(?P<key>\b(?:password|passwd|pwd|mysql[_-]?pwd|pgpassword|secret|token|"
     r"api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret)"
     r"\b)\s*[:=]\s*"
     r"(?P<val>\"[^\"]{0,256}\"|'[^']{0,256}'|[^\s;,|&\"'>)]{1,256})",
