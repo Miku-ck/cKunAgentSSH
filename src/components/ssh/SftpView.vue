@@ -9,8 +9,8 @@
         
       </div>
       <div class="session-right">
-        <!-- 有任务时入口本身就是读数：关掉弹窗也不再是"瞎了"，
-             底边那条 2px 是队列总进度，随秒级 tick 走 -->
+        <!-- 有任务时入口只说明「有传输任务」这件事：文字固定，不带任何数字；
+             底边那条 2px 是传输总进度，随秒级 tick 走 -->
         <div
           v-if="queueLiveCount > 0"
           class="live-transfer"
@@ -23,7 +23,7 @@
           @keydown.enter.prevent="showTransferList = !showTransferList"
           @keydown.space.prevent="showTransferList = !showTransferList"
         >
-          <span class="lt-line">队列 <b>{{ store.queueStats.percent }}%</b></span>
+          <span class="lt-line">传输任务</span>
           <span class="lt-bar" :style="{ width: store.queueStats.percent + '%' }" />
         </div>
         <button v-else class="btn transfer" @click="showTransferList = true">
@@ -56,7 +56,7 @@
       />
     </div>
 
-    <!-- 传输中心（队列汇总 / 目录分组 / 行内动作）—— 见 SftpTransferDialog.vue -->
+    <!-- 传输中心（传输汇总 / 目录分组 / 行内动作）—— 见 SftpTransferDialog.vue -->
     <SftpTransferDialog
       :visible="showTransferList"
       :now="now"
@@ -109,16 +109,23 @@
       <div v-if="ctxMenu.entry" class="ctx-item" @click="handleCtxAction('open')">
         打开
       </div>
+      <div v-if="ctxMenu.entry?.isDirectory" class="ctx-item" @click="handleCtxAction('openTerminal')">
+        在此打开终端
+      </div>
       <div v-if="ctxMenu.entry" class="ctx-item" @click="handleCtxAction('transfer')">
         {{ ctxMenu.side === 'local' ? '上传' : '下载' }}
       </div>
       <div v-if="ctxMenu.entry" class="ctx-item" @click="handleCtxAction('copy')">
         复制
       </div>
+      <!-- 空白处=对当前目录本身的操作 -->
+      <div v-if="!ctxMenu.entry" class="ctx-item" @click="handleCtxAction('openTerminal')">在此打开终端</div>
+      <div v-if="!ctxMenu.entry" class="ctx-item" @click="handleCtxAction('refresh')">刷新</div>
+      <div v-if="!ctxMenu.entry" class="ctx-item" @click="handleCtxAction('copyPath')">复制路径</div>
       <div v-if="canPaste" class="ctx-item" @click="handleCtxAction('paste')">
         粘贴
       </div>
-      <div class="ctx-sep"></div>
+      <div v-if="ctxMenu.entry" class="ctx-sep"></div>
       <div class="ctx-item" @click="handleCtxAction('newFolder')">
         新增文件夹
       </div>
@@ -165,24 +172,13 @@
     </div>
     </Teleport>
 
-    <!-- 压缩包文件名对话框 -->
-    <Teleport to="body">
-    <div v-if="zipDialog.visible" class="rename-overlay" @click.self="zipDialog.visible = false">
-      <div ref="zipRef" class="rename-dialog" role="dialog" aria-modal="true" aria-label="压缩为 zip" tabindex="-1">
-        <div class="rename-title">压缩为 zip</div>
-        <input
-          ref="zipInput"
-          v-model="zipDialog.name"
-          class="rename-input"
-          @keydown.enter="confirmZip"
-        />
-        <div class="rename-actions">
-          <button class="btn btn-sm btn-ghost" @click="zipDialog.visible = false">取消</button>
-          <button class="btn btn-sm btn-new" @click="confirmZip">确定</button>
-        </div>
-      </div>
-    </div>
-    </Teleport>
+    <!-- 压缩包文件名弹窗（命名交互见 SftpZipDialog.vue，执行仍在本组件） -->
+    <SftpZipDialog
+      :visible="zipDialog.visible"
+      :name="zipName"
+      @confirm="confirmZip"
+      @close="zipDialog.visible = false"
+    />
 
     <!-- 弹窗文件编辑器 -->
     <SftpFileEditor
@@ -234,6 +230,7 @@ import SftpTransferDialog from './SftpTransferDialog.vue'
 import SftpConflictDialog from './SftpConflictDialog.vue'
 import SftpImagePreview from './SftpImagePreview.vue'
 import SftpChmodDialog from './SftpChmodDialog.vue'
+import SftpZipDialog from './SftpZipDialog.vue'
 import { useSftpStore } from '@/stores/sftp'
 import { useSSHStore } from '@/stores/ssh'
 import { useToastStore } from '@/stores/toast'
@@ -249,7 +246,8 @@ const store = useSftpStore()
 const sshStore = useSSHStore()
 const toast = useToastStore()
 const { confirm } = useConfirm()
-const emit = defineEmits<{ 'remote-mgr': [] }>()
+type OpenTerminalPayload = { side: 'local' | 'remote'; path: string }
+const emit = defineEmits<{ 'remote-mgr': []; 'open-terminal': [payload: OpenTerminalPayload] }>()
 
 const showConnPicker = ref(false)
 const connecting = ref(false)
@@ -266,10 +264,10 @@ const showTransferList = ref(false)
 const now = ref(Date.now())
 let tickTimer: ReturnType<typeof setInterval> | null = null
 function syncTick(): void {
-  // 只有「真在跑」才需要秒级时间：暂停行与历史行的 ETA 恒为「—」，让它们驱动
-  // 时钟等于每秒重算一张可能上万行的历史表。上传记录会永久留在列表里，这个差别
-  // 从「偶尔」变成了常态。
-  const shouldRun = store.queueStats.running > 0
+  // running 与 paused 都要走秒：续传会重置 startTime（见 resumeTransfer），若时钟
+  // 在「全部暂停」时停表、恢复后 now 仍停在旧值，平均速率会除出负数/零 —— 行里
+  // 显示「0 B/s」仿佛没在传。done/error/cancelled 历史行仍是「—」，不入条件。
+  const shouldRun = store.queueStats.running + store.queueStats.paused > 0
   if (shouldRun && !tickTimer) {
     now.value = Date.now()
     tickTimer = setInterval(() => { now.value = Date.now() }, 1000)
@@ -278,9 +276,10 @@ function syncTick(): void {
     tickTimer = null
   }
 }
-watch(() => store.queueStats.running, syncTick, { immediate: true })
+watch(() => store.queueStats.running + store.queueStats.paused, syncTick, { immediate: true })
 onUnmounted(() => {
   if (tickTimer) { clearInterval(tickTimer); tickTimer = null }
+  connTrap.deactivate(); renameTrap.deactivate()
 })
 
 const queueActiveCount = computed(() => store.activeTransfers.length)
@@ -543,6 +542,17 @@ async function handleCtxAction(action: string): Promise<void> {
     return
   }
 
+  if (action === 'openTerminal' && (!entry || entry.isDirectory)) {
+    // 导航与 cd 都收在 useSshNavigation.openTerminalAt；空白处落点是当前目录
+    const dir = entry ? entry.path : (side === 'local' ? store.localCwd : store.remoteCwd)
+    emit('open-terminal', { side, path: dir })
+    return
+  }
+
+  if (action === 'refresh' && !entry) {
+    void (side === 'local' ? store.localRefresh() : store.remoteRefresh()); return
+  }
+
   if (action === 'transfer' && entry) {
     // 收集选中项路径（如果当前项在选中集合中，传输所有选中项；否则只传输当前项）
     // 与拖拽走同一入口：覆盖确认、重命名计划、串行化一个都不能少 —— 原实现
@@ -611,9 +621,11 @@ async function handleCtxAction(action: string): Promise<void> {
     return
   }
 
-  if (action === 'copyPath' && entry) {
+  if (action === 'copyPath') {
+    // 空白处=复制当前目录路径，省一次手打
+    const target = entry?.path || (side === 'local' ? store.localCwd : store.remoteCwd)
     try {
-      await navigator.clipboard.writeText(entry.path)
+      await navigator.clipboard.writeText(target)
       toast.success('已复制路径')
     } catch {
       toast.error('复制失败')
@@ -717,33 +729,29 @@ const renameDialog = reactive({
 })
 const renameInput = ref<HTMLInputElement | null>(null)
 
-// ─── 压缩 zip ──────────────────────────
+// ─── 压缩 zip（命名弹窗已拆到 SftpZipDialog.vue） ──────────
 const zipDialog = reactive({
   visible: false,
-  name: '',
   side: '' as 'local' | 'remote',
   paths: [] as string[],
 })
-const zipInput = ref<HTMLInputElement | null>(null)
+const zipName = ref('')
 
-// 三个自绘弹窗的焦点：容器带 tabindex="-1" 接住初始焦点，打开时圈 Tab、
-// 关闭后还给触发的那一行（连接按钮 / 右键菜单所在行）
+// ─── 焦点陷阱：连接选择 / 重命名·新建 两个自绘弹窗 ──────
+// 容器带 tabindex="-1" 接住初始焦点，打开时圈 Tab、关闭后还给触发的那一行
+// （连接按钮 / 右键菜单所在行）；zip 命名弹窗自带一份（见 SftpZipDialog.vue）
 const connRef = ref<HTMLElement | null>(null)
 const renameRef = ref<HTMLElement | null>(null)
-const zipRef = ref<HTMLElement | null>(null)
 const connTrap = useModalFocusTrap(connRef)
 // 两个命名单框本来就自己聚焦输入框；这里给 initialFocus 只是为了别让环形从容器起步
 const renameTrap = useModalFocusTrap(renameRef, { initialFocus: '.rename-input' })
-const zipTrap = useModalFocusTrap(zipRef, { initialFocus: '.rename-input' })
 watch(showConnPicker, (v) => { if (v) connTrap.activate(); else connTrap.deactivate() })
 watch(() => renameDialog.visible, (v) => { if (v) renameTrap.activate(); else renameTrap.deactivate() })
-watch(() => zipDialog.visible, (v) => { if (v) zipTrap.activate(); else zipTrap.deactivate() })
 // Esc：原先只写在两个输入框上（@keydown.escape），焦点一旦落到取消按钮就失效；
-// 连接选择则根本没有。统一收到 window，按「后开的先关」排优先级。
+// 统一收到 window，按「后开的先关」排优先级。zip 的 Esc 由它自己的弹窗处理。
 function onDialogKey(e: KeyboardEvent): void {
   if (e.key !== 'Escape') return
-  if (zipDialog.visible) zipDialog.visible = false
-  else if (renameDialog.visible) renameDialog.visible = false
+  if (renameDialog.visible) renameDialog.visible = false
   else if (showConnPicker.value) showConnPicker.value = false
 }
 onMounted(() => window.addEventListener('keydown', onDialogKey))
@@ -751,20 +759,12 @@ onUnmounted(() => window.removeEventListener('keydown', onDialogKey))
 
 function openZipDialog(paths: string[], defaultName: string, side: 'local' | 'remote'): void {
   zipDialog.paths = paths
-  zipDialog.name = defaultName
   zipDialog.side = side
+  zipName.value = defaultName
   zipDialog.visible = true
-  nextTick(() => {
-    zipInput.value?.focus()
-    // 预选主文件名部分（不含 .zip 扩展名）
-    const dot = defaultName.lastIndexOf('.')
-    if (dot > 0) zipInput.value?.setSelectionRange(0, dot)
-  })
 }
 
-async function confirmZip(): Promise<void> {
-  const finalName = zipDialog.name.trim()
-  if (!finalName) return
+async function confirmZip(finalName: string): Promise<void> {
   const { side, paths } = zipDialog
   zipDialog.visible = false
   // 检查目标 zip 是否已存在，提示用户是否覆盖
@@ -921,7 +921,7 @@ async function onChmodApply(mode: number): Promise<void> {
 .session-right { display: flex; gap: var(--spacing-8); }
 /* 按钮本体交给全局 .btn / .btn-primary / .btn-danger，这里只补角标锚点与图标尺寸 */
 .session-right .btn { position: relative; }
-/* 会话栏实时传输徽标：有任务时入口本身就是读数，底边 2px 是队列总进度。
+/* 会话栏实时传输徽标：有任务时入口本身就是读数，底边 2px 是传输总进度。
    刻意不铺 accent 底 —— DESIGN.md 禁实心 CTA，语义只走字色与描边。 */
 .live-transfer {
   display: flex; align-items: center; gap: var(--spacing-8); position: relative; overflow: hidden;
@@ -934,7 +934,6 @@ async function onChmodApply(mode: number): Promise<void> {
 .live-transfer:hover { background: var(--bg-hover); border-color: var(--accent-primary); }
 .live-transfer.active { border-color: var(--accent-primary); }
 .live-transfer .lt-line { font-family: var(--font-mono); font-size: 0.7692rem; color: var(--text-tertiary); white-space: nowrap; }
-.live-transfer .lt-line b { color: var(--accent-text); font-weight: 600; }
 .live-transfer .lt-bar {
   position: absolute; left: 0; bottom: 0; height: 2px;
   background: var(--accent-primary); transition: width var(--transition-fast);

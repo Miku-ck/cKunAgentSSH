@@ -109,7 +109,8 @@ const { activate, deactivate } = useModalFocusTrap(dialogRef)
 watch(() => props.visible, (v) => { if (v) activate(); else deactivate() })
 function onKeydown(e: KeyboardEvent): void { if (e.key === 'Escape') emit('cancel') }
 onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+// 组件卸载时若弹窗仍开着：trap 的 window 捕获监听与 Esc 监听一起收
+onUnmounted(() => { window.removeEventListener('keydown', onKeydown); deactivate() })
 
 function modeToOctal(m: number): string {
   return m.toString(8).padStart(3, '0')

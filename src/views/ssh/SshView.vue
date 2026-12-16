@@ -127,7 +127,7 @@ v-show="s.id === store.activeSessionId"
 
         <!-- SFTP 文件传输页面 -->
         <div v-show="activeNavPage === 'sftp'" class="sftp-page">
-          <SftpView v-if="pageMounted('sftp')" @remote-mgr="openRemoteManager" />
+          <SftpView v-if="pageMounted('sftp')" @remote-mgr="openRemoteManager" @open-terminal="onOpenTerminal" />
         </div>
 
         <!-- 运维轨迹页面 -->
@@ -364,6 +364,7 @@ const {
   showTerminal,
   toggleRemoteManager,
   toggleSftp,
+  openTerminalAt,
   toggleAudit,
   toggleSchedules,
   toggleDashboard,
@@ -428,6 +429,11 @@ const PAGE_TOGGLES: Record<Exclude<NavPage, 'home'>, () => void> = {
  *  已开时会把远程管理页关掉，与「去连接」的意图相反。 */
 function openRemoteManager() {
   if (activeNavPage.value !== 'remote-mgr') toggleRemoteManager()
+}
+
+/** SFTP 右键「在此打开终端」的落点请求：导航与 cd 都由 useSshNavigation 决定 */
+function onOpenTerminal(payload: { side: 'local' | 'remote'; path: string }) {
+  void openTerminalAt(payload.side, payload.path)
 }
 
 /** 笺纸正文点实体 → 只开图谱页（已开着时 toggle 会关掉，所以先判状态） */

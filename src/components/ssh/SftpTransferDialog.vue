@@ -15,9 +15,6 @@
           <button v-if="stats.error > 0" class="btn" @click="retryAllErrors">
             重试失败 {{ stats.error }}
           </button>
-          <button v-if="clearableCount > 0" class="btn" @click="clearCompleted">
-            清除已结束
-          </button>
           <button class="modal-close" aria-label="关闭" @click="emit('close')">×</button>
         </div>
 
@@ -83,7 +80,8 @@
           </template>
         </div>
 
-        <!-- 底栏 -->
+        <!-- 底栏：左=并发设置，右=记录清理。清理历史不算「在途控制」，
+             摆在头部会与暂停/继续/重试混成一排，移到这里各归其位 -->
         <div class="tc-foot">
           <span class="conc">
             最大并发
@@ -91,6 +89,10 @@
             <span class="conc-val">{{ store.maxConcurrent }}</span>
             <button class="conc-btn" :disabled="store.maxConcurrent >= MAX_CONCURRENT_CEIL" @click="store.setMaxConcurrent(store.maxConcurrent + 1)">+</button>
           </span>
+          <div class="tc-foot-spacer" />
+          <button v-if="clearableCount > 0" class="btn btn-sm" @click="clearCompleted">
+            清除已结束
+          </button>
         </div>
       </div>
     </div>
@@ -120,7 +122,7 @@
  * 三处刻意的设计：
  *  1. `now` 由父级下发而不是本组件读 Date.now() —— 每行的剩余时间要与会话栏徽标踩
  *     同一个秒级 tick，否则同一屏上两个数字不同步。
- *  2. 这里不摆队列级读数：逐项统计与总进度条都已按裁决撤掉，本组件只有每行自己的
+ *  2. 这里不摆传输级读数：逐项统计与总进度条都已按裁决撤掉，本组件只有每行自己的
  *     数字（queueStats 现在只剩 tab 计数与会话栏徽标两个消费方）。
  *  3. 目录任务折叠成组头，动作对组内 id 逐个调 store 的既有单条方法 ——
  *     不新增组级 IPC，调度与续传语义完全不变。
@@ -404,6 +406,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
   font-family: var(--font-mono); font-size: 0.8462rem; line-height: var(--line-height-none); color: var(--text-tertiary);
 }
 .tc-foot b { color: var(--text-secondary); font-weight: 600; }
+.tc-foot-spacer { flex: 1; }
 .conc { display: flex; align-items: center; gap: var(--spacing-6); }
 .conc-btn { width: var(--control-h-xs); height: var(--control-h-xs); padding: 0; line-height: var(--line-height-none); border: 1px solid var(--border-default); background: var(--bg-input); color: var(--text-secondary); border-radius: var(--radius-sm); cursor: pointer; font-size: 0.8462rem; font-family: inherit; }
 .conc-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-input)); color: var(--accent-text); border-color: var(--accent-primary); }

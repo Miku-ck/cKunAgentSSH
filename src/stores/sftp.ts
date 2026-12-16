@@ -8,12 +8,13 @@
  * 消费方（组件/测试）看到的接口与拆分前完全一致。
  */
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useToastStore } from './toast'
 import { unwrapIpcErrorEnvelope } from '@/api/client'
 import { useSftpFiles } from '@/composables/useSftpFiles'
 import { MAX_CONCURRENT_CEIL, useSftpTransfer } from '@/composables/useSftpTransfer'
 import { logWarn } from '@/utils/logger'
+import { createTransferNotifier } from '@/utils/transfer-notify'
 
 // B26/门面上限：SftpTransferDialog 从这里取天花板，转发保持导入路径不变
 export { MAX_CONCURRENT_CEIL }
@@ -206,6 +207,30 @@ export const useSftpStore = defineStore('sftp', () => {
     // 传输面收尾：清待删定时器、在途任务按类别取消/暂停、复制行清空（原 disconnect 逻辑）
     transfer.handleDisconnect()
   }
+
+  // ─── 任务结束的系统通知（1s 聚合，见 utils/transfer-notify） ──
+  // 完成与失败各发一条系统横幅：传输可能跑很久，用户早就切走了窗口，toast 看不见。
+  // 监听「行的状态跃迁」而不是逐个调用点挂钩：upload/download/copy 的结束路径合计
+  // 五处，挂调用点漏一处就变成「有时通知有时不通知」，而 watch 的口径与列表显示、
+  // tab 计数同源（同一份 transfers）。取消是用户行为，不算结束，不通知。
+  const notifyTransferEnd = createTransferNotifier(() =>
+    typeof window === 'undefined' ? undefined : window.electronAPI)
+  let lastStatusById = new Map<string, { status: string; name: string }>()
+  watch(
+    () => transfer.transfers.value.map(t => [t.id, t.status, t.name] as const),
+    (rows) => {
+      const next = new Map(rows.map(([id, status, name]) => [id, { status, name }]))
+      for (const [id, cur] of next) {
+        const before = lastStatusById.get(id)
+        if (!before || before.status === cur.status) continue
+        if (cur.status === 'done' || cur.status === 'error') {
+          notifyTransferEnd(cur.status === 'done', cur.name)
+        }
+      }
+      lastStatusById = next
+    },
+    { immediate: true },
+  )
 
   // ─── 剪贴板操作 ───────────────────────────────
   function copyToClipboard(side: 'local' | 'remote', paths: string[]): void {

@@ -46,13 +46,15 @@ describe('上传入口唯一', () => {
 })
 
 describe('会话栏传输徽标口径', () => {
-  it('徽标只显示队列百分比，不显示任务数字', () => {
-    // 用户口径：队列按钮不要数字。可见性仍用 queueLiveCount（排队任务也算数），
-    // 否则排队中会整块消失；百分比与底边进度条保留。
+  it('徽标只显示「传输任务」文字与进度条，不带数字', () => {
+    // 用户口径：入口不出现任何数字（百分比也算）。可见性仍用 queueLiveCount
+    // （排队任务也算数），否则排队中会整块消失；底边 2px 进度条不是数字，保留。
     const badge = sliceUntil('v-if="queueLiveCount > 0"', '</div>')
     expect(badge).toContain('v-if="queueLiveCount > 0"')
+    expect(badge).toContain('<span class="lt-line">传输任务</span>')
     expect(badge).not.toContain('lt-num')
-    expect(badge).toContain('queueStats.percent')
+    expect(badge).not.toMatch(/<b>/)
+    expect(badge).toContain('lt-bar')
   })
 
   it('queueLiveCount = 活跃 + 排队，纯历史不计入', () => {
@@ -96,5 +98,33 @@ describe('同侧复制入口收敛（S5-21）', () => {
     expect(copyBranch).toContain('store.remoteCopy(paths, payload.targetDir!, renameMap)')
     // 决策产出的 renameMap 必须真的落到复制入参，而不是丢弃
     expect(doTransfer).toContain('renameMap = Object.keys(plan.renameMap).length ? plan.renameMap : undefined')
+  })
+})
+
+describe('SFTP 空白处右键菜单', () => {
+  // 用户口径：点空白只有「新增文件夹」、顶上还挂一条孤立分隔线。现在补上
+  // 「对当前目录本身」的三个动作（终端/刷新/复制路径），并把分隔线收进有
+  // 条目项的场合 —— 空白菜单顶部不再出现孤线。
+  const menu = sliceUntil('<!-- 右键菜单 -->', '<!-- 重命名/新增对话框 -->')
+
+  it('空白菜单含 在此打开终端 / 刷新 / 复制路径', () => {
+    for (const act of ['openTerminal', 'refresh', 'copyPath']) {
+      const line = menu.split('\n').find(l =>
+        l.includes('v-if="!ctxMenu.entry"') && l.includes(`handleCtxAction('${act}')`))
+      expect(line, `空白菜单缺少 ${act} 项`).toBeDefined()
+    }
+  })
+
+  it('分隔线只在有条目项时出现（空白菜单顶部不挂孤线）', () => {
+    expect(menu).toContain('<div v-if="ctxMenu.entry" class="ctx-sep"></div>')
+  })
+
+  it('三个新分支支持 entry 为空并回退到 cwd', () => {
+    const tail = src.slice(src.indexOf('async function handleCtxAction('))
+    expect(tail).toContain("action === 'openTerminal' && (!entry || entry.isDirectory)")
+    expect(tail).toContain("action === 'refresh' && !entry")
+    expect(tail).toContain("action === 'copyPath'")
+    // 空白落点=这一侧的当前目录（openTerminal / copyPath 两处三元同形）
+    expect(tail).toContain('side === \'local\' ? store.localCwd : store.remoteCwd')
   })
 })

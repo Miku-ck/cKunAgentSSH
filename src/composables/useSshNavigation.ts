@@ -7,6 +7,7 @@ import { useToastStore } from '@/stores/toast'
 import { toFriendlyMessage, unwrapIpcErrorEnvelope } from '@/api/client'
 import { extractSSHError, isRetryable } from '@/types/ssh-error-types'
 import { logError } from '@/utils/logger'
+import { DEFAULT_LOCAL_SHELL } from '@/stores/exec-target'
 
 /** 本地终端列表常量（供标签条 ＋ 菜单渲染，动作仍走本文件的 openLocalShell） */
 export const LOCAL_SHELLS = ['PowerShell', 'CMD', 'Git Bash', 'WSL']
@@ -159,6 +160,55 @@ export function useSshNavigation(
     }
   }
 
+  /**
+   * SFTP 右键「在此打开终端」：跳回终端视图，把落点目录定到右键选中的路径。
+   *
+   * 远端优先复用既有会话：SFTP 页本身就是从某条终端会话借来的（connectFromTerminal）
+   * 时，那条会话就是用户眼中的「当前终端」，直接切过去并 cd；否则找同连接已开的
+   * 远程会话；两条都没有才新建 SSH 连接（走 connectRemote 的防抖/loading/错误口径）。
+   * 本地侧 PTY 原生支持 cwd，新开一条落在该目录的终端即可（与 Git 面板「打开终端」同口径）——
+   * 本地 shell 命令语法各异（PowerShell/CMD/bash），不能像远端那样往任意会话写 cd。
+   */
+  async function openTerminalAt(side: 'local' | 'remote', path: string): Promise<void> {
+    const target = (path || '').trim()
+    if (!target) return
+
+    if (side === 'local') {
+      try {
+        await store.createLocalTerminal(DEFAULT_LOCAL_SHELL, target)
+        // 与 openLocalShell 同口径：独立导航页是盖在 term-content 上的浮层，只收 showHome 不够
+        activeNavPage.value = 'home'
+        showHome.value = false
+      } catch (err) {
+        logError('openTerminalAt', 'Failed:', err)
+        toast.error(toFriendlyMessage(err, '打开终端失败'))
+      }
+      return
+    }
+
+    // 1. SFTP 借用的那条终端会话（sshSessionId 就在 sessions 里）——最贴近「当前终端」
+    const reused = store.sessions.find(s => s.id === sftpStore.sshSessionId && s.type === 'remote')
+    // 2. 同一连接已开着的远程会话
+    const sameConn = reused ?? store.sessions.find(s =>
+      s.type === 'remote' && !!s.connectionId && s.connectionId === sftpStore.activeConnectionId,
+    )
+    if (sameConn) {
+      activateTerminal(sameConn.id)
+      store.cdRemote(sameConn.id, target)
+      return
+    }
+
+    // 3. 都没开过：按 SFTP 归属连接新建一条终端会话，建成即 cd
+    const conn = store.connections.find(c => c.id === sftpStore.activeConnectionId)
+    if (!conn) {
+      toast.error('找不到该主机的连接配置，请先在远程管理里重新添加')
+      return
+    }
+    const newId = await connectRemote(conn)
+    if (!newId) return // 防抖拦截或连接失败：connectRemote 已提示过，这里不重复打扰
+    store.cdRemote(newId, target)
+  }
+
   /** 轨迹 tab：进入时视为全新浏览，把上一次直达留下的 run 号清掉 */
   function toggleAudit(): void {
     if (activeNavPage.value !== 'audit') {
@@ -270,8 +320,9 @@ export function useSshNavigation(
     connecting.value = true
     pendingConnId.value = conn.id
 
+    let newSessionId = ''
     try {
-      await store.connectRemote(conn.id, 80, 24)
+      newSessionId = await store.connectRemote(conn.id, 80, 24)
       // 与 activateTerminal 同口径：只收 showHome 不够，导航页是盖在 term-content
       // 之上的绝对定位浮层（SshView.vue .rm-page z-index:10）。从 Remote Manager
       // 列表点连接时浮层不消失，新终端已经在跑却被自己来的那一页挡住。
@@ -308,6 +359,8 @@ export function useSshNavigation(
     } finally {
       releaseConnectLock(conn.id)
     }
+    // 新会话 id 回给调用方（SFTP 落点终端要用它写 cd）；失败/防抖路径为 ''
+    return newSessionId
   }
 
   // RemoteManager 触发的连接
@@ -403,6 +456,7 @@ export function useSshNavigation(
     showTerminal,
     toggleRemoteManager,
     toggleSftp,
+    openTerminalAt,
     toggleAudit,
     toggleSchedules,
     toggleDashboard,

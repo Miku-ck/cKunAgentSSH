@@ -198,7 +198,12 @@ const fillClass = computed(() => ({
 
 const speedText = computed(() => {
   if (finalizing.value) return UNKNOWN
-  if (v.value.status === 'running') return indeterminate.value ? UNKNOWN : formatRate(speed.value)
+  if (v.value.status === 'running') {
+    // 在传却算不出正速率（续传刚重置起点、时钟空窗）时不能谎报 0 B/s ——
+    // 那会被读成「卡死了」。速率未知就诚实显示「—」，等下一秒的数字。
+    if (indeterminate.value || speed.value <= 0) return UNKNOWN
+    return formatRate(speed.value)
+  }
   if (v.value.status === 'paused') return '0 B/s'
   return UNKNOWN
 })

@@ -30,6 +30,7 @@ const INTEGRATED = [
   'components/ssh/git/GitReposPanel.vue',
   'components/ssh/SftpView.vue',
   'components/ssh/SftpPane.vue',
+  'components/ssh/SftpZipDialog.vue',
   'components/ssh/SftpFileEditor.vue',
   'components/home/HomeHistoryDialog.vue',
   'components/home/TaskStructureDialog.vue',
@@ -152,14 +153,13 @@ describe('弹窗焦点管理', () => {
     expect(editor).toMatch(/initialFocus:\s*'\.unsaved-save'/)
   })
 
-  it('SFTP 主视图的三个弹窗接上，连接列表可用键盘选中', () => {
+  it('SFTP 主视图的两个弹窗接上，连接列表可用键盘选中', () => {
     const view = read('components/ssh/SftpView.vue')
-    // 连接选择 / 重命名·新建 / 压缩包命名
+    // 连接选择 / 重命名·新建（压缩包命名已拆到 SftpZipDialog.vue，随 INTEGRATED 清单检查）
     expect(view).toMatch(/useModalFocusTrap\(\s*connRef/)
     expect(view).toMatch(/useModalFocusTrap\(\s*renameRef/)
-    expect(view).toMatch(/useModalFocusTrap\(\s*zipRef/)
-    // three 个弹窗容器都要能接住初始焦点
-    expect(view.match(/tabindex="-1"/g)?.length ?? 0).toBeGreaterThanOrEqual(3)
+    // 两个弹窗容器都要能接住初始焦点
+    expect(view.match(/tabindex="-1"/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
     // Esc 从「只绑在输入框上」改为 window 级统一出口
     expect(view).toContain("e.key !== 'Escape'")
     // 连接条目此前是纯 div + @click：键盘根本选不到

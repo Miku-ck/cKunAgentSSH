@@ -95,7 +95,8 @@ watch(() => props.visible, (v) => { if (v) activate(); else deactivate() })
 // Esc 走 window：原先写在容器上（@keydown.esc），焦点不在弹窗内就收不到
 function onKeydown(e: KeyboardEvent): void { if (e.key === 'Escape') emit('cancel') }
 onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+// 组件卸载时若弹窗仍开着：trap 的 window 捕获监听与 Esc 监听一起收
+onUnmounted(() => { window.removeEventListener('keydown', onKeydown); deactivate() })
 
 // 一批冲突的目标名全部已占用，作为重命名自动命名的初始占用集，逐行叠加已生成的新名。
 function suggestName(item: ConflictItem): string {
