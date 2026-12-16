@@ -418,7 +418,7 @@ async function deliverCommand(toolId: string): Promise<void> {
         toolId, '无可写终端', false, null, false, delivery.runId, delivery.confirmedByUi === true,
       ),
       POST_RESULT_TIMEOUT_MS, 'postToolResult',
-    ).catch(() => {})
+    ).catch((e) => logWarn('useAgentDeliver', 'postToolResult 回传失败:', e))
     return
   }
 
@@ -481,7 +481,7 @@ async function deliverCommand(toolId: string): Promise<void> {
         delivery.runId, delivery.confirmedByUi === true,
       ),
       POST_RESULT_TIMEOUT_MS, 'postToolResult',
-    ).catch(() => {})
+    ).catch((e) => logWarn('useAgentDeliver', 'postToolResult 回传失败:', e))
     return
   }
   const writer = session.type === 'local' ? api.ptyWrite : api.sshWrite
@@ -501,7 +501,7 @@ async function deliverCommand(toolId: string): Promise<void> {
         toolId, '写入终端失败', false, null, false, delivery.runId, delivery.confirmedByUi === true,
       ),
       POST_RESULT_TIMEOUT_MS, 'postToolResult',
-    ).catch(() => {})
+    ).catch((e) => logWarn('useAgentDeliver', 'postToolResult 回传失败:', e))
     return
   }
 

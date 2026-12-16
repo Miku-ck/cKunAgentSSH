@@ -537,7 +537,7 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     modelInitPromise = pending
     pending.finally(() => {
       if (modelInitPromise === pending) modelInitPromise = null
-    }).catch(() => {})
+    }).catch((e) => logWarn('ssh-ai', '模型初始化失败:', e))
     return pending
   }
   watch(() => appStore.backendStatus, ensureModelLoaded, { immediate: true })

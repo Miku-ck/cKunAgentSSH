@@ -113,7 +113,14 @@ export function useChatPersistence(options: {
   }
 
   function saveSelectedModelId(id: string) {
-    localStorage.setItem(modelStorageKey, id)
+    // 与 loadSelectedModelId 对齐异常保护：存储被策略禁用/配额满时 setItem 会抛，
+    // 选中值写不进去不该把异常溅回调用方（fetchDefaultModel / setSelectedModel
+    // 都在发送链路上，这里抛出去会打断发消息本身）。
+    try {
+      localStorage.setItem(modelStorageKey, id)
+    } catch (e) {
+      logWarn('useChatPersistence', `写入 ${modelStorageKey} 失败:`, e)
+    }
   }
 
   /**
