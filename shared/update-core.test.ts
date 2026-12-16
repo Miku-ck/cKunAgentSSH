@@ -10,7 +10,6 @@ import {
   buildApplierScript,
   canTransition,
   compareVersions,
-  formatBytes,
   initialState,
   isNewerVersion,
   isTrustedUpdateUrl,
@@ -231,13 +230,6 @@ describe('状态机迁移', () => {
 })
 
 describe('展示辅助', () => {
-  it('formatBytes 四舍五入到一位小数，大于 100 不带小数', () => {
-    expect(formatBytes(0)).toBe('0 B')
-    expect(formatBytes(1024)).toBe('1.0 KB')
-    expect(formatBytes(171 * 1024 * 1024)).toBe('171 MB')
-    expect(formatBytes(0.4)).toBe('0 B')
-  })
-
   it('progressPercent 夹在 0-100，total 未知时给 0', () => {
     expect(progressPercent(50, 200)).toBe(25)
     expect(progressPercent(500, 200)).toBe(100)

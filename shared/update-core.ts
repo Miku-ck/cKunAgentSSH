@@ -279,18 +279,6 @@ export function buildApplierScript(pending: PendingUpdate, logFile: string): str
   ].join('\r\n')
 }
 
-export function formatBytes(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  let v = n
-  let i = 0
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024
-    i++
-  }
-  return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`
-}
-
 export function progressPercent(done: number, total: number): number {
   if (!Number.isFinite(total) || total <= 0) return 0
   const p = Math.round((done / total) * 100)

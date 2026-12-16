@@ -12,7 +12,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { goalPlanApi, subscribeGoalPlanProgress, type AgentSSEEvent } from '@/api/client'
-import { applyDelta, emptySnapshot, type GoalAdjudication, type GoalPlanSnapshot } from '@/utils/goal-plan-core'
+import { ACTIVE_PLAN_STATUSES, applyDelta, emptySnapshot, type GoalAdjudication, type GoalPlanSnapshot } from '@/utils/goal-plan-core'
 import { logWarn } from '@/utils/logger'
 import { useToastStore } from './toast'
 
@@ -29,7 +29,7 @@ export const useGoalPlanStore = defineStore('goal-plan', () => {
   /** 批准 / 重置 / 放弃只对活动 plan 有意义（其余状态动作入口不露出） */
   const planActionable = computed(() =>
     snapshot.value.plan != null
-    && ['awaiting_approval', 'approved', 'active'].includes(snapshot.value.plan.status))
+    && ACTIVE_PLAN_STATUSES.includes(snapshot.value.plan.status))
 
   function clear(): void {
     loadSeq += 1

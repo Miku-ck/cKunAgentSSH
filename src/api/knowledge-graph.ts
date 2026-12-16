@@ -18,8 +18,6 @@ export const KG_ENTITY_TYPES = [
   'person', 'org', 'product', 'host', 'concept', 'command', 'config',
 ] as const
 
-export type KgEntityType = (typeof KG_ENTITY_TYPES)[number]
-
 /** 实体类型中文名（展示用）；取值域外的脏类型由渲染层原样显示，不冒充认识它 */
 export const KG_TYPE_LABEL: Record<string, string> = {
   person: '人物',

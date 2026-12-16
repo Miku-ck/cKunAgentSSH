@@ -3,8 +3,9 @@
  * fixture 里的字段分隔用真实制表符（docker --format 的 printf 输出的正是 \t）
  */
 import { describe, expect, it } from 'vitest'
+import { shSingleQuote } from '../../shared/sh-quote-core'
 import {
-  sq, dockerErrorFromResult, describeThrownDockerError,
+  dockerErrorFromResult, describeThrownDockerError,
   containerInspectCmd, containerStatsCmd, pullCmd, imagePruneCmd, imagePruneAllCmd,
   dockerSaveCmd, dockerLoadCmd, saveTempPath, suggestTarName, validateSaveName, ensureTarSuffix,
   validateRemoteDir, joinRemotePath,
@@ -12,12 +13,12 @@ import {
 } from './docker-core'
 
 
-describe('sq shell 引用', () => {
+describe('shSingleQuote shell 引用', () => {
   it('包单引号', () => {
-    expect(sq('nginx')).toBe("'nginx'")
+    expect(shSingleQuote('nginx')).toBe("'nginx'")
   })
   it("内部单引号用 '\\'' 脱出", () => {
-    expect(sq("a'b")).toBe(`'a'\\''b'`)
+    expect(shSingleQuote("a'b")).toBe(`'a'\\''b'`)
   })
 })
 

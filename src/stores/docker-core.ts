@@ -44,9 +44,6 @@ export const SYSTEM_DF_CMD = `docker system df`
 
 // ── 操作命令构造（名称一律 shell 引用，容忍含空格的名字） ──
 
-/** POSIX shell 单引号字面量的兼容别名；实现统一由 shared/sh-quote-core 提供。 */
-export const sq = shSingleQuote
-
 export const logsCmd = (name: string, tail = 200): string =>
   `docker logs --tail ${tail} ${shSingleQuote(name)} 2>&1`
 export const startCmd = (name: string): string => `docker start ${shSingleQuote(name)}`
