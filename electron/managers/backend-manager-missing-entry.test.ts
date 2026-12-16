@@ -37,6 +37,9 @@ const spawnMock = spawn as unknown as Mock
 const execFileMock = execFile as unknown as Mock
 
 let backendDir = ''
+// CKUN_PYTHON 优先级高于探测（存在即直接信任，不做 execFile 探测）：本机排障常设
+// 它，若不清掉，「探测全失败」的桩就形同虚设，本文件的报错预期随运行环境漂移。
+let savedCkunPython: string | undefined
 
 /** 解释器探测桩：全部失败（等价于机器上没有可用 python），用于验证"过了入口校验才轮到探测" */
 const stubProbesFailing = () => {
@@ -48,6 +51,8 @@ const stubProbesFailing = () => {
 }
 
 beforeEach(() => {
+  savedCkunPython = process.env.CKUN_PYTHON
+  delete process.env.CKUN_PYTHON
   appDir = mkdtempSync(join(tmpdir(), 'ckun-bm-entry-'))
   backendDir = join(appDir, 'backend')
   mkdirSync(backendDir, { recursive: true })
@@ -60,6 +65,8 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(appDir, { recursive: true, force: true })
+  if (savedCkunPython === undefined) delete process.env.CKUN_PYTHON
+  else process.env.CKUN_PYTHON = savedCkunPython
   vi.restoreAllMocks()
 })
 

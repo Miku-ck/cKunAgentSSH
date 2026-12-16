@@ -37,8 +37,14 @@ const spawnMock = spawn as unknown as Mock
 const proto = BackendManager.prototype as unknown as Record<string, unknown>
 const saved: Record<string, unknown> = {}
 let ud = ''
+// CKUN_PYTHON 优先级高于自动探测（见 backend-manager-python-resolve.test.ts）：
+// 本机排障常设该变量，若不清掉，本文件的「探测命中 python」预期会全部变成
+// 「直接信任 CKUN_PYTHON」，测试结论随运行环境漂移。与 resolve 测试同一隔离手法。
+let savedCkunPython: string | undefined
 
 beforeEach(() => {
+  savedCkunPython = process.env.CKUN_PYTHON
+  delete process.env.CKUN_PYTHON
   for (const k of ['findFreePort', 'ensureDbPath', 'getBackendDir', 'waitForReady', 'killCurrentProcess']) {
     saved[k] = proto[k]
   }
@@ -53,6 +59,8 @@ beforeEach(() => {
 })
 afterEach(() => {
   Object.assign(proto, saved)
+  if (savedCkunPython === undefined) delete process.env.CKUN_PYTHON
+  else process.env.CKUN_PYTHON = savedCkunPython
   execFileMock.mockReset()
   spawnMock.mockReset()
   rmSync(ud, { recursive: true, force: true })
