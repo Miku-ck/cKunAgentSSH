@@ -179,5 +179,5 @@ export const EVENT_CHANNELS = {
 
 export type InvokeKey = keyof typeof INVOKE_CHANNELS
 export type EventKey = keyof typeof EVENT_CHANNELS
-/** 165 个 electronAPI 成员 = 146 invoke + 18 监听 + 1 个 webUtils 直通 */
+/** 166 个 electronAPI 成员 = 147 invoke + 18 监听 + 1 个 webUtils 直通 */
 export type ApiKey = InvokeKey | EventKey | 'getPathForFile'
