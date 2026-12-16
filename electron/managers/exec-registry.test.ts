@@ -33,7 +33,8 @@ describe('ExecRegistry.kill 三态', () => {
     const out = reg.kill('e1')
     expect(out).toEqual({ found: true, signaled: true, pending: false })
     expect(stream.signal).toHaveBeenCalledWith('KILL')
-    expect(reg.has('e1')).toBe(false)
+    // 用生产查询面（kill 的 found）断言登记已摘除，不再额外暴露 has()
+    expect(reg.kill('e1').found).toBe(false)
   })
 
   it('通道未建立：登记 pendingKill，回调到达时补杀', () => {
@@ -45,7 +46,7 @@ describe('ExecRegistry.kill 三态', () => {
     const stream = fakeStream()
     reg.attachStream('e1', stream)
     expect(stream.signal).toHaveBeenCalledWith('KILL')
-    expect(reg.has('e1')).toBe(false)
+    expect(reg.kill('e1').found).toBe(false)
   })
 
   it('无登记：found false（已结束或从未存在，不是错误）', () => {
@@ -61,7 +62,7 @@ describe('ExecRegistry.kill 三态', () => {
     const out = reg.kill('e1')
     expect(out).toEqual({ found: true, signaled: false, pending: false })
     expect(stream.close).toHaveBeenCalled()
-    expect(reg.has('e1')).toBe(false)
+    expect(reg.kill('e1').found).toBe(false)
   })
 })
 
@@ -79,15 +80,6 @@ describe('ExecRegistry 生命周期', () => {
     reg.register('e1')
     reg.settle('e1')
     reg.attachStream('e1', fakeStream())
-    expect(reg.has('e1')).toBe(false)
-  })
-
-  it('clear 清空全部登记', () => {
-    const reg = new ExecRegistry()
-    reg.register('a')
-    reg.register('b')
-    reg.clear()
-    expect(reg.has('a')).toBe(false)
-    expect(reg.has('b')).toBe(false)
+    expect(reg.kill('e1').found).toBe(false)
   })
 })

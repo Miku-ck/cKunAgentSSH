@@ -80,11 +80,4 @@ export class ExecRegistry {
     }
   }
 
-  has(execId: string): boolean {
-    return this.entries.has(execId)
-  }
-
-  clear(): void {
-    this.entries.clear()
-  }
 }
