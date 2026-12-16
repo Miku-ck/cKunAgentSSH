@@ -88,13 +88,18 @@ def _reset_memo_for_tests() -> None:
 
 
 def _load_steps(raw) -> list[dict]:
-    """steps_json → list；脏数据兜底为空数组（存量行不因解析失败炸列表接口）。"""
+    """steps_json → list；脏数据兜底为空数组（存量行不因解析失败炸列表接口）。
+
+    解析失败按 AGENTS.md「降级必须有日志」留一条 warning：静默返回 [] 会让一次
+    执行被 runbook_engine 当成「剧本没有任何步骤」，把损坏读成「本就为空」。
+    """
     if isinstance(raw, list):
         return raw
     try:
         v = json.loads(raw if isinstance(raw, str) else (raw or "[]"))
         return v if isinstance(v, list) else []
-    except Exception:
+    except Exception as e:
+        logger.warning("[runbook_store] steps_json 解析失败，按空步骤处理: %s", e)
         return []
 
 
