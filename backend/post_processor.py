@@ -70,8 +70,7 @@ class PostProcessConfig:
     # prompt 截断（降本地模型负担）
     max_content_chars: int = 2000
     max_reasoning_chars: int = 500
-    # 去重阈值
-    memory_similarity_threshold: float = 0.85   # cosine 相似度超过此值视为重复
+    # 去重阈值（cosine 相似度口径已由 Reconciler 裁决接管，配置面不再暴露阈值）
     skill_min_system_prompt_len: int = 50       # system_prompt 最少字数（质量门）
 
 

@@ -54,12 +54,8 @@ class SkillRegistry:
                 # 性能：预解析 trigger_words JSON，避免 match_skills 每次重复 json.loads
                 # （Agent 每轮 LLM 调用都走 match_skills → 技能数 × 触发词数 × json.loads 开销）
                 for s in self._skills:
-                    tw_raw = s.get('trigger_words', '[]')
-                    try:
-                        words = json.loads(tw_raw) if isinstance(tw_raw, str) else list(tw_raw)
-                    except Exception:
-                        words = []
-                    s['_trigger_words_parsed'] = words
+                    s['_trigger_words_parsed'] = self._parse_trigger_words(
+                        s.get('trigger_words', '[]'))
                 self._loaded = True
                 self._last_fail_time = 0
                 return True
@@ -89,7 +85,7 @@ class SkillRegistry:
         return ids
 
     def get_enabled_skills(self, mode: str) -> list[dict]:
-        """获取指定模式下启用的技能，按 priority 降序"""
+        """获取指定模式下启用的技能（未排序；需要 priority 降序见 get_skill_catalog / _enabled_skills_sorted）"""
         if not self._loaded:
             self.reload()
         with self._lock:
@@ -98,6 +94,20 @@ class SkillRegistry:
                 s for s in self._skills
                 if s.get('enabled') and s['id'] not in disabled_ids
             ]
+
+    @staticmethod
+    def _parse_trigger_words(raw) -> list:
+        """trigger_words 列 → list（JSON 数组或已是 list）；脏数据兜底空列表。
+
+        解析口径单点维护：reload 预解析、match_skills 冷路径、build_skill_catalog
+        三处此前各写一份，任一处放宽/收紧都会让「匹配」与「给 LLM 的目录」
+        看到不同的触发词集合。None / 非 list / 非法 JSON 一律按空处理。
+        """
+        try:
+            words = json.loads(raw) if isinstance(raw, str) else list(raw or [])
+        except (ValueError, TypeError):
+            return []
+        return words if isinstance(words, list) else []
 
     @staticmethod
     def _compile_trigger_pattern(word: str) -> re.Pattern:
@@ -141,7 +151,7 @@ class SkillRegistry:
         1. 词边界感知：纯 ASCII 触发词使用 \\b，避免 `git` 误命中 `digit`/`algorithm`。
         2. 多触发词累积计分：不再命中一个就 break，统计该技能所有触发词的命中次数。
         3. 短语长度加权：长触发短语（如 "create react component"）更特异，权重更高。
-        4. 综合排序：score = priority * 10 + Σ(命中权重)，按 score 降序取前 max_results。
+        4. 综合排序：score = priority * 10 + Σ(命中权重) + 命中数 * 0.5，按 score 降序取前 max_results。
         5. 零命中不入选：避免无关联技能污染上下文。
         """
         enabled = self.get_enabled_skills(mode)
@@ -153,11 +163,7 @@ class SkillRegistry:
             trigger_words = skill.get('_trigger_words_parsed')
             if trigger_words is None:
                 # reload() 未执行或失败时降级：实时解析（冷路径）
-                try:
-                    tw_raw = skill.get('trigger_words', '[]')
-                    trigger_words = json.loads(tw_raw) if isinstance(tw_raw, str) else list(tw_raw)
-                except Exception:
-                    trigger_words = []
+                trigger_words = self._parse_trigger_words(skill.get('trigger_words', '[]'))
             if not trigger_words:
                 continue
 
@@ -233,11 +239,7 @@ class SkillRegistry:
             # 复用 reload() 预解析的触发词列表（热路径在 match_skills，此处低频但保持一致性）
             trigger_words = s.get('_trigger_words_parsed')
             if trigger_words is None:
-                try:
-                    raw = s.get('trigger_words') or '[]'
-                    trigger_words = json.loads(raw) if isinstance(raw, str) else list(raw)
-                except (ValueError, TypeError):
-                    trigger_words = []
+                trigger_words = self._parse_trigger_words(s.get('trigger_words'))
             tw_str = ', '.join(trigger_words) if trigger_words else '无'
             lines.append(
                 f"{idx}. 技能名：{s.get('name', '')}（slug: {s.get('slug', '')}）\n"
