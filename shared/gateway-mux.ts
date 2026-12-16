@@ -27,6 +27,10 @@ export const MUX_VERSION = 1
 export const HEADER_LEN = 8
 /** len 字段 u16，故单帧 payload 上限天然就是 65535 —— 不需要「超限」检查（见 decode 注释）。 */
 export const MAX_PAYLOAD = 0xffff
+/** 解码器「已收下但尚未成帧」的字节上限。一帧最多 HEADER_LEN + MAX_PAYLOAD 字节，
+ *  但对端可以反复声明大 len 却只喂几个字节，让缓冲在多次 push 里无界累积（认证前
+ *  即可达）。超限按帧失同步处理，由调用方销毁会话。gateway/hillgw.mjs 有同值常量。 */
+export const MAX_PENDING_BYTES = 8 * 1024 * 1024
 /** 控制帧的全局通道号 */
 export const GLOBAL_CHAN = 0
 
@@ -301,6 +305,11 @@ export function createMuxDecoder(opts: DecoderOptions): MuxDecoder {
       }
 
       if (at > 0) buf = buf.subarray(at)
+      // 与 gateway/hillgw.mjs 同一上限、同一处置：两侧各一份实现，数值必须一致，
+      // 否则同一份攻击流量在客户端面与网关面会得出不同结论。
+      if (buf.length > MAX_PENDING_BYTES) {
+        throw new MuxProtocolError(`待处理帧缓冲 ${buf.length} 字节超过上限 ${MAX_PENDING_BYTES}`)
+      }
       return frames
     },
   }

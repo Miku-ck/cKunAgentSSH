@@ -37,6 +37,10 @@ import process from 'node:process'
 const VERSION = 1
 const HEADER_LEN = 8
 const MAX_PAYLOAD = 0xffff
+/** 单个解码器「已收下但尚未成帧」的字节上限。u16 的 len 最大 65535，一帧最多
+ *  HEADER_LEN + MAX_PAYLOAD 字节；对端反复声明大 len 却只喂几个字节时，buf 会
+ *  在多次 push 里无界累积（认证前即可达）。超限即帧失同步，销毁会话。 */
+const MAX_PENDING_BYTES = 8 * 1024 * 1024
 const GLOBAL_CHAN = 0
 
 const FT = {
@@ -113,6 +117,11 @@ function createDecoder(localParity, hasChannel) {
         frames.push({ type, chan, payload: decodePayload(type, payload) })
       }
       if (at > 0) buf = buf.subarray(at)
+      // 与 shared/gateway-mux.ts 同一上限、同一处置（throw = 会话作废）：两侧各放
+      // 一份实现，数值必须一致，否则同一份攻击流量在客户端面与网关面结论不同。
+      if (buf.length > MAX_PENDING_BYTES) {
+        throw new MuxProtocolError(`待处理帧缓冲 ${buf.length} 字节超过上限 ${MAX_PENDING_BYTES}`)
+      }
       return frames
     },
   }
@@ -776,10 +785,14 @@ async function selftest() {
   const d = createDecoder('even', () => false)
   const a = d.push(full.subarray(0, 5))
   const b = d.push(full.subarray(5))
-  console.log(`${a.length === 0 && b.length === 1 ? 'ok  ' : 'FAIL'} 半包分片`)
+  const halfOk = a.length === 0 && b.length === 1
+  if (!halfOk) fail++
+  console.log(`${halfOk ? 'ok  ' : 'FAIL'} 半包分片`)
   // 奇偶劫持：网关侧收到偶数 OPEN 必须致命
   let fatal = false
   try { createDecoder('even', () => false).push(encodeFrame('open', 12, { host: 'a', port: 1 })) } catch (e) { fatal = e instanceof MuxProtocolError }
+  // 漏了这行 fail++ 时，这两项断言即便退化也永远打绿（process.exit(fail?1:0)）
+  if (!fatal) fail++
   console.log(`${fatal ? 'ok  ' : 'FAIL'} 偶数 OPEN 到达网关判为劫持`)
   const policy = [
     [matchAllow([{ host: 'db.internal', ports: [5432] }], 'DB.INTERNAL', 5432), true, 'host 大小写不敏感'],
