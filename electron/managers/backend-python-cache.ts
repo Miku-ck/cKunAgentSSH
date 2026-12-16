@@ -12,7 +12,7 @@
  * 失败退回直写），写失败只 warn 不影响本次启动。
  */
 import { readFileSync, rmSync } from 'fs'
-import { mkdir, rename, writeFile } from 'fs/promises'
+import { mkdir, rename, unlink, writeFile } from 'fs/promises'
 import { join } from 'path'
 
 export interface PythonLaunch {
@@ -89,6 +89,8 @@ export function savePythonCache(userDataDir: string, launch: PythonLaunch): void
         await rename(tmp, path)
       } catch {
         await writeFile(path, payload, 'utf-8')
+        // rename 已失败、目标改为直写：tmp 留着就是永不回收的残留，清掉
+        try { await unlink(tmp) } catch { /* 清理失败只是留一个 tmp */ }
       }
     }
   })().catch((e) => console.warn('[PythonCache] 缓存落盘失败（不影响本次启动）:', e))

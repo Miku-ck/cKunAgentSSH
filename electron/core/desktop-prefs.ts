@@ -9,7 +9,7 @@
  */
 import { app, BrowserWindow, Menu, Notification, Tray, nativeImage } from 'electron'
 import { existsSync } from 'fs'
-import { mkdir, readFile, rename, writeFile } from 'fs/promises'
+import { mkdir, readFile, rename, unlink, writeFile } from 'fs/promises'
 import { dirname, join } from 'path'
 import {
   DEFAULT_DESKTOP_PREFS,
@@ -124,6 +124,8 @@ async function writeToDisk(next: DesktopPrefs): Promise<void> {
       await rename(tmp, path)
     } catch {
       await writeFile(path, JSON.stringify(next, null, 2), 'utf-8')
+      // rename 已失败、目标改为直写：tmp 留在这里就是永不回收的残留，清掉
+      try { await unlink(tmp) } catch { /* 清理失败只是留一个 tmp */ }
     }
   }
 }
