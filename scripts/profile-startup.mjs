@@ -8,7 +8,7 @@
  *   type main.log | node scripts/profile-startup.mjs --stdin
  *
  * 典型：
- *   node scripts/profile-startup.mjs docs/startup-baseline-cold.log --baseline dev-server.log
+ *   node scripts/profile-startup.mjs dev-server.log --baseline startup-baseline-cold.log
  *
  * 只解析 [perf] 行与 Python 的 startup 汇总行，不改动任何文件。
  */

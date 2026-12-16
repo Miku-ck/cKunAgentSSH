@@ -173,23 +173,29 @@ function purgeBytecodeCache(dir) {
 const purged = purgeBytecodeCache(backendDir)
 console.log(`[package] 已清空 backend 旧字节码：${purged.dirs} 个 __pycache__ / ${purged.files} 个 .pyc`)
 
-const pyExe = runtimeReady ? runtimeProbe : isWin ? 'python' : 'python3'
+// 无内嵌 runtime 时不能裸调 'python'：Windows 上它可能解析到应用商店存根，
+// 对任何参数都 exit 0 且零输出，compileall 于是一次没跑却报绿（同 py.mjs 头部坑）。
+// 这里不复制一份探测，直接复用 scripts/py.mjs：候选顺序、真解释器判定口径只有一处。
+const pyExe = runtimeReady ? runtimeProbe : null
 if (!runtimeReady) {
   console.warn(
     '[package] 警告：无内嵌 runtime，改用当前解释器编译后端字节码；' +
       '若它与目标 runtime 的 Python 小版本不同，包里的 .pyc 会被忽略并现场重编译。',
   )
 }
-const compiled = spawnSync(
-  pyExe,
-  [
-    '-m', 'compileall', '-q', '-f', '-j', '0',
-    '--invalidation-mode', 'checked-hash',
-    '-x', '(^|[\\\\/])(tests|_tmp)([\\\\/]|$)',
-    backendDir,
-  ],
-  { stdio: 'inherit', shell: false },
-)
+const compileArgs = [
+  '-m', 'compileall', '-q', '-f', '-j', '0',
+  '--invalidation-mode', 'checked-hash',
+  '-x', '(^|[\\\\/])(tests|_tmp)([\\\\/]|$)',
+  backendDir,
+]
+const compiled = runtimeReady
+  ? spawnSync(pyExe, compileArgs, { stdio: 'inherit', shell: false })
+  : spawnSync(
+      process.execPath,
+      [path.join(root, 'scripts', 'py.mjs'), root, ...compileArgs],
+      { stdio: 'inherit', shell: false },
+    )
 if (compiled.error || compiled.status !== 0) {
   console.error(
     '[package] 后端字节码预编译失败：' +

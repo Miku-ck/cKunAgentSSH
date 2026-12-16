@@ -1,9 +1,13 @@
 // 清理 1) electron-vite 构建产物（out）与 electron-builder 打包产物（dist / dist-*）、中间配置
 //       2) 解释器/工具在本机攒下的测试与 lint 缓存、临时校验目录
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const root = process.cwd()
+// 根目录从脚本自身位置推导，不用 process.cwd()：这个脚本干的是递归删目录，
+// 一旦被从别的 cwd 调用（或钩子里 cd 过），process.cwd() 指向哪就把哪当根，
+// 上面那套 rmSync(recursive) 就有删错地方的真实风险。
+const root = resolve(fileURLToPath(import.meta.url), '../..')
 
 // 产物目录按形态识别，不写死名字：electron-builder 的输出目录可以由
 // `-c.directories.output=` 指到任意 dist* 名下，本机就攒过 dist-app / dist-app2 /
