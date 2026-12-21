@@ -15,6 +15,48 @@
         <p class="kgs-note">无任何连线的节点不入图，图例计数随之变化</p>
       </section>
 
+      <!-- 星河档专属显示项：仅星河挂载时出现（2026-12-21 从画布坞站挪入，嵌入工作台后坞站不再渲染） -->
+      <section v-if="galaxy" class="kgs-sec">
+        <h3 class="kgs-h">星河</h3>
+        <div class="kgs-row">
+          <span class="kgs-label">形态</span>
+          <div class="kgs-chips" role="group" aria-label="星河形态">
+            <button
+              v-for="m in GALAXY_MODES"
+              :key="m.id"
+              type="button"
+              class="kgs-chip"
+              :class="{ 'is-on': settings.galaxyMode === m.id }"
+              :title="m.tip"
+              @click="settings.galaxyMode = m.id"
+            >{{ m.label }}</button>
+          </div>
+        </div>
+        <div class="kgs-row">
+          <span class="kgs-label">连线</span>
+          <div class="kgs-chips" role="group" aria-label="星河连线">
+            <button
+              v-for="e in GALAXY_EDGE_MODES"
+              :key="e.id"
+              type="button"
+              class="kgs-chip"
+              :class="{ 'is-on': settings.galaxyEdgeMode === e.id }"
+              :title="e.tip"
+              @click="settings.galaxyEdgeMode = e.id"
+            >{{ e.label }}</button>
+          </div>
+        </div>
+        <label class="kgs-row">
+          <span class="kgs-label">漂移</span>
+          <ToggleSwitch :model-value="settings.galaxyOrbit" @update:model-value="settings.galaxyOrbit = $event" />
+        </label>
+        <label class="kgs-row">
+          <span class="kgs-label">星名</span>
+          <ToggleSwitch :model-value="settings.galaxyLabels" @update:model-value="settings.galaxyLabels = $event" />
+        </label>
+        <p class="kgs-note">切换形态会按新口径重建星河并取消选中</p>
+      </section>
+
       <section class="kgs-sec">
         <h3 class="kgs-h">调节</h3>
         <label class="kgs-row">
@@ -105,10 +147,24 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import ToggleSwitch from '../settings/fields/ToggleSwitch.vue'
 import { useKnowledgeGraphSettingsStore } from '@/stores/knowledge-graph-settings'
+import type { GalaxyEdgeMode, GalaxyMode } from '@/utils/knowledge-galaxy-core'
+
+/** 星河坞站同款选项（坞站只在独立使用时渲染；嵌入工作台后这里是唯一入口） */
+const GALAXY_MODES: { id: GalaxyMode; label: string; tip: string }[] = [
+  { id: 'docs', label: '笔记星座', tip: '每篇笔记一颗星，共现实体连成星座' },
+  { id: 'entities', label: '实体星云', tip: '每个抽取实体一颗星，跨笔记关联成星网' },
+]
+const GALAXY_EDGE_MODES: { id: GalaxyEdgeMode; label: string; tip: string }[] = [
+  { id: 'constellation', label: '星座连线', tip: '同星座骨架常亮，跨座星桥若隐若现' },
+  { id: 'all', label: '全星网', tip: '点亮全部跨星座关联' },
+  { id: 'minimal', label: '极简星野', tip: '隐藏常亮连线，悬停聚焦时才点亮' },
+]
 
 defineProps<{
   /** 面板底部次要信息行：实体 / 关系 / 已隐藏（孤立）计数 */
   metaLine: string
+  /** 当前是否挂着星河档：星河专属显示项只在这一档出现 */
+  galaxy?: boolean
 }>()
 
 const emit = defineEmits<{ close: [] }>()
@@ -222,6 +278,39 @@ onUnmounted(() => {
   margin: 0;
   font-size: 0.7692rem;
   color: var(--text-tertiary);
+}
+
+/* 星河区的选项 chips：令牌配方与 .kgalaxy-chip 同源（坞站只剩独立使用时渲染） */
+.kgs-chips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-4);
+}
+
+.kgs-chip {
+  height: var(--control-h-xs);
+  padding: 0 var(--spacing-8);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-pill);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font-size: 0.7692rem;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kgs-chip:hover {
+  background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input));
+  color: var(--text-primary);
+}
+
+.kgs-chip.is-on {
+  background: color-mix(in srgb, var(--accent-primary) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent-primary) 55%, transparent);
+  color: var(--text-primary);
 }
 
 .kgs-foot {

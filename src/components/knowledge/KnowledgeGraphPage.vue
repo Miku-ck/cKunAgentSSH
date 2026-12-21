@@ -161,6 +161,7 @@
           <KnowledgeGraphSettings
             v-if="settingsOpen"
             :meta-line="metaLine"
+            :galaxy="viewMode === 'galaxy'"
             @close="settingsOpen = false"
           />
         </div>

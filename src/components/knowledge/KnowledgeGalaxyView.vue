@@ -27,7 +27,8 @@
         >切回星图</button>
       </div>
 
-      <nav v-if="glReady" class="kgalaxy-dock" aria-label="星河显示选项" @dblclick.stop @pointerdown.stop @wheel.stop>
+      <!-- 坞站只在独立使用时出现：嵌入工作台时显示项在页面设置弹层的「星河」区（口径单一） -->
+      <nav v-if="glReady && !embedded" class="kgalaxy-dock" aria-label="星河显示选项" @dblclick.stop @pointerdown.stop @wheel.stop>
         <div class="kgalaxy-dock-row">
           <span class="kgalaxy-chip-label">形态</span>
           <button
@@ -37,7 +38,7 @@
             class="kgalaxy-chip"
             :class="{ 'is-on': mode === m.id }"
             :title="m.tip"
-            @click="setMode(m.id)"
+            @click="mode = m.id"
           >{{ m.label }}</button>
           <span class="kgalaxy-dock-sep" aria-hidden="true"></span>
           <span class="kgalaxy-chip-label">连线</span>
@@ -66,12 +67,12 @@
             @click="labelsOn = !labelsOn"
           >星名</button>
           <span class="kgalaxy-dock-sep" aria-hidden="true"></span>
-          <span v-if="!embedded" class="kgalaxy-stats" :title="statsTitle">{{ statsLabel }}</span>
+          <span class="kgalaxy-stats" :title="statsTitle">{{ statsLabel }}</span>
         </div>
 
         <!-- 星座图例：色点 = 星座色；点选独奏该星座（座外退成远景，镜头推近），再点「全部星域」复位。
              嵌入页面壳层时左轨星表已提供全局星座筛选，这里不再重复一条图例 -->
-        <div v-if="!embedded && constellations.length" class="kgalaxy-dock-row kgalaxy-legend" aria-label="星座图例">
+        <div v-if="constellations.length" class="kgalaxy-dock-row kgalaxy-legend" aria-label="星座图例">
           <button
             type="button"
             class="kgalaxy-const"
@@ -160,6 +161,7 @@
  * 面板与右键菜单与另四档同一套接线（useKnowledgeGraphPanels），语义不会漂。
  */
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useKnowledgeGraph } from '../../composables/useKnowledgeGraph'
 import { KG_EMPTY_LOADING, KG_EMPTY_SUB, KG_EMPTY_TITLE } from '../../composables/knowledge-graph/empty-copy'
 import { useKnowledgeGraphPanels } from '../../composables/useKnowledgeGraphPanels'
@@ -220,10 +222,10 @@ const {
 // 文字透明度 → 星名透明度（物理两项对本档无意义，自算布局不读）
 const settings = useKnowledgeGraphSettingsStore()
 
-const mode = ref<GalaxyMode>('docs')
-const edgeMode = ref<GalaxyEdgeMode>('constellation')
-const orbitOn = ref(true)
-const labelsOn = ref(true)
+// 形态 / 连线 / 漂移 / 星名入设置 store（2026-12-21 从本地 ref 挪入）：坞站与设置弹层
+// 共用一份口径，写入方谁改都走同一个 mode watcher 做重建与选中清理
+const { galaxyMode: mode, galaxyEdgeMode: edgeMode, galaxyOrbit: orbitOn, galaxyLabels: labelsOn } = storeToRefs(settings)
+
 const building = ref(false)
 const buildError = ref('')
 const universe = ref<GalaxyUniverse | null>(null)
@@ -342,9 +344,9 @@ async function rebuildEntities(refetch = false): Promise<void> {
   }
 }
 
-function setMode(m: GalaxyMode): void {
-  if (mode.value === m) return
-  mode.value = m
+/** 形态切换副作用（选中 / 悬停 / 独奏清理与重建）：mode 已入 store，坞站或设置弹层
+ * 谁写入都汇聚到这条 watcher，不再有第二个入口 */
+watch(mode, (m) => {
   hoverId.value = ''
   pinnedId.value = ''
   entityPanelId.value = ''
@@ -354,7 +356,7 @@ function setMode(m: GalaxyMode): void {
   if (m === 'entities') clearSelection()
   if (m === 'docs') rebuildDocs()
   else void rebuildEntities(false)
-}
+})
 
 async function reloadEntities(): Promise<void> {
   await rebuildEntities(true)

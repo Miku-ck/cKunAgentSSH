@@ -22,6 +22,7 @@
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import type { GalaxyEdgeMode, GalaxyMode } from '@/utils/knowledge-galaxy-core'
 
 export const useKnowledgeGraphSettingsStore = defineStore('knowledgeGraphSettings', () => {
   const showIsolated = ref(false)
@@ -31,6 +32,12 @@ export const useKnowledgeGraphSettingsStore = defineStore('knowledgeGraphSetting
   const edgeLength = ref(100)
   const gravity = ref(100)
   const filterText = ref('')
+  // 星河档显示项（2026-12-21 从画布坞站挪进设置面板）：mode 是数据口径（笔记星座 /
+  // 实体星云，类比投影档位），resetDefaults 不动它；其余三项是渲染参数，随还原默认复位
+  const galaxyMode = ref<GalaxyMode>('docs')
+  const galaxyEdgeMode = ref<GalaxyEdgeMode>('constellation')
+  const galaxyOrbit = ref(true)
+  const galaxyLabels = ref(true)
 
   /** 渲染层只乘系数：100 → 1（与旧版逐像素一致），50 → 0.5，200 → 2 */
   const sizeFactor = computed(() => nodeSize.value / 100)
@@ -48,10 +55,14 @@ export const useKnowledgeGraphSettingsStore = defineStore('knowledgeGraphSetting
     lineWeight.value = 100
     edgeLength.value = 100
     gravity.value = 100
+    galaxyEdgeMode.value = 'constellation'
+    galaxyOrbit.value = true
+    galaxyLabels.value = true
   }
 
   return {
     showIsolated, nodeSize, textOpacity, lineWeight, edgeLength, gravity, filterText,
+    galaxyMode, galaxyEdgeMode, galaxyOrbit, galaxyLabels,
     sizeFactor, textFactor, weightFactor, filtering, resetDefaults,
   }
 })

@@ -395,6 +395,14 @@ describe('知识图谱渲染层的形状守卫', () => {
     // 开关语义（role=switch）住在共享件 ToggleSwitch 里，面板只管读写 store
     expect(settingsPanel).toContain('ToggleSwitch')
     expect(settingsPanel).toMatch(/:model-value="settings\.showIsolated"/)
+    // 星河坞站显示项入面板（2026-12-21）：仅星河档挂载时出现，形态 / 连线 / 漂移 / 星名
+    // 全部读写 store —— 坞站（独立使用）与面板共用一份口径，不允许出现第二个写入路径
+    expect(settingsPanel).toMatch(/v-if="galaxy"/)
+    expect(settingsPanel).toMatch(/settings\.galaxyMode = m\.id/)
+    expect(settingsPanel).toMatch(/settings\.galaxyEdgeMode = e\.id/)
+    expect(settingsPanel).toMatch(/:model-value="settings\.galaxyOrbit"/)
+    expect(settingsPanel).toMatch(/:model-value="settings\.galaxyLabels"/)
+    expect(page).toMatch(/:galaxy="viewMode === 'galaxy'"/)
     // 页头入口：显示按钮 + 面板挂页头（锚在页头下缘），meta 行含「已隐藏」
     expect(page).toMatch(/settingsOpen = !settingsOpen/)
     expect(page).toContain('KnowledgeGraphSettings')
