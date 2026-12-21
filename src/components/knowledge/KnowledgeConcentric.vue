@@ -55,7 +55,7 @@
 
     <!-- 详情面板：与平面 / 星图 / 径向树同一套（useKnowledgeGraphPanels），形态统一贴右竖向 -->
     <KnowledgeDocPanel
-      v-if="selectedDoc"
+      v-if="!embedded && selectedDoc"
       :doc="selectedDoc"
       placement="side"
       @close="clearSelection"
@@ -63,14 +63,14 @@
       @expand="expandSelectedDoc"
     />
     <KnowledgeDocPanel
-      v-else-if="selectedFolder"
+      v-else-if="!embedded && selectedFolder"
       :folder="selectedFolder"
       placement="side"
       @close="clearSelection"
       @navigate-doc="locateNode"
     />
     <KnowledgeEntityPanel
-      v-if="!selectedDoc && !selectedFolder && selectedEntity"
+      v-if="!embedded && !selectedDoc && !selectedFolder && selectedEntity"
       :entity-id="selectedEntity.id"
       :name-of="nameOf"
       placement="side"
@@ -115,6 +115,9 @@ import { layoutConcentric } from '@/utils/knowledge-concentric-core'
 import KnowledgeDocPanel from './KnowledgeDocPanel.vue'
 import KnowledgeEntityPanel from './KnowledgeEntityPanel.vue'
 import KgNodeContextMenu from './KgNodeContextMenu.vue'
+
+/** 嵌入页面壳层时面板由壳层的检视列统一承载，视图自身不再叠弹窗 */
+defineProps<{ embedded?: boolean }>()
 
 /** 期望最外环参考半径：核心据此折算首环半径与环间距，实际只外扩不压缩 */
 const CONCENTRIC_R = 340

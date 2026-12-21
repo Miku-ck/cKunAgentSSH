@@ -8,9 +8,10 @@
  * 必须由调用方把 useKnowledgeGraph() 的返回值传进来（graph 参数）：composable 每调
  * 一次就是一份独立状态，这里不能再自己 new 一份。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useKnowledgeGraphFocusStore } from '@/stores/knowledge-graph-focus'
 import { useKnowledgeDocFocusStore } from '@/stores/knowledge-doc-focus'
+import { useKnowledgeGraphSelectionStore } from '@/stores/knowledge-graph-selection'
 import { useKnowledgeGraphSettingsStore } from '@/stores/knowledge-graph-settings'
 import type { KgDocNode } from '@/api/knowledge-graph'
 import type { KgContextMenuTarget } from '@/components/knowledge/KgNodeContextMenu.vue'
@@ -130,6 +131,31 @@ export function useKnowledgeGraphPanels(graph: KnowledgeGraph) {
       const id = kbFocus.focusEntityId
       if (id) void focusEntity(id)
     })
+  })
+
+  // 选中态汇总给页面壳层（检视列 / 左轨星表）；动作回调按当前挂载视图注册
+  const selection = useKnowledgeGraphSelectionStore()
+  watch([selectedId, selectedDoc, selectedEntity, selectedFolder], () => {
+    selection.setSelection({
+      id: selectedId.value ?? '',
+      doc: selectedDoc.value,
+      entity: selectedEntity.value,
+      folder: selectedFolder.value,
+    })
+  }, { immediate: true })
+  const selectionHandlers = {
+    select: (id: string) => { void selectNode(id) },
+    clear: clearSelection,
+    focusEntity: (id: string) => { void focusEntity(id) },
+    expandSelectedDoc,
+    reload,
+    nameOf,
+  }
+  selection.bindHandlers(selectionHandlers)
+  onUnmounted(() => {
+    if (selection.unbindHandlers(selectionHandlers)) {
+      selection.setSelection({ id: '', doc: null, entity: null, folder: null })
+    }
   })
 
   return {

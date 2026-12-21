@@ -3,8 +3,9 @@
  * 角色分层、拖拽钉点。
  *
  * 为什么独立成 shared/ 的零依赖纯模块：本项目没有任何图可视化依赖（d3 / cytoscape /
- * react-flow 都没有），且 GPU 全禁（canvas / WebGL 不可用），渲染只能手写 SVG ——
- * 与 git-graph-core.ts → GitLaneGraph.vue 同一条路。SVG 节点一多就掉帧，所以「算」
+ * react-flow 都没有）；GPU 已于 2026-12-16 解禁，四档既有视图（平面/星图/径向树/同心圆）
+ * 仍渲染手写 SVG —— 与 git-graph-core.ts → GitLaneGraph.vue 同一条路，WebGL 仅限星河档
+ * （utils/knowledge-galaxy-renderer.ts）。SVG 节点一多就掉帧，所以「算」
  * 必须留在渲染层之外、能被单测钉死的地方；这里零 IO、零可变中间态，渲染层只把结果
  * 映射成 <circle>/<line>，不做任何几何决策。
  *

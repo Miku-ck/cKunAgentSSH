@@ -21,7 +21,7 @@ An SSH intelligent operations terminal that brings connection management, termin
 | Tunnel | SSH tunnels | TCP / SOCKS5 / Dynamic forwarding |
 | Traces | Operations traces | Changes and Agent run history |
 | Bot | cKunBot companion | Persona chat, persona editor, multi-channel access |
-| Knowledge | Knowledge base | Document ingestion, search provenance, entity relations, four graph views |
+| Knowledge / Graph | Knowledge base, knowledge graph | Document ingestion, search provenance, entity relations; single-page graph workbench (star list / canvas / inspector) with five projections |
 | Settings | Settings | Models, chat, appearance, skills, Agent, memory, ops |
 
 ### AI Capabilities
@@ -32,7 +32,7 @@ An SSH intelligent operations terminal that brings connection management, termin
 - **Approvals and audit**: Approval cards decide by risk level, target host, and environment; grants are host-scoped with TTL; tool calls, approvals, and grants form a hash-chained audit log.
 - **Memory and skills**: SQLite FTS5 + vector hybrid retrieval, host profiles, background reconciliation and decay, automatic skill matching, and expert packs that can only tighten policy.
 - **cKunBot**: Independent personas, expression style, relationship state, long-term memory, and local / QQ multi-channel access.
-- **Knowledge base**: Manual, upload, URL, and session ingestion; Markdown-aware chunking; FTS / vector / graph retrieval with provenance; hybrid graph extraction and four hand-written SVG views (flat, star, radial tree, concentric).
+- **Knowledge base and graph**: Manual, upload, URL, and session ingestion; Markdown-aware chunking; FTS / vector / graph retrieval with provenance; hybrid graph extraction and five projections — galaxy (WebGL2), flat, star, radial tree, and concentric — inside a single-page workbench with search, filtering, locate, and inspection.
 - **Operations features**: SFTP, Monaco remote editing, batch commands, monitoring and GPU panels, scheduled tasks, runbooks, SSH tunnels, Docker / K8s, Git repos and three-repo sync, multi-theme UI, and command palette.
 
 ## Tech Stack

@@ -94,7 +94,7 @@
   </div>
 
   <KnowledgeDocPanel
-    v-if="selectedDoc"
+    v-if="!embedded && selectedDoc"
     :doc="selectedDoc"
     placement="side"
     @close="clearSelection"
@@ -104,7 +104,7 @@
 
   <!-- 文件夹档：同一面板组件的从属笔记清单形态（数据全在前端 containById，零请求） -->
   <KnowledgeDocPanel
-    v-else-if="selectedFolder"
+    v-else-if="!embedded && selectedFolder"
     :folder="selectedFolder"
     placement="side"
     @close="clearSelection"
@@ -112,7 +112,7 @@
   />
 
   <KnowledgeEntityPanel
-    v-if="!selectedDoc && !selectedFolder && selectedEntity"
+    v-if="!embedded && !selectedDoc && !selectedFolder && selectedEntity"
     :entity-id="selectedEntity.id"
     :name-of="nameOf"
     placement="side"
@@ -139,8 +139,8 @@
 /**
  * 知识图谱星图视图：自动旋转的 SVG 手写「分子群」，按文件夹分「分子」。
  *
- * GPU 全禁（electron/main.ts 追加 --disable-gpu 系列开关，守卫钉死），WebGL 不可用，
- * canvas 也已随旧球面档退役 —— 「3D」由本组件用纯 SVG 实现：布局与旋转投影全在
+ * GPU 已于 2026-12-16 解禁（main.ts 三项渲染开关已移除，WebGL 仅星河档使用），本视图仍为
+ * 守卫钉死的手写 SVG，canvas 也已随旧球面档退役 —— 「3D」由本组件用纯 SVG 实现：布局与旋转投影全在
  * utils/knowledge-star-core.ts（纯函数、单测钉死），这里每帧先做簇内自转、再叠加全局
  * 公转，按深度画家算法重排节点，并承接指针交互（拖拽即转、悬停暂停、滚轮缩放）。
  * 节点渲染是分子式「体积球」：defs 里十档径向渐变（焦点偏左上，高光→本色→暗部），
@@ -176,6 +176,9 @@ import {
   type Vec3,
 } from '@/utils/knowledge-star-core'
 import type { DragState, EdgeMark, NodeBase, NodeMark } from './knowledge-star-marks'
+
+/** 嵌入页面壳层时面板由壳层的检视列统一承载，视图自身不再叠弹窗 */
+defineProps<{ embedded?: boolean }>()
 
 /** 着色档位数：与 KG_ENTITY_TYPES 等长，样式里 .kg-c0..kg-c6 一一对应 */
 const PALETTE = KG_ENTITY_TYPES.length

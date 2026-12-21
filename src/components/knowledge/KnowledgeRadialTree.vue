@@ -55,7 +55,7 @@
 
     <!-- 详情面板：与平面 / 星图 / 同心圆同一套（useKnowledgeGraphPanels），形态统一贴右竖向 -->
     <KnowledgeDocPanel
-      v-if="selectedDoc"
+      v-if="!embedded && selectedDoc"
       :doc="selectedDoc"
       placement="side"
       @close="clearSelection"
@@ -63,14 +63,14 @@
       @expand="expandSelectedDoc"
     />
     <KnowledgeDocPanel
-      v-else-if="selectedFolder"
+      v-else-if="!embedded && selectedFolder"
       :folder="selectedFolder"
       placement="side"
       @close="clearSelection"
       @navigate-doc="locateNode"
     />
     <KnowledgeEntityPanel
-      v-if="!selectedDoc && !selectedFolder && selectedEntity"
+      v-if="!embedded && !selectedDoc && !selectedFolder && selectedEntity"
       :entity-id="selectedEntity.id"
       :name-of="nameOf"
       placement="side"
@@ -120,6 +120,9 @@ import { layoutRadialTree } from '@/utils/knowledge-radial-core'
 import KnowledgeDocPanel from './KnowledgeDocPanel.vue'
 import KnowledgeEntityPanel from './KnowledgeEntityPanel.vue'
 import KgNodeContextMenu from './KgNodeContextMenu.vue'
+
+/** 嵌入页面壳层时面板由壳层的检视列统一承载，视图自身不再叠弹窗 */
+defineProps<{ embedded?: boolean }>()
 
 const RADIAL_R = 320
 /** 节点超过它只给 hover / 选中 / 命中项贴标签，否则整屏文字互相压住 */

@@ -1577,14 +1577,12 @@ function setupDiagnosticsIPC(): void {
 // 那一类权限错误（沙箱内实测会出现）。
 // 注意：不使用 setPath('userData') 以避免破坏数据库/SSH 连接等现有数据路径
 app.commandLine.appendSwitch('disable-gpu-disk-cache')
-// 本机 GPU 驱动与 Electron v35 不兼容：不禁用渲染，主进程在 GPU 初始化阶段就静默退出——
-// 窗口不弹、一行 [main] 日志都没有、WER 与事件日志零记录（2026-10-14 21:00 实测）。
-// 这三个开关由 76956f2/9ed8b12 引入，17:39 按 ADR 0001「已证伪」删掉后本机即起不来，现恢复。
-// 代价是全量走 CPU 渲染；再想删它们，先补同机「加/不加开关」的真实应用对照，别用最小外壳。
-// 回归守卫见 electron/main-gpu-switches.test.ts。
-app.commandLine.appendSwitch('disable-gpu')
-app.commandLine.appendSwitch('disable-gpu-compositing')
-app.commandLine.appendSwitch('disable-software-rasterizer')
+// 三项 GPU 渲染开关（disable-gpu / disable-gpu-compositing / disable-software-rasterizer）
+// 已于 2026-12-16 裁决移除：当年「本机 GPU 驱动与 Electron v35 不兼容」的归因被 ADR 0001
+// 定案证伪（真因是机器层 HVCI 拦截 V8 JIT，裸 electron.exe 同死，与开关无关），「删开关导致
+// 启动失败」的推断同样被证伪。解禁后知识图谱星河档（KnowledgeGalaxyView）走 WebGL2 渲染；
+// 个别机器若真有 GPU 兼容问题，按该机器单独记录，不做全量预防。
+// 回归守卫见 electron/main-gpu-switches.test.ts（反向钉住：不得未经裁决加回）。
 // disable-gpu-sandbox 已于 2026-10-26 单独裁决后移除（就是 fc83e49 注释要求的"单独裁决"）：
 //   - git 考古：9ed8b12（2026-10-14）把本开关与三项渲染开关捆在一起引入（提交信息
 //     「追加 disable-gpu-compositing/sandbox/rasterizer开关」），没有任何针对
@@ -1594,8 +1592,8 @@ app.commandLine.appendSwitch('disable-software-rasterizer')
 //     的推断已被证伪（恢复 9ed8b12 状态后仍同死、裸 electron.exe 同死），即当初加它
 //     的依据不成立。
 //   - 结论：无具体崩溃/兼容依据 → 移除，GPU 子进程沙箱恢复启用，与渲染层
-//     sandbox:true（preload 收口，同批）同方向收紧安全姿态。三项渲染开关的去留仍按
-//     原口径待真实同机对照，本条不构成对它们的裁决。
+//     sandbox:true（preload 收口，同批）同方向收紧安全姿态。三项渲染开关已于
+//     2026-12-16 另行裁决移除（见上），本条只针对 sandbox 本身。
 // 守卫测试已连带改写为反向钉住：不得未经裁决把本开关加回来。
 
 // 单实例锁。拿不到锁有两种成因，语义完全相反，必须分开处理：

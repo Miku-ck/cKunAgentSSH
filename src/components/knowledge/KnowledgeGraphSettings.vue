@@ -6,16 +6,6 @@
     </header>
 
     <div class="kgs-body">
-      <!-- 视图操作从页头移入此处（2026-12-09）：页头只留导航 / 模式 / 设置三个锚点 -->
-      <section class="kgs-sec">
-        <h3 class="kgs-h">视图操作</h3>
-        <div class="kgs-actions">
-          <button type="button" class="btn btn-sm kgs-action" @click="emit('fit')">适应画布</button>
-          <button type="button" class="btn btn-sm kgs-action" @click="emit('reload')">重新加载</button>
-        </div>
-        <p class="kgs-note">平面 = 收拢全图；星图 / 径向树 = 复位视角与选中</p>
-      </section>
-
       <section class="kgs-sec">
         <h3 class="kgs-h">显示设置</h3>
         <label class="kgs-row">
@@ -121,7 +111,7 @@ defineProps<{
   metaLine: string
 }>()
 
-const emit = defineEmits<{ close: []; fit: []; reload: [] }>()
+const emit = defineEmits<{ close: [] }>()
 
 const settings = useKnowledgeGraphSettingsStore()
 const cardRef = ref<HTMLElement | null>(null)
@@ -205,16 +195,6 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--spacing-8);
   min-height: 24px;
-}
-
-/* 视图操作双钮：平分面板宽，避免一长一短 */
-.kgs-actions {
-  display: flex;
-  gap: var(--spacing-8);
-}
-
-.kgs-action {
-  flex: 1;
 }
 
 .kgs-label {

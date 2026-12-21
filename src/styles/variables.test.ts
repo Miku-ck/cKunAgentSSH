@@ -626,7 +626,7 @@ describe('液态玻璃主题（liquid）：浅色材质 + 受控折射 + 动态�
     const rule = globalCss.match(/\[data-theme="liquid"\] \.ctx-menu,([\s\S]*?)\{([^}]*)\}/)
     expect(rule, 'L1 锚定浮层规则缺失').toBeTruthy()
     for (const s of ['.tab-ctx-menu', '.qc-ctx-menu', '.tof-menu', '.mru-switcher', '.ntm-menu',
-      '.completion-popup', '.kgcm', '.kdm', '.knm', '.kbm .pane', '.kgp-hits', '.kgp-head .kgs',
+      '.completion-popup', '.kgcm', '.kdm', '.knm', '.kbm .pane', '.kgp-tools-wrap .kgs',
       '.more-pop', '.outline-tip', '.df-panel', '.toast-item']) {
       expect(rule![1], `L1 名单缺 ${s}`).toContain(s)
     }

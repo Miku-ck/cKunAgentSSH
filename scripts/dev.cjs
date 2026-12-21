@@ -25,8 +25,8 @@ if (process.platform === 'win32') {
   } catch { /* 无控制台可切换（CI/重定向）：日志仍写文件，仅终端显示可能乱码 */ }
 }
 
-// Chromium 在本机 GPU 初始化阶段固定打印这两行：app 已通过 main.ts 的
-// --disable-gpu/--use-gl=disabled 走 CPU 渲染，它们是启动噪音而非故障。
+// Chromium 在部分驱动环境下 GPU 初始化阶段会打印这两行（--disable-gpu 时代恒现；
+// 2026-12-16 渲染开关已裁决移除，过滤保留兜底陈旧驱动），是启动噪音而非故障。
 // 只过滤这两条精确文本，其他 stderr（含真正的 Python/主进程错误）原样透传。
 const GPU_STARTUP_NOISE = [
   'Failed to create GLES3 context, fallback to GLES2.',

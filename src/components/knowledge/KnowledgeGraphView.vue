@@ -67,7 +67,7 @@
   </div>
 
   <KnowledgeDocPanel
-    v-if="selectedDoc"
+    v-if="!embedded && selectedDoc"
     :doc="selectedDoc"
     placement="side"
     @close="clearSelection"
@@ -77,7 +77,7 @@
 
   <!-- 文件夹档：同一面板组件的从属笔记清单形态（数据全在前端 containById，零请求） -->
   <KnowledgeDocPanel
-    v-else-if="selectedFolder"
+    v-else-if="!embedded && selectedFolder"
     :folder="selectedFolder"
     placement="side"
     @close="clearSelection"
@@ -85,7 +85,7 @@
   />
 
   <KnowledgeEntityPanel
-    v-if="!selectedDoc && !selectedFolder && selectedEntity"
+    v-if="!embedded && !selectedDoc && !selectedFolder && selectedEntity"
     :entity-id="selectedEntity.id"
     :name-of="nameOf"
     placement="side"
@@ -109,7 +109,8 @@
 </template>
 
 <script setup lang="ts">
-// 知识图谱渲染层：<svg> 手写节点与连线（项目零图可视化依赖，且 GPU 全禁）。
+// 知识图谱渲染层：<svg> 手写节点与连线（项目零图可视化依赖；GPU 已于 2026-12-16 解禁，
+// 本视图仍为手写 SVG，WebGL 仅星河档 KnowledgeGalaxyView 使用）。
 // 坐标/半径/裁剪全在 shared/knowledge-graph-layout 与 useKnowledgeGraph 里，
 // 这里只做「业务字段 → 形状与样式」的映射和指针交互。
 // 画布控件（适应画布 / 重新加载 / 缩放）由 KnowledgeGraphPage 的页头承载 —— 工具条
@@ -124,6 +125,9 @@ import KnowledgeEntityPanel from './KnowledgeEntityPanel.vue'
 import KnowledgeDocPanel from './KnowledgeDocPanel.vue'
 import KgNodeContextMenu from './KgNodeContextMenu.vue'
 import type { KgNodePos } from '../../../shared/knowledge-graph-layout'
+
+/** 嵌入页面壳层时面板由壳层的检视列统一承载，视图自身不再叠弹窗 */
+defineProps<{ embedded?: boolean }>()
 
 interface NodeMark {
   id: string
