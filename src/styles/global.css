@@ -247,6 +247,20 @@ body {
   mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 100%);
 }
 
+/* 分段控件选中段的水珠感（2026-12-22 补）：liquid 背景去彩色后 --bg-elevated
+   不再带色相，选中段的"一滴"立体感会丢——这里给无彩的镜面高光 + 底缘收线 +
+   控件微投影，把水珠感找回来，且不重新引入任何色相。
+   只作用于选中态；未选中与 hover 仍是扁平控件底，层次不抢。 */
+[data-theme="liquid"] .seg-btn.on {
+  background:
+    radial-gradient(ellipse 140% 95% at 16% 0%, rgba(255, 255, 255, 0.95) 0%, transparent 58%),
+    radial-gradient(ellipse 135% 115% at 84% 100%, rgba(150, 150, 150, 0.30) 0%, transparent 62%),
+    rgba(255, 255, 255, 0.55);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 -1px 0 var(--glass-edge-low);
+}
+
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: var(--radius-sm); }

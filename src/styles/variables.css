@@ -333,21 +333,24 @@
  * 均已退役；liquid 是唯一保留的玻璃族主题。
  *
  * 历史失败点在此规避：
- *   1. 画布不透明：三色流动光斑收在 --bg-base 之上，最底层仍是实色（不透窗口底色）。
+ *   1. 画布不透明：中性光斑收在 --bg-base 之上，最底层仍是实色（不透窗口底色）。
  *   2. blur 只落在模态浮层白名单（global.css），终端/表格/命令卡等实时刷新区零 blur。
  *   3. 纯 CSS 材质，不碰窗口 acrylic（旧版 S0 门禁未过）。
  *
  * --bg-input 刻意比卡面更实：字段靠 1px 边框成形，不在玻璃上挖洞。
  */
 [data-theme="liquid"] {
-  --bg-base: #eef1f7;
-  /* 透镜色散：三色微光叠在半透面板上，让背后光斑透过时被染色。
+  /* 2026-12-22 按用户要求「背景不要任何彩色」：原 #eef1f7 偏冷蓝，改纯中性灰 */
+  --bg-base: #efefef;
+  /* 透镜色散：三层中性微光叠在半透面板上，只给玻璃一点明暗起伏，不带色相。
      白基底 0.30 是关键：再高就把光斑洗成白卡（旧版浅墨的失败点）。
-     2026-12：色散浓度上调一档配合画布增浓，玻璃的"彩边"来自这三层。 */
+     2026-12：浓度与铺展上调一档配合画布。
+     2026-12-22 按用户要求「背景不要任何彩色」：原青/紫/粉三层改为无彩的白与灰，
+     卡面不再透色，只保留玻璃厚度带来的亮暗。 */
   --bg-elevated:
-    radial-gradient(ellipse 120% 85% at 0% 0%, rgba(125, 190, 245, 0.27) 0%, transparent 55%),
-    radial-gradient(ellipse 105% 95% at 100% 18%, rgba(175, 145, 235, 0.22) 0%, transparent 55%),
-    radial-gradient(ellipse 115% 100% at 55% 100%, rgba(245, 160, 195, 0.17) 0%, transparent 60%),
+    radial-gradient(ellipse 120% 85% at 0% 0%, rgba(255, 255, 255, 0.24) 0%, transparent 55%),
+    radial-gradient(ellipse 105% 95% at 100% 18%, rgba(238, 238, 238, 0.20) 0%, transparent 55%),
+    radial-gradient(ellipse 115% 100% at 55% 100%, rgba(214, 214, 214, 0.16) 0%, transparent 60%),
     rgba(255, 255, 255, 0.30);
   --bg-elevated-solid: #ffffff;
   --bg-hover: rgba(30, 41, 59, 0.05);
@@ -369,26 +372,27 @@
      --accent-primary 由 applyAccent 内联写入，这里只引用不定义，切换即时生效。
      其他主题仍是固定中性边框，不为玻璃族改动全局设计。 */
   --border-input: color-mix(in srgb, var(--accent-primary) 34%, var(--bg-elevated-solid));
-  /* 玻璃厚度：亮线 → 暗线（壁）→ 底缘冷反光 → 外投影 */
+  /* 玻璃厚度：亮线 → 暗线（壁）→ 底缘中性反光 → 外投影。
+     2026-12-22 按用户要求背景无彩色：底缘由冷蓝 rgba(120,165,220) 改中性灰。 */
   --shadow-sm: 0 1px 2px rgba(30, 41, 59, var(--shadow-dyn, 0.08)), inset 0 1px 0 rgba(255, 255, 255, 0.92);
   --shadow-lg: 0 16px 40px rgba(30, 41, 59, var(--shadow-dyn, 0.16)),
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     inset 0 2px 3px -2px rgba(30, 41, 59, 0.18),
-    inset 0 -1px 0 rgba(120, 165, 220, 0.22);
+    inset 0 -1px 0 rgba(120, 120, 120, 0.22);
 
   /* 知识库笺纸的身份色换深档（玻璃浅底上原色才够 4.5:1） */
   --kb-zhu: #C8326B;
   --kb-teng: #6E56CF;
 
-  /* 三色流动光斑：青 → 紫 → 粉，全部收在不透明底色里。
-     2026-12 材质增厚：浓度与铺展上调一档 —— 玻璃更透之后背面要能透出颜色，
-     旧版三团色太淡，压上玻璃就发白（"奶白卡"而非"玻璃"）。
-     2026-12-10 按用户要求整体透明度降 50%：起始色改 8 位 hex（alpha=80），
-     铺展几何与不透明底不变。 */
+  /* 中性光影：左上一枚白高光、右侧与底部两片浅灰影，全部收在不透明底色里。
+     2026-12 材质增厚：浓度与铺展上调一档。
+     2026-12-10 按用户要求整体透明度降 50%：起始色改 8 位 hex（alpha=80）。
+     2026-12-22 按用户要求「背景不要任何彩色」：三团光斑由青/紫/粉改为
+     无彩的白与灰，只留明暗层次，不再染色。 */
   --canvas-bg:
-    radial-gradient(ellipse 76% 62% at 4% -2%, #aed6ff80 0%, transparent 60%),
-    radial-gradient(ellipse 70% 74% at 96% 12%, #d3bdf780 0%, transparent 62%),
-    radial-gradient(ellipse 82% 68% at 56% 104%, #f6c3da80 0%, transparent 62%),
+    radial-gradient(ellipse 76% 62% at 4% -2%, #ffffff80 0%, transparent 60%),
+    radial-gradient(ellipse 70% 74% at 96% 12%, #e2e2e280 0%, transparent 62%),
+    radial-gradient(ellipse 82% 68% at 56% 104%, #d4d4d480 0%, transparent 62%),
     var(--bg-base);
 
   /* 受控折射强度：静态卡面与弹窗遮罩由 global.css 消费这两枚 */
@@ -403,10 +407,11 @@
   --liquid-float-surface: color-mix(in srgb, var(--bg-elevated-solid) var(--liquid-float-alpha), transparent);
   --liquid-saturate: 150%;
   /* 棱镜边缘（2026-12 材质增厚）：苹果感主要来自玻璃厚度 —— 顶缘一道镜面亮线、
-     底缘一线冷反光，inset 实现不动组件的墨线边框（结构线仍归结构线）。
-     Chromium 没有原生折射 API，这是 CSS 近似；数值随强调色无关，纯光学件。 */
+     底缘一线中性反光，inset 实现不动组件的墨线边框（结构线仍归结构线）。
+     Chromium 没有原生折射 API，这是 CSS 近似；数值随强调色无关，纯光学件。
+     2026-12-22 按用户要求背景无彩色：底缘由冷蓝改中性灰。 */
   --glass-edge-hi: rgba(255, 255, 255, 0.92);
-  --glass-edge-low: rgba(125, 190, 245, 0.38);
+  --glass-edge-low: rgba(120, 120, 120, 0.30);
   /* 动态机制：高光中心 / 弹性激发时的内部发光 / 阴影按背景增减 */
   --liquid-sheen: rgba(255, 255, 255, 0.95);
   --sheen-x: 46%;
