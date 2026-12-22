@@ -12,9 +12,9 @@ SSH 智能运维终端，将连接管理、终端、SFTP、Docker、Git、实时
 | --- | --- | --- |
 | AI | 首页任务台 | Agent 运行、审批与轨迹 |
 | Docker | 远程 Docker | 容器、镜像、卷、网络 |
-| K8s | K8s 集群 | 经 kubectl 查看工作负载、服务与节点 |
+| K8s | K8s 集群 | 经 kubectl 查看工作负载、服务与节点；按资源类型并行取数，当前页签优先加载 |
 | Git | Git 工具 | GitHub 加速、仓库管理与三仓同步 |
-| SFTP | 文件传输 | 双栏文件管理与断点续传 |
+| SFTP | 文件传输 | 双栏文件管理、断点续传、Monaco 远程编辑；权限不足可弹窗诊断并 sudo 提权写入 |
 | 终端 | 远程管理 | 远程 / 本地多标签终端 |
 | 监控 | 监控仪表盘 | 主机与 GPU 指标 |
 | 定时 | 定时任务 | 运维 / 日常计划任务与失败诊断 |
@@ -33,7 +33,17 @@ SSH 智能运维终端，将连接管理、终端、SFTP、Docker、Git、实时
 - **记忆与技能**：SQLite FTS5 + 向量混合检索、主机画像、后台对账与衰减；支持技能自动匹配与专家配置包（只能收紧不能放宽）。
 - **cKunBot**：独立人格、表达风格、关系状态与长期记忆，支持本地会话与 QQ 等多渠道接入。
 - **知识库与图谱**：支持手动、上传、URL、历史会话四种入库来源；按 Markdown 结构切片，FTS / 向量 / 图谱三路召回并带溯源；知识图谱支持混合抽取、实体关系与星河（WebGL2）/ 平面 / 星图 / 径向树 / 同心圆五档视图，单页工作台内完成搜索、筛选、定位与检视。
-- **运维能力**：SFTP、Monaco 远程编辑、批量命令、监控与 GPU 面板、定时任务、运维剧本、SSH 隧道、Docker / K8s、Git 仓库与三仓同步、多主题外观与命令面板。
+- **运维能力**：SFTP、Monaco 远程编辑（权限不足时可诊断并用 sudo 提权写入）、批量命令、监控与 GPU 面板、定时任务、运维剧本、SSH 隧道、Docker / K8s、Git 仓库与三仓同步、多主题外观与命令面板。
+
+### 使用说明
+
+- **连接主机**：进入「远程管理」页点「新增连接」，支持 SSH / TLS 两种页签与密码 / 密钥认证；保存后即可在终端、SFTP、Docker、K8s 等页面选择这台主机。连接凭据由主进程保管，列表接口不返回明文。
+- **配置模型**：首次启动不预填模型，到「设置 → 模型」添加 OpenAI 兼容端点并指定默认模型；Agent 与 cKunBot 共用这份配置但记忆互相隔离。
+- **发起任务**：在首页任务台选择目标主机、技能、附件与模型后发送；涉及风险操作时按审批卡确认，运行结果与审计记录在「轨迹」页查看。
+- **K8s 页**：远端主机需已安装 `kubectl` 且当前用户可读取 kubeconfig。列表按资源类型并行取数，当前页签优先加载、转圈只看当前页签；单条 kubectl 请求 12s、SSH exec 15s 超时。
+- **SFTP 远程编辑**：保存时若远端报权限不足，会弹出诊断面板，可选调整权限或用 sudo 输入密码写入；密码只作为当次 `sudo -S` 的标准输入传给远端，不落盘、不进入日志。
+- **知识图谱**：在「知识 / 图谱」页的同一工作台里切换星河（WebGL2）、星图、平面、径向树、同心圆五种投影，支持搜索、筛选、定位与实体检视；点笔记节点可查看信息并显式展开实体到图。
+- **启动体验**：窗口在真实界面就绪后才显示（无临时启动页）；dev 冷启动期间可能短暂看不到窗口，属预期行为，可查看 `main.log` 确认进度。
 
 ## 技术栈
 
@@ -101,18 +111,22 @@ cKunAgentSSH/
 
 ## 快速开始
 
-环境要求：Node.js 20+、Python 3.11+、可访问的 OpenAI 兼容 LLM 服务。
+环境要求：Node.js 20+、Python 3.11+、可访问的 OpenAI 兼容 LLM 服务。`npm install` 会触发 `postinstall` 重建 `node-pty` 等原生模块。
 
 ```bash
 npm install
-pip install -r backend/requirements.txt
+python -m pip install -r backend/requirements.txt
 npm run dev
 ```
+
+- Windows 上若 `python` 指向应用商店存根，可用虚拟环境并设置 `CKUN_PYTHON` 指向真实解释器（如 `backend/.venv/Scripts/python.exe`）；项目的 Python 脚本均按此变量优先选解释器。
+- dev 渲染层固定监听 `http://127.0.0.1:5555/`（`VITE_HOST=0.0.0.0` 可局域网访问，对应 `npm run dev:web`）。
+- 后端默认由应用自动拉起；单独调试可执行 `npm run dev:backend`，默认监听 `0.0.0.0:7777`。
 
 后端测试依赖：
 
 ```bash
-pip install -r backend/requirements-dev.txt
+python -m pip install -r backend/requirements-dev.txt
 ```
 
 首次启动不预填模型，请在 **设置 → 模型** 添加端点并指定默认模型。演示环境可在 `backend/.env` 配置首启探测（占位符请替换为真实地址，勿提交）：
@@ -129,17 +143,20 @@ VLLM_API_KEY=EMPTY
 | --- | --- |
 | `npm run dev` | 开发模式（Vite HMR + Electron） |
 | `npm run dev:web` | 开发模式并监听 `0.0.0.0`（POSIX：`dev:web:unix`） |
-| `npm run dev:backend` | 单独启动后端，默认监听 `0.0.0.0`；仅本机可追加 `-- --host 127.0.0.1` |
+| `npm run dev:backend` | 单独启动后端，默认监听 `0.0.0.0:7777`；仅本机可在脚本中去掉 `--host 0.0.0.0` |
 | `npm run prepare:runtime` | 制备内嵌 Python 运行时（下载 CPython 并安装依赖到 `runtime/`） |
-| `npm run build` | 构建生产版本 |
+| `npm run build` | 构建生产版本（主进程 + 渲染层；只改主进程时也要跑完整构建才能刷新渲染层） |
 | `npm run typecheck` | 前端类型检查 |
-| `npm test` | 前端单测（vitest） |
+| `npm test` | 前端单测（vitest，经 `scripts/run-vitest.mjs`） |
 | `npm run test:backend` | 后端单测（pytest） |
 | `npm run lint:backend` | 后端 lint 闸门（ruff `F,E9`） |
 | `npm run ci` | 本地完整门禁，与 CI 检查项一致 |
-| `npm run package` | 打包 Windows 产物与 tar.gz |
-| `npm run clean` | 清理打包产物、临时配置与测试缓存 |
+| `npm run start:prod` | 以生产构建启动应用 |
 | `npm run preview` | 预览构建结果 |
+| `npm run warm:bytecode` | 预热 Python 字节码缓存 |
+| `npm run package` | 打包 Windows 产物与 tar.gz（前置自动 `electron-vite build`） |
+| `npm run release:win` | Windows 发布脚本 |
+| `npm run clean` | 清理打包产物、临时配置与测试缓存 |
 
 ## 打包与发布
 
@@ -161,6 +178,12 @@ npm run package
 | `electron-bridge.log` | Bridge 通道与远程命令执行错误 | ISO 时间戳，单文件 1 MB，轮转为 `.old` |
 
 Python 后端默认级别 `warning`，日志出口会脱敏口令等敏感字段；开发期直接运行后端时 `qq-botpy` 写入的 `botpy.log` 已被 `.gitignore` 覆盖。
+
+常见现象：
+
+- 点开应用后短暂没有窗口：dev 冷启动时真实界面尚未就绪，窗口按设计延迟显示；若长时间不出窗，查 `main.log` 而非等待启动页。
+- `python` 相关命令无输出或立刻返回：Windows 应用商店存根会吞掉参数，设置 `CKUN_PYTHON` 指向真实解释器后重试。
+- 改了渲染层代码但运行效果不变：确认 `out/renderer` 已刷新（完整 `npm run build`），仅重建主进程不会带入渲染层改动。
 
 ## 接入网关
 

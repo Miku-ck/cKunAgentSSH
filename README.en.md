@@ -12,9 +12,9 @@ An SSH intelligent operations terminal that brings connection management, termin
 | --- | --- | --- |
 | AI | Task workspace | Agent runs, approvals, and execution traces |
 | Docker | Remote Docker | Containers, images, volumes, networks |
-| K8s | K8s clusters | Workloads, services, nodes via kubectl |
+| K8s | K8s clusters | Workloads, services, nodes via kubectl; per-kind parallel reads with active-tab priority |
 | Git | Git tools | GitHub acceleration, repository management, three-repo sync |
-| SFTP | File transfer | Dual-pane file management and resumable transfers |
+| SFTP | File transfer | Dual-pane management, resumable transfers, Monaco remote editing; permission diagnostics with sudo write fallback |
 | Terminal | Remote management | Multi-tab remote / local terminals |
 | Monitor | Monitoring dashboard | Host and GPU metrics |
 | Scheduled | Scheduled tasks | Ops / daily tasks and failure diagnosis |
@@ -33,7 +33,17 @@ An SSH intelligent operations terminal that brings connection management, termin
 - **Memory and skills**: SQLite FTS5 + vector hybrid retrieval, host profiles, background reconciliation and decay, automatic skill matching, and expert packs that can only tighten policy.
 - **cKunBot**: Independent personas, expression style, relationship state, long-term memory, and local / QQ multi-channel access.
 - **Knowledge base and graph**: Manual, upload, URL, and session ingestion; Markdown-aware chunking; FTS / vector / graph retrieval with provenance; hybrid graph extraction and five projections — galaxy (WebGL2), flat, star, radial tree, and concentric — inside a single-page workbench with search, filtering, locate, and inspection.
-- **Operations features**: SFTP, Monaco remote editing, batch commands, monitoring and GPU panels, scheduled tasks, runbooks, SSH tunnels, Docker / K8s, Git repos and three-repo sync, multi-theme UI, and command palette.
+- **Operations features**: SFTP, Monaco remote editing (permission diagnostics with sudo write fallback), batch commands, monitoring and GPU panels, scheduled tasks, runbooks, SSH tunnels, Docker / K8s, Git repos and three-repo sync, multi-theme UI, and command palette.
+
+### Usage Notes
+
+- **Add a host**: open Remote Manager → New Connection; SSH and TLS forms share one dialog, with password or key authentication. Saved hosts are usable from Terminal, SFTP, Docker, and K8s pages; credentials stay in the main process and are never returned in plaintext by list APIs.
+- **Configure a model**: no model is preconfigured on first launch — add an OpenAI-compatible endpoint and default model in Settings → Models. The Agent and cKunBot share this configuration but keep separate memories.
+- **Run a task**: in the home task workspace choose a target host, skills, attachments, and model, then send. Confirm approval cards for risky operations; results and audit records are in the Traces page.
+- **K8s page**: the remote host needs `kubectl` installed and a kubeconfig readable by the current user. Resource kinds are fetched in parallel and the active tab loads first; its spinner reflects only its own fetch. Limits are 12s per kubectl request and 15s per SSH exec.
+- **SFTP remote editing**: when a save fails due to remote permissions, a diagnostic panel offers chmod or sudo write. The password is passed only to that `sudo -S` invocation via stdin — never written to disk or logs.
+- **Knowledge graph**: switch between galaxy (WebGL2), star, flat, radial tree, and concentric projections in one workbench, with search, filtering, locate, and entity inspection. Clicking a note node opens its info panel; expanding entities into the graph is an explicit action.
+- **Startup**: the window appears only when the real UI is ready — there is no temporary loading page. A brief period with no window during a cold dev start is expected; check `main.log` if it persists.
 
 ## Tech Stack
 
@@ -101,18 +111,22 @@ See [AGENTS.md](AGENTS.md) for directory boundaries and naming, [CONTEXT.md](CON
 
 ## Quick Start
 
-Requirements: Node.js 20+, Python 3.11+, and an accessible OpenAI-compatible LLM service.
+Requirements: Node.js 20+, Python 3.11+, and an accessible OpenAI-compatible LLM service. `npm install` triggers `postinstall`, which rebuilds native modules such as `node-pty`.
 
 ```bash
 npm install
-pip install -r backend/requirements.txt
+python -m pip install -r backend/requirements.txt
 npm run dev
 ```
+
+- On Windows, if `python` resolves to the Microsoft Store stub, use a virtual environment and point `CKUN_PYTHON` at the real interpreter (for example `backend/.venv/Scripts/python.exe`); all project Python scripts prefer this variable.
+- The dev renderer listens on `http://127.0.0.1:5555/` (`VITE_HOST=0.0.0.0` allows LAN access, see `npm run dev:web`).
+- The app starts the backend automatically; to run it separately use `npm run dev:backend`, which listens on `0.0.0.0:7777` by default.
 
 Backend test dependencies:
 
 ```bash
-pip install -r backend/requirements-dev.txt
+python -m pip install -r backend/requirements-dev.txt
 ```
 
 No model is preconfigured on first launch. Add an endpoint and default model in **Settings → Models**. For demo environments, first-launch probing can be configured in `backend/.env` (replace placeholders with real values; never commit):
@@ -129,17 +143,20 @@ VLLM_API_KEY=EMPTY
 | --- | --- |
 | `npm run dev` | Development mode (Vite HMR + Electron) |
 | `npm run dev:web` | Development mode listening on `0.0.0.0` (POSIX: `dev:web:unix`) |
-| `npm run dev:backend` | Start backend only, listening on `0.0.0.0`; append `-- --host 127.0.0.1` for local only |
+| `npm run dev:backend` | Start backend only, listening on `0.0.0.0:7777`; edit the script to drop `--host 0.0.0.0` for local only |
 | `npm run prepare:runtime` | Prepare embedded Python runtime (download CPython and install deps to `runtime/`) |
-| `npm run build` | Build production bundle |
+| `npm run build` | Build production bundle (main + renderer; renderer changes need this full build) |
 | `npm run typecheck` | Frontend type check |
-| `npm test` | Frontend unit tests (vitest) |
+| `npm test` | Frontend unit tests (vitest, via `scripts/run-vitest.mjs`) |
 | `npm run test:backend` | Backend unit tests (pytest) |
 | `npm run lint:backend` | Backend lint gate (ruff `F,E9`) |
 | `npm run ci` | Full local CI gate, matching CI checks |
-| `npm run package` | Package Windows artifacts and tar.gz |
-| `npm run clean` | Clean build artifacts, temp configs, and test caches |
+| `npm run start:prod` | Start the app from the production build |
 | `npm run preview` | Preview the build output |
+| `npm run warm:bytecode` | Warm the Python bytecode cache |
+| `npm run package` | Package Windows artifacts and tar.gz (runs `electron-vite build` first) |
+| `npm run release:win` | Windows release script |
+| `npm run clean` | Clean build artifacts, temp configs, and test caches |
 
 ## Packaging & Release
 
@@ -161,6 +178,12 @@ Logs live in the Electron `userData` directory:
 | `electron-bridge.log` | Bridge channel and remote command errors | ISO timestamps, 1 MB per file, rotated to `.old` |
 
 The Python backend defaults to `warning` level and redacts credentials in logs. When running the backend directly in development, `qq-botpy` writes `botpy.log`, which is already covered by `.gitignore`.
+
+Common symptoms:
+
+- The window does not appear immediately: during a cold dev start the real UI is still loading and the window is intentionally delayed; check `main.log` if it stays hidden.
+- Python commands exit silently: the Microsoft Store stub swallows arguments on Windows; set `CKUN_PYTHON` to a real interpreter and retry.
+- Renderer changes have no effect: confirm `out/renderer` was refreshed with a full `npm run build`; rebuilding only the main process does not update the renderer.
 
 ## Gateway
 
