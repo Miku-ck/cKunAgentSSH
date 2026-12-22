@@ -1,7 +1,7 @@
 # .editorconfig — cKunAgentSSH 基础格式约定
 #
 # 只声明缩进、编码、末尾换行与行尾空白；命名约定、目录职责和验证命令见
-# README「项目结构与工程约定」，前端视觉/组件硬规则见 DESIGN.md，
+# README「项目结构与约定」，前端视觉/组件硬规则见 DESIGN.md，
 # 术语口径见 CONTEXT.md，后端 lint 规则见 backend/ruff.toml。
 #
 # 刻意不设 end_of_line：仓库存量源文件是 CRLF / LF 混合（约 190 / 275），

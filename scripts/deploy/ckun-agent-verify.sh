@@ -5,7 +5,7 @@
 # （已配好的受限公钥）；脚本用 ssh -i key user@host '<cmd>' 下发检查命令。
 #
 # 用法：
-#   bash ckun-agent-verify.sh --user ckunagent --host 10.0.0.5 --key ~/.ssh/ckun_ed25519 \
+#   bash ckun-agent-verify.sh --user ckunagent --host your-server-host --key ~/.ssh/ckun_ed25519 \
 #        [--port 22] [--workspace /srv/ckun-agent]
 #
 # 注意：这些检查命令本身要走 agent-exec 白名单（受限账户的 ForceCommand），

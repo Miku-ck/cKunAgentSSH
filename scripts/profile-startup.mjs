@@ -121,7 +121,7 @@ function main() {
   }
   const show = at(cur.marks, 'window ready-to-show')
   if (show !== null && finish !== null && finish > show) {
-    console.log(`  [WARN] 首窗可见后仍有 ${finish - show}ms 的加载尾段（含 6s 兜底亮窗造成的空窗体感）`)
+    console.log(`  [WARN] 首窗可见后仍有 ${finish - show}ms 的加载尾段`)
   }
 
   // 最慢的三段串行增量
