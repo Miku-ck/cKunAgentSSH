@@ -36,16 +36,16 @@ beforeAll(async () => {
 })
 
 describe('electronAPI 暴露形状', () => {
-  it('挂在 electronAPI 上，共 166 个成员且全为函数', () => {
+  it('挂在 electronAPI 上，共 167 个成员且全为函数', () => {
     expect(mocks.exposed.key).toBe('electronAPI')
-    expect(Object.keys(mocks.exposed.api)).toHaveLength(166)
+    expect(Object.keys(mocks.exposed.api)).toHaveLength(167)
     for (const [key, fn] of Object.entries(mocks.exposed.api)) {
       expect(typeof fn, `${key} 不是函数`).toBe('function')
     }
     expect(typeof mocks.exposed.api.getPathForFile).toBe('function')
   })
 
-  it('146 个 invoke 成员调用时把对应频道作为首参传给 ipcRenderer', () => {
+  it('148 个 invoke 成员调用时把对应频道作为首参传给 ipcRenderer', () => {
     for (const key of Object.keys(INVOKE_CHANNELS)) {
       mocks.invoke.mockClear()
       mocks.exposed.api[key]('probe')

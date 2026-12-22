@@ -62,3 +62,30 @@ describe('SftpFileEditor 保存落点（S5-16）', () => {
     expect(loadBody).not.toContain('api.sftpReadFile(props.sshSessionId')
   })
 })
+
+describe('SftpFileEditor 权限失败分流（sudo 提权入口）', () => {
+  const saveBody = sliceFunction('async function save(): Promise<void> {')
+
+  it('远端权限不足打开诊断面板，而不是只弹 toast', () => {
+    expect(saveBody).toContain('PERM_ERROR_RE.test(message)')
+    expect(saveBody).toContain("target.side === 'remote'")
+    const branch = saveBody.indexOf('permDialog.value = { visible: true')
+    expect(branch, 'save() 未接入权限诊断面板').toBeGreaterThan(-1)
+    // 进入面板分支后不得再走普通 toast（否则用户先吃一个报错、再弹面板）
+    const ifBranch = saveBody.slice(branch, saveBody.indexOf('} else {', branch))
+    expect(ifBranch).not.toContain('toast.error')
+  })
+
+  it('面板不碰实时 props 落点，沿用已钉住的 target', () => {
+    const branch = saveBody.slice(saveBody.indexOf('permDialog.value = { visible: true'))
+    expect(branch).toContain('path: target.path')
+    expect(branch).toContain('sessionId: target.sessionId')
+  })
+
+  it('模板挂载面板并接线三个事件', () => {
+    expect(src).toContain('<SftpPermissionDialog')
+    expect(src).toContain('@retry="retryAfterPerm"')
+    expect(src).toContain('@saved="onPermSaved"')
+    expect(src).toContain('@close="closePermDialog"')
+  })
+})

@@ -310,6 +310,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke(INVOKE_CHANNELS.sftpReadBinary, sshSessionId, remotePath),
   sftpWriteFile: (sshSessionId: string, remotePath: string, content: string) =>
     ipcRenderer.invoke(INVOKE_CHANNELS.sftpWriteFile, sshSessionId, remotePath, content),
+  sftpSudoWriteFile: (sshSessionId: string, remotePath: string, content: string, password: string) =>
+    ipcRenderer.invoke(INVOKE_CHANNELS.sftpSudoWriteFile, sshSessionId, remotePath, content, password),
   // 远程 ZIP 打包/解压（通过 SSH exec 执行）
   sftpZipRemote: (sshSessionId: string, sources: string[], remoteZipPath: string, cwd: string) =>
     ipcRenderer.invoke(INVOKE_CHANNELS.sftpZipRemote, sshSessionId, sources, remoteZipPath, cwd),

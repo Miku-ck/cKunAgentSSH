@@ -364,7 +364,7 @@ interface ElectronAPI {
   sftpMkdir: (sshSessionId: string, remotePath: string) => Promise<void>
   sftpMkdirRecursive: (sshSessionId: string, remotePath: string) => Promise<void>
   sftpExists: (sshSessionId: string, remotePath: string) => Promise<boolean>
-  sftpStat: (sshSessionId: string, remotePath: string) => Promise<{ size: number; isDirectory: boolean; isSymbolicLink: boolean; modified: number }>
+  sftpStat: (sshSessionId: string, remotePath: string) => Promise<{ size: number; isDirectory: boolean; isSymbolicLink: boolean; modified: number; uid: number; gid: number; mode: number }>
   sftpRename: (sshSessionId: string, oldPath: string, newPath: string) => Promise<void>
   sftpDelete: (sshSessionId: string, remotePath: string) => Promise<void>
   sftpChmod: (sshSessionId: string, remotePath: string, mode: number) => Promise<void>
@@ -380,6 +380,7 @@ interface ElectronAPI {
   sftpReadFile: (sshSessionId: string, remotePath: string) => Promise<EditorFileContent>
   sftpReadBinary: (sshSessionId: string, remotePath: string) => Promise<{ base64: string; size: number }>
   sftpWriteFile: (sshSessionId: string, remotePath: string, content: string) => Promise<void>
+  sftpSudoWriteFile: (sshSessionId: string, remotePath: string, content: string, password: string) => Promise<void>
   sftpZipRemote: (sshSessionId: string, sources: string[], remoteZipPath: string, cwd: string) => Promise<{ stdout: string; stderr: string; exitCode: number | null }>
   sftpUnzipRemote: (sshSessionId: string, remoteZipPath: string, remoteDestDir: string) => Promise<{ stdout: string; stderr: string; exitCode: number | null }>
   sshCompleteCommand: (sshSessionId: string, opts: { cmd: string; prefix: string; isCommand: boolean; prevSegments: string[] }) => Promise<string>

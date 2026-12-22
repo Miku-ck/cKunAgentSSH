@@ -78,6 +78,18 @@
         </div>
       </div>
     </div>
+
+    <!-- 远端写入权限诊断 + sudo 提权 -->
+    <SftpPermissionDialog
+      :visible="permDialog.visible"
+      :path="permDialog.path"
+      :ssh-session-id="permDialog.sessionId"
+      :content="content"
+      :message="permDialog.message"
+      @retry="retryAfterPerm"
+      @saved="onPermSaved"
+      @close="closePermDialog"
+    />
   </div>
   </Teleport>
 </template>
@@ -90,6 +102,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick, markRaw } from 
 import type * as MonacoNs from 'monaco-editor/esm/vs/editor/editor.api.js'
 import { loadMonaco } from '@/monaco-setup'
 import { useModalFocusTrap } from '../../composables/useModalFocusTrap'
+import SftpPermissionDialog from './SftpPermissionDialog.vue'
 import { getLanguage } from '@/utils/language'
 import { useToastStore } from '@/stores/toast'
 import { toFriendlyMessage } from '@/api/client'
@@ -154,6 +167,16 @@ watch(
       unsavedTrap.deactivate()
       editorTrap.resume()
     }
+  },
+)
+
+// 第三层：远端写入权限诊断（sudo 提权）。自管焦点陷阱，这里只负责让底层挂起。
+const permDialog = ref({ visible: false, path: '', sessionId: '', message: '' })
+watch(
+  () => permDialog.value.visible,
+  (v) => {
+    if (v) editorTrap.suspend()
+    else if (!unsavedDialog.value.visible) editorTrap.resume()
   },
 )
 
@@ -303,6 +326,9 @@ function disposeEditor(): void {
   }
 }
 
+/** 远端写入被判无权限的错误面：SFTP 的 Permission denied/EACCES 与主进程归一后的中文 */
+const PERM_ERROR_RE = /permission denied|eacces|eperm|权限不足|无法修改|没有写入权限/i
+
 async function save(): Promise<void> {
   if (!dirty.value || readOnly.value || saving.value) return
   // S5-16：只往「我显示的那一份」写。实时 props 此刻可能已经指向另一个文件/会话
@@ -330,10 +356,35 @@ async function save(): Promise<void> {
     toast.success('已保存')
     emit('saved')
   } catch (err) {
-    toast.error(toFriendlyMessage(err, '保存失败'))
+    const message = toFriendlyMessage(err, '保存失败')
+    // 远端权限不足不再只弹一句 toast：打开诊断面板，让用户选 chmod / sudo 兜底
+    if (target.side === 'remote' && PERM_ERROR_RE.test(message)) {
+      permDialog.value = { visible: true, path: target.path, sessionId: target.sessionId, message }
+    } else {
+      toast.error(message)
+    }
   } finally {
     saving.value = false
   }
+}
+
+// ── 权限诊断面板回调 ─────────────────────────────
+function closePermDialog(): void {
+  permDialog.value.visible = false
+}
+
+function retryAfterPerm(): void {
+  permDialog.value.visible = false
+  void save()
+}
+
+// sudo 提权由面板直接写回目标文件（绕过 .part+rename），成功后按保存成功收口
+function onPermSaved(): void {
+  permDialog.value.visible = false
+  originalContent.value = content.value
+  dirty.value = false
+  toast.success('已通过 sudo 保存')
+  emit('saved')
 }
 
 async function handleClose(): Promise<void> {
@@ -348,10 +399,11 @@ function dismissUnsavedDialog(): void {
   unsavedDialog.value.visible = false
 }
 
-// Escape：先关未保存确认框，再走正常关闭
+// Escape：先关权限面板，再关未保存确认框，最后走正常关闭
 function handleKeydown(e: KeyboardEvent): void {
   if (e.key !== 'Escape') return
-  if (unsavedDialog.value.visible) dismissUnsavedDialog()
+  if (permDialog.value.visible) permDialog.value.visible = false
+  else if (unsavedDialog.value.visible) dismissUnsavedDialog()
   else void handleClose()
 }
 onMounted(() => window.addEventListener('keydown', handleKeydown))

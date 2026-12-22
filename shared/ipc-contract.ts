@@ -151,6 +151,7 @@ export const INVOKE_CHANNELS = {
   sftpReadFile: 'sftp:readFile',
   sftpReadBinary: 'sftp:readBinary',
   sftpWriteFile: 'sftp:writeFile',
+  sftpSudoWriteFile: 'sftp:sudoWriteFile',
   sftpZipRemote: 'sftp:zipRemote',
   sftpUnzipRemote: 'sftp:unzipRemote',
   sshCompleteCommand: 'ssh:completeCommand',

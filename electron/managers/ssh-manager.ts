@@ -886,6 +886,7 @@ export class SSHManager {
     command: string,
     timeout = 30,
     execId?: string,
+    stdinText?: string,
   ): Promise<{ stdout: string; stderr: string; exitCode: number | null }> {
     const session = await this.resolveSessionForExec(sshSessionId)
     if (!session) throw new SSHError('SESSION_NOT_FOUND')
@@ -944,6 +945,7 @@ export class SSHManager {
           return
         }
         streamRef = stream
+        if (stdinText !== undefined) stream.end(stdinText)
         let stdout = ''
         let stderr = ''
         let stdoutTruncated = false
@@ -1523,7 +1525,7 @@ export class SSHManager {
       isSymlink: (item.attrs.mode & 0o170000) === 0o120000,
       size: item.attrs.size || 0,
       modified: (item.attrs.mtime || 0) * 1000,
-      mode: modeToString(item.attrs.mode),
+      mode: modeToRwxString(item.attrs.mode),
     }))
     entries.sort((a, b) => {
       if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1
@@ -1594,7 +1596,7 @@ export class SSHManager {
    * 目录拉全量列表再扔掉，是入队延迟的纯浪费。不存在时抛错（与 sftpList 探测
    * 失败同语义，渲染层按「非目录」处理）。
    */
-  async sftpStat(sshSessionId: string, remotePath: string): Promise<{ size: number; isDirectory: boolean; isSymbolicLink: boolean; modified: number }> {
+  async sftpStat(sshSessionId: string, remotePath: string): Promise<{ size: number; isDirectory: boolean; isSymbolicLink: boolean; modified: number; uid: number; gid: number; mode: number }> {
     const sftp = this.requireSftp(sshSessionId)
     const st = await sftpStat(sftp, remotePath)
     return {
@@ -1602,7 +1604,8 @@ export class SSHManager {
       isDirectory: (st.mode & 0o170000) === 0o040000,
       // S5-20：与 sftpList 同一判据，供远端复制/下载做链接 fail-closed
       isSymbolicLink: (st.mode & 0o170000) === 0o120000,
-      modified: (st.mtime || 0) * 1000,
+      // 权限诊断面板用：属主 / 权限位，配合写失败定位「不是自己的目录」
+      modified: (st.mtime || 0) * 1000, uid: st.uid, gid: st.gid, mode: st.mode,
     }
   }
 
@@ -2714,12 +2717,4 @@ async sftpDelete(sshSessionId: string, remotePath: string): Promise<void> {
     }
     return result
   }
-}
-
-/**
- * 数值 mode → 'drwxr-xr-x'。实现已抽到 shared/mode-bits-core.ts（S5-27）：
- * 渲染与渲染层的反推必须共用同一份实现，否则高位权限会在编辑权限时被静默清零。
- */
-function modeToString(mode: number): string {
-  return modeToRwxString(mode)
 }

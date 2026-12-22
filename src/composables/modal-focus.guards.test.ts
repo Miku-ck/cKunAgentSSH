@@ -23,6 +23,7 @@ const INTEGRATED = [
   'components/ssh/SftpConflictDialog.vue',
   'components/ssh/SftpTransferDialog.vue',
   'components/ssh/SftpChmodDialog.vue',
+  'components/ssh/SftpPermissionDialog.vue',
   'components/ssh/QuickSshDialog.vue',
   'components/ssh/docker/DockerNetworkDetailDialog.vue',
   'components/ssh/docker/DockerVolumeDetailDialog.vue',
