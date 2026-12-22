@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-SSH 智能运维终端，将连接管理、终端、SFTP、Docker、Git、实时监控、定时任务、SSH 隧道、运维审计与 AI Agent 集中在一个桌面工作区。AI 可沿同一套主机连接执行运维操作，并受审批与审计约束；内置 cKunBot 个人机器人，与运维 Agent 共用模型配置和记忆底座但彼此隔离。
+SSH 智能运维终端，将连接管理、终端、SFTP、Docker、Git、实时监控、定时任务、SSH 隧道、运维审计与 AI Agent 集中在一个桌面工作区。AI 可沿同一套主机连接执行运维操作，并受审批与审计约束；支持经同意流安装本地 MCP 插件扩展工具能力，同样受审批与审计约束；内置 cKunBot 个人机器人，与运维 Agent 共用模型配置和记忆底座但彼此隔离。
 
 **前端**：Electron + Vue 3 + TypeScript　**AI 后端**：Python FastAPI　**发布目标**：Windows x64
 
@@ -31,6 +31,7 @@ SSH 智能运维终端，将连接管理、终端、SFTP、Docker、Git、实时
 - **工具与远程执行**：内置运维、文件、检索、记忆、定时、Runbook 等工具，按风险分级启停；远程操作经 `/ws/bridge` 回到 Electron 主进程执行，断线 fail-closed。
 - **审批与审计**：审批卡按风险等级、目标主机与环境决定放行；授权按主机限域并支持 TTL；工具调用、审批与授权写入哈希审计链。
 - **记忆与技能**：SQLite FTS5 + 向量混合检索、主机画像、后台对账与衰减；支持技能自动匹配与专家配置包（只能收紧不能放宽）。
+- **MCP 插件**：设置 → 插件支持从本地安装 stdio MCP server，按「验证工具清单 → 确认启用 → 逐项只读确认」同意流生效；插件工具在本机执行，与远程 SSH 命令边界独立，每次调用仍走审批与审计，不提供「始终允许」。仓库 `local_plugins/ops_expert/` 提供只读运维诊断插件样例。
 - **cKunBot**：独立人格、表达风格、关系状态与长期记忆，支持本地会话与 QQ 等多渠道接入。
 - **知识库与图谱**：支持手动、上传、URL、历史会话四种入库来源；按 Markdown 结构切片，FTS / 向量 / 图谱三路召回并带溯源；知识图谱支持混合抽取、实体关系与星河（WebGL2）/ 平面 / 星图 / 径向树 / 同心圆五档视图，单页工作台内完成搜索、筛选、定位与检视。
 - **运维能力**：SFTP、Monaco 远程编辑（权限不足时可诊断并用 sudo 提权写入）、批量命令、监控与 GPU 面板、定时任务、运维剧本、SSH 隧道、Docker / K8s、Git 仓库与三仓同步、多主题外观与命令面板。
@@ -43,6 +44,8 @@ SSH 智能运维终端，将连接管理、终端、SFTP、Docker、Git、实时
 - **K8s 页**：远端主机需已安装 `kubectl` 且当前用户可读取 kubeconfig。列表按资源类型并行取数，当前页签优先加载、转圈只看当前页签；单条 kubectl 请求 12s、SSH exec 15s 超时。
 - **SFTP 远程编辑**：保存时若远端报权限不足，会弹出诊断面板，可选调整权限或用 sudo 输入密码写入；密码只作为当次 `sudo -S` 的标准输入传给远端，不落盘、不进入日志。
 - **知识图谱**：在「知识 / 图谱」页的同一工作台里切换星河（WebGL2）、星图、平面、径向树、同心圆五种投影，支持搜索、筛选、定位与实体检视；点笔记节点可查看信息并显式展开实体到图。
+- **MCP 插件**：「设置 → 插件 → 从本地安装」选择插件的 `server.py` 并配置本机 Python 解释器（需安装 `mcp>=2.0,<3.0`）；按页面提示依次验证工具清单、确认启用、逐项确认只读后再打开启用开关。
+- **快捷键与命令面板**：`Ctrl+Shift+P` 打开命令面板，`Ctrl+Shift+B` 回首页任务台，`Ctrl+Shift+W` 关闭当前终端会话；`Ctrl+Tab` 按住 Ctrl 连点切换最近终端会话，`Ctrl+1..9` 直选终端会话；`Ctrl+Shift+1..9 / 0` 依次切换远程管理、SFTP、监控、定时、隧道、Docker、Git、轨迹、Bot、K8s，`Ctrl+Shift+K` 知识库、`Ctrl+Shift+G` 知识图谱、`Ctrl+,` 设置。
 - **启动体验**：窗口在真实界面就绪后才显示（无临时启动页）；dev 冷启动期间可能短暂看不到窗口，属预期行为，可查看 `main.log` 确认进度。
 
 ## 技术栈
@@ -102,7 +105,9 @@ cKunAgentSSH/
 ├── gateway/               # TLS 接入网关（单文件、零依赖、独立部署）
 ├── scripts/               # dev / package / clean / ci-check 等脚本
 ├── resources/             # 应用与托盘图标
-├── docs/                  # 设计与历史方案文档，不进发行包
+├── local_plugins/         # 本地 MCP 插件样例（ops_expert 只读运维诊断）
+├── .github/workflows/     # CI 流水线（与 scripts/ci-check.sh 同一检查集）
+├── docs/                  # 历史结构方案等文档，不进发行包
 ├── designs/               # 本地 UI 概念稿（已忽略）
 └── runtime/               # 内嵌 Python 运行时（本地制备，已忽略）
 ```
@@ -119,7 +124,7 @@ python -m pip install -r backend/requirements.txt
 npm run dev
 ```
 
-- Windows 上若 `python` 指向应用商店存根，可用虚拟环境并设置 `CKUN_PYTHON` 指向真实解释器（如 `backend/.venv/Scripts/python.exe`）；项目的 Python 脚本均按此变量优先选解释器。
+- Windows 上若 `python` 指向应用商店存根，可用虚拟环境并设置 `CKUN_PYTHON` 指向真实解释器（如 `backend/.venv/Scripts/python.exe`）；`scripts/py.mjs` 驱动的命令（`test:backend`、`lint:backend`、`warm:bytecode` 等）按此变量优先选解释器，而 `npm run dev:backend` 直接调用 `python`，需在虚拟环境中运行或确保真实解释器在 PATH。
 - dev 渲染层固定监听 `http://127.0.0.1:5555/`（`VITE_HOST=0.0.0.0` 可局域网访问，对应 `npm run dev:web`）。
 - 后端默认由应用自动拉起；单独调试可执行 `npm run dev:backend`，默认监听 `0.0.0.0:7777`。
 
@@ -148,9 +153,9 @@ VLLM_API_KEY=EMPTY
 | `npm run build` | 构建生产版本（主进程 + 渲染层；只改主进程时也要跑完整构建才能刷新渲染层） |
 | `npm run typecheck` | 前端类型检查 |
 | `npm test` | 前端单测（vitest，经 `scripts/run-vitest.mjs`） |
-| `npm run test:backend` | 后端单测（pytest） |
-| `npm run lint:backend` | 后端 lint 闸门（ruff `F,E9`） |
-| `npm run ci` | 本地完整门禁，与 CI 检查项一致 |
+| `npm run test:backend` | 后端单测（pytest，经 `scripts/py.mjs`） |
+| `npm run lint:backend` | 后端 lint 闸门（ruff `F,E9`，经 `scripts/py.mjs`） |
+| `npm run ci` | 本地完整门禁（后端测试/lint、前端类型/单测/any/行数、构建与网关自检），与 CI 检查项一致 |
 | `npm run start:prod` | 以生产构建启动应用 |
 | `npm run preview` | 预览构建结果 |
 | `npm run warm:bytecode` | 预热 Python 字节码缓存 |
