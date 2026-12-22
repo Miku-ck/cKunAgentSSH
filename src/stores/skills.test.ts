@@ -84,3 +84,25 @@ describe('loadRemoteSkills — 首页菜单的权威清单', () => {
     errSpy.mockRestore()
   })
 })
+
+describe('loadBuiltinSkills — 空目录不上报后端', () => {
+  it('~/.agents/skills 为空时不调用 syncBuiltinSkills，避免启动期假告警', async () => {
+    const syncBuiltinSkills = vi.fn().mockResolvedValue({ upserted: 0, orphans_removed: 0, total: 0 })
+    const listSkills = vi.fn().mockResolvedValue([])
+    g.window = {
+      electronAPI: {
+        fsGetHomePath: vi.fn().mockResolvedValue('C:/Users/tester'),
+        fsPathJoin: vi.fn(async (...parts: string[]) => parts.join('/')),
+        fsReadDir: vi.fn().mockResolvedValue([]),
+        syncBuiltinSkills,
+        listSkills,
+      },
+    }
+
+    const store = useSkillStore()
+    await store.loadBuiltinSkills()
+
+    expect(syncBuiltinSkills).not.toHaveBeenCalled()
+    expect(listSkills).toHaveBeenCalledWith('ssh')
+  })
+})

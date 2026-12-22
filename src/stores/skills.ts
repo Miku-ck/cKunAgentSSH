@@ -202,8 +202,10 @@ export const useSkillStore = defineStore('skills', () => {
       }
 
       builtinSkills.value = loaded
-      // 同步内置技能到后端数据库，让 Agent 模式的 SkillRein 也能匹配到它们
-      await syncBuiltinToBackend(loaded)
+      // 同步内置技能到后端数据库，让 Agent 模式的 SkillRein 也能匹配到它们。
+      // 空扫描不上报：后端对空列表只落一句 warning 并原样返回（防误删孤儿），
+      // 每次新机器/空目录启动都刷一条「收到空列表」既无同步效果又制造假告警。
+      if (loaded.length > 0) await syncBuiltinToBackend(loaded)
     } catch (e) {
       logError('skills', '扫描内置技能失败:', e)
     } finally {
@@ -218,7 +220,7 @@ export const useSkillStore = defineStore('skills', () => {
     const api = (typeof window !== 'undefined' ? (window as Window).electronAPI : undefined) as
       | ElectronAPI
       | undefined
-    if (!api?.syncBuiltinSkills) return
+    if (!api?.syncBuiltinSkills || loaded.length === 0) return
     try {
       const payload = loaded.map(s => ({
         name: s.name,
