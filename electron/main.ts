@@ -11,6 +11,7 @@ import { execFile, spawn } from 'child_process'
 import { BackendManager } from './managers/backend-manager'
 import { PtyManager, clampPtyDimension } from './managers/pty-manager'
 import { loadSsh2, SSHManager, type SSHConnectionConfig } from './managers/ssh-manager'
+import { sudoWriteRemoteFile } from './managers/ssh-sudo-write'
 import { SSHError, toIpcTransport, type SSHErrorTransport } from './utils/ssh-error'
 import { SSHStore, type SSHConnectionRecord, type LegacyConnection } from './stores/ssh-store'
 import { TunnelStore, type TunnelRule } from './stores/tunnel-store'
@@ -168,32 +169,11 @@ function isSSHError(e: unknown): e is SSHError {
 let pendingConsume = false
 
 // ─── 启动加载加固 ───────────
-// 窗口 show:false 等 ready-to-show；dev 冷启动下探活 + Vite transform 可达 15s+，
-// 曾让用户面对无窗/深色空窗。三层加固（2026-11-18 调整为先亮窗）：
-//   1) dev 先 loadURL(data:loading 页) 亮窗，探活移后台并行 —— 点开即有反馈；
-//   2) did-fail-load 指数退避自动重载 —— 首连超时/抖动自愈，错误页不再被当终态；
-//   3) 6s 兜底 show —— loading 页万一也加载失败，极端挂起时强制亮窗。
-// 生产走 loadFile 不涉网络，只吃到 3) 的兜底。
+// 窗口 show:false，只在真实界面 ready-to-show 时亮出；启动期间既不留空窗，
+// 也不再先亮一页 data: 深色 loading（2026-12-22 用户口径：不要启动黑屏）。
+// dev 探活仍在后台并行、不阻塞 whenReady 主链；did-fail-load 指数退避自动重载
+// 保留为「首连超时/抖动自愈」。生产走 loadFile，不涉网络。
 const DEV_LOAD_MAX_RETRIES = 5
-/** 兜底亮窗时限。
- *
- * 2026-11-14 A/B：曾假设 show:false 让 Chromium 节流首屏、6s 兜底是固定自设
- * 成本，一度把默认值收紧到 300ms。实测证伪 —— 300ms 那轮 did-finish-load
- * 22.9s，同条件 6000ms 对照 11.0s，更早两次稳定热态是 8.1s / 8.0s。
- * 「show 后 0.1~0.2s 就 [vite] connecting」只是两次巧合：6000 对照那轮
- * show→connecting 是 3.9s，300ms 那轮是 20.6s。真正的波动在 Vite dev server
- * 侧首个模块请求的排队，与窗口 show 时机没有因果关系。
- *
- * 故保留原值 6000（不改 UX）。CKUN_FALLBACK_SHOW_MS 仅作为后续实验开关，
- * 不再据此宣称提速。原设计理由：热态首启实测 3.6s 出窗，6s 留足余量不误触；
- * 冷态/被拦情形（实测出现过 17.9s）则 6s 先亮窗，不让人对着无窗状态干等。
- */
-const _fallbackShowOverride = Number(process.env.CKUN_FALLBACK_SHOW_MS)
-const FALLBACK_SHOW_MS =
-  Number.isFinite(_fallbackShowOverride) && _fallbackShowOverride >= 0
-    ? _fallbackShowOverride
-    : 6000
-
 /** 主进程侧探活 dev server：单次 1.5s 超时、200ms 间隔轮询，总预算 timeoutMs。 */
 async function waitForDevUrl(url: string, timeoutMs = 15000): Promise<boolean> {
   const t0 = Date.now()
@@ -210,29 +190,6 @@ async function waitForDevUrl(url: string, timeoutMs = 15000): Promise<boolean> {
     await new Promise((r) => setTimeout(r, 200))
   }
   return false
-}
-
-/** dev 冷启动的即时 loading 页（data: URL，零磁盘 IO、零网络）。
- *
- * 背景：探活 dev server 在冷盘/杀软扫描下实测可达 15s，此前窗口 show:false 干等，
- * 6s 兜底也只是露出深色空窗 —— 用户以为点开没反应。这里先用 data: URL 把窗口
- * 亮出来并显示"正在启动"，探活移到后台并行；探活完成再 loadURL 到真界面。
- * data: URL 不触发 will-navigate 守卫（那只对用户/页面导航生效），也不过 CSP 的
- * onHeadersReceived（data: 无响应头），故内联样式安全。
- */
-export function devLoadingUrl(): string {
-  const html = [
-    '<!doctype html><html><head><meta charset="utf-8">',
-    '<style>html,body{margin:0;height:100%;background:#0d1117;color:#8b949e;',
-    'font-family:system-ui,-apple-system,"Segoe UI",sans-serif;',
-    'display:flex;align-items:center;justify-content:center}@media (prefers-reduced-motion: reduce){.spin{animation:none}}.spin{width:22px;height:22px;margin:0 auto 16px;border-radius:50%;border:2px solid #30363d;border-top-color:#58a6ff;animation:sp .9s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}',
-    '.t{font-size:16px;color:#c9d1d9;margin-bottom:10px}',
-    '.s{font-size:13px}</style></head><body><div style="text-align:center"><div class="spin" aria-hidden="true"></div>',
-    '<div class="t">正在启动 cKunAgent…</div>',
-    '<div class="s">首次启动需准备运行环境，请稍候</div>',
-    '</div></body></html>',
-  ].join('')
-  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`
 }
 
 /** 背景图存放目录：userData/backgrounds。背景图的保存/清理/加载/删除逻辑已迁往
@@ -283,17 +240,9 @@ function createWindow(): void {
   sshManager?.setWindow(mainWindow)
   tunnelManager?.setWindow(mainWindow)
 
-  // 兜底 show：ready-to-show 万一不来（渲染层挂起/加载卡死），先把窗口亮出来。
-  // 正常路径 ready-to-show 远早于 6s，定时器到点前就会被清掉，正常启动零影响。
-  const fallbackShowTimer = setTimeout(() => {
-    if (mainWindow && !mainWindow.isVisible()) {
-      logWarn('startup', `ready-to-show ${FALLBACK_SHOW_MS}ms 未到，兜底显示窗口（加载仍未完成）`)
-      mainWindow.show()
-    }
-  }, FALLBACK_SHOW_MS)
-
+  // 只有真实首帧 ready-to-show 才亮窗。刻意不设兜底 show：那会在渲染挂起时
+  // 把未完成的深色空窗推到用户面前，正是这次要去掉的启动黑屏。
   mainWindow.on('ready-to-show', () => {
-    clearTimeout(fallbackShowTimer)
     perfMark('window ready-to-show')
     mainWindow?.show()
     // 首屏已出：更新链路的同步读盘与残留清理放这里，不再与首屏抢主线程。
@@ -386,14 +335,8 @@ function createWindow(): void {
 
   if (isDev && process.env['ELECTRON_RENDERER_URL']) {
     const devUrl = process.env['ELECTRON_RENDERER_URL']
-    // 启动体验优化：先亮 loading 页（data: URL，零 IO），窗口立即显示"正在启动"；
-    // dev server 探活移到后台并行，不再把 15s 冷启动全挡在显示之前。探活完成后
-    // 再 loadURL 到真界面 —— 探活"防抢跑"的语义未变，只是不再让用户干等。
-    // 注：ready-to-show 会由 loading 页触发（clear 兜底定时器 + show + consumePending），
-    // 真界面 loadURL 时窗口已可见，不会再触发一次，行为与旧版一致。
-    void mainWindow.loadURL(devLoadingUrl()).catch((e) => {
-      logWarn('startup', `loading 页加载失败（不影响后续探活）：${e instanceof Error ? e.message : String(e)}`)
-    })
+    // 不再先亮 data: 加载页：窗口保持隐藏，真实界面 ready-to-show 才 show，
+    // 启动期间用户看不到任何空窗/深色 loading。探活仍在后台并行，不阻塞主链。
     void (async () => {
       const ready = await waitForDevUrl(devUrl)
       if (!ready) logWarn('startup', `dev server 15s 未探活成功，仍尝试加载：${devUrl}`)
@@ -1464,6 +1407,10 @@ function setupSftpIPC(): void {
   })
   handleTrusted('sftp:writeFile', (_event, sshSessionId: string, remotePath: string, content: string) => {
     return sshManager!.sftpWriteFile(sshSessionId, remotePath, content)
+  })
+  // SFTP 权限不足时借 sudo 提权写回（临时文件 + tee，逻辑在 managers/ssh-sudo-write.ts）
+  handleTrusted('sftp:sudoWriteFile', (_event, sshSessionId: string, remotePath: string, content: string, password: string) => {
+    return sudoWriteRemoteFile(sshManager!, sshSessionId, remotePath, content, password)
   })
   // 远程 ZIP 打包：通过 SSH exec 执行 zip/python 命令
   handleTrusted('sftp:zipRemote', (_event, sshSessionId: string, sources: string[], remoteZipPath: string, cwd: string) => {

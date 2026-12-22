@@ -1,35 +1,33 @@
 /**
- * dev 冷启动「先亮窗、后台探活」契约守卫。
+ * dev 启动「不露空窗、不亮 loading 页」契约守卫。
  *
- * 背景：改动前 createWindow 里 `await waitForDevUrl()` 把冷盘 15s 探活全挡在
- * 窗口显示之前，ready-to-show 又要等 loadURL，用户点开图标后十几秒空窗。
- * 现在改为：先 loadURL(data:loading 页) 亮窗 → 后台并行探活 → 完成后 loadURL 真界面。
+ * 2026-12-22 用户口径：不要启动黑屏。窗口 show:false 保持隐藏，
+ * 只有真实界面 ready-to-show 才 show；data: 深色 loading 页与兜底 show 全删。
+ * 探活仍在 void 异步块后台并行，不阻塞 whenReady 主链。
  *
- * 本文件用源码文本断言钉住顺序（与 main-gpu-switches.test.ts 同族，不启动 Electron）：
- * 阻止未来有人把探活挪回阻塞位置、或删掉 loading 页导致空窗回归。
+ * 本文件用源码文本断言钉住形状（与 main-gpu-switches.test.ts 同族，不启动 Electron）：
+ * 阻止未来有人恢复 loading 页、或把兜底 show 加回来把未完成空窗推给用户。
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const mainSrc = readFileSync(new URL('./main.ts', import.meta.url), 'utf-8').replace(/\r\n/g, '\n')
 
-describe('dev 启动先亮 loading 窗、探活后台并行', () => {
-  it('导出 devLoadingUrl 且用 data: URL（零磁盘/网络 IO）', () => {
-    expect(mainSrc).toMatch(/export function devLoadingUrl\(\): string/)
-    const fnBody = mainSrc.slice(
-      mainSrc.indexOf('export function devLoadingUrl'),
-      mainSrc.indexOf('\n}', mainSrc.indexOf('export function devLoadingUrl')),
-    )
-    expect(fnBody).toContain('data:text/html')
-    expect(fnBody).toContain('正在启动')
+describe('dev 启动不亮临时页，真实首帧才显示窗口', () => {
+  it('data: loading 页与「正在启动」文案都已移除', () => {
+    expect(mainSrc).not.toContain('devLoadingUrl')
+    expect(mainSrc).not.toContain('data:text/html')
+    expect(mainSrc).not.toContain('正在启动 cKunAgent')
+    expect(mainSrc).not.toContain('首次启动需准备运行环境')
   })
 
-  it('loading 页 loadURL 出现在探活 await 之前（顺序即体验）', () => {
-    const iLoading = mainSrc.indexOf('loadURL(devLoadingUrl())')
-    const iProbe = mainSrc.indexOf('await waitForDevUrl(devUrl)')
-    expect(iLoading, '必须有 loading 页加载').toBeGreaterThan(-1)
-    expect(iProbe, '必须有探活').toBeGreaterThan(-1)
-    expect(iLoading, 'loading 页必须先于探活调用，否则空窗回归').toBeLessThan(iProbe)
+  it('窗口 show:false，且没有兜底 show 把未完成空窗亮出来', () => {
+    expect(mainSrc).toContain('show: false')
+    expect(mainSrc).not.toContain('FALLBACK_SHOW_MS')
+    expect(mainSrc).not.toContain('兜底显示窗口')
+    const ready = mainSrc.slice(mainSrc.indexOf("mainWindow.on('ready-to-show'"), mainSrc.indexOf('did-finish-load'))
+    expect(ready).toContain('mainWindow?.show()')
+    expect(ready).not.toContain('setTimeout')
   })
 
   it('探活在 void 异步块里（不阻塞 whenReady 主链）', () => {
