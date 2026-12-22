@@ -46,14 +46,18 @@ function compactDetail(text: string): string {
 
 /**
  * 失败分类：只把「明确是密码不对」的文案说成密码错，其余一律带服务端原文。
- * 服务端文案随语言/版本而变，这里按关键词归到三类可行动提示。
+ *
+ * 顺序要紧：sudo 在密码错误后还会按 passwd_tries 重试，重试时 stdin 已 EOF，
+ * 于是同一段 stderr 里既有「Sorry, try again. / incorrect password attempt」，
+ * 也有「no password was provided」。后者只是重试 artifact，不是根因 —— 所以
+ * 「明确拒绝」的判据必须先匹配，否则会把真正的密码拒绝误报成「没收到密码」。
  */
 function classifyFailure(detail: string): 'no-input' | 'wrong-password' | 'other' {
-  if (/no password was provided|a password is required|未提供密码|没有提供密码|未提供口令|需要密码|密码为空/i.test(detail)) {
-    return 'no-input'
-  }
   if (/incorrect password|try again|密码尝试|密码错误|密码不正确|密码验证失败|密码不匹配|认证失败|authentication failure|抱歉，请重试|senha|contraseña|mot de passe/i.test(detail)) {
     return 'wrong-password'
+  }
+  if (/no password was provided|a password is required|未提供密码|没有提供密码|未提供口令|需要密码|密码为空/i.test(detail)) {
+    return 'no-input'
   }
   return 'other'
 }
@@ -128,17 +132,21 @@ export async function sudoWriteRemoteFile(
     const detail = compactDetail(result.stderr || result.stdout)
     const kind = classifyFailure(detail)
     if (kind === 'wrong-password') {
-      // 密码确实被服务端拒绝：带上原文与当前会话用户，便于核对是不是连错了账号、
-      // 以及这是不是 sudo 密码（可能与登录密码不同）
+      // 密码确实被服务端拒绝：带上原文与当前账号，并点明 sudo 默认校验的是
+      // 当前账号密码（只有服务器配了 targetpw/rootpw 才校验 root 密码）
       const who = await sessionUsername(host, sshSessionId)
-      const whoNote = who ? `；当前会话用户：${who}` : ''
-      throw new Error(`sudo 密码被服务端拒绝：${detail || '未知错误'}。请确认这是 sudo 密码（可能与登录密码不同）${whoNote}`)
+      const whoNote = who
+        ? `默认校验当前账号 ${who} 的密码，服务器配置 targetpw 时才用 root 密码`
+        : '请确认这是当前账号的 sudo 密码'
+      throw new Error(`sudo 密码被服务端拒绝：${detail || '未知错误'}。${whoNote}`)
     }
     if (kind === 'no-input') {
       // 「没收到密码」既可能是 stdin 没送到，也可能是服务端策略；跑一次只读自检区分
       const stdinOk = await stdinRoundTrip(host, sshSessionId)
+      const who = stdinOk ? await sessionUsername(host, sshSessionId) : null
+      const whoNote = who ? `；当前会话用户：${who}` : ''
       throw new Error(stdinOk
-        ? `sudo 没有采用这次输入的密码（服务端：${detail}）——密码通道正常，可能是账号被锁或 sudo 策略限制`
+        ? `sudo 没有采用这次输入的密码（服务端：${detail}）——密码通道正常，可能是账号被锁或 sudo 策略限制${whoNote}`
         : `当前会话的 exec 通道无法把密码送到远端（服务端：${detail}），可先在终端里验证 sudo 密码`)
     }
     throw new Error(`sudo 提权写入失败：${detail || '未知错误'}`)

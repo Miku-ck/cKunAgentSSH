@@ -94,7 +94,7 @@ describe('sudoWriteRemoteFile', () => {
     // 账号核对是只读命令，且失败路径不因它出错而变形
     expect(execs.find(e => e.command === 'id -un')).toBeTruthy()
     await expect(sudoWriteRemoteFile(host, 's1', '/etc/app.conf', 'x', 'bad'))
-      .rejects.toThrow(/当前会话用户：pulun/)
+      .rejects.toThrow(/默认校验当前账号 pulun 的密码/)
     expect(written).toHaveLength(2) // 暂存文件仍写出，随后被清理
   })
 
@@ -104,7 +104,7 @@ describe('sudoWriteRemoteFile', () => {
       whoamiStdout: '',
     })
     await expect(sudoWriteRemoteFile(host, 's1', '/etc/app.conf', 'x', 'bad'))
-      .rejects.toThrow(/密码被服务端拒绝：sudo: 1 incorrect password attempt。请确认这是 sudo 密码/)
+      .rejects.toThrow(/密码被服务端拒绝：sudo: 1 incorrect password attempt。请确认这是当前账号的 sudo 密码/)
   })
 
   it('sudo 说没收到密码时自检 stdin：通道正常则指向账号/策略', async () => {
@@ -134,7 +134,24 @@ describe('sudoWriteRemoteFile', () => {
       whoamiStdout: 'pulun\n',
     })
     await expect(sudoWriteRemoteFile(host, 's1', '/etc/app.conf', 'x', 'pw'))
-      .rejects.toThrow(/密码被服务端拒绝：sudo: 3 次密码尝试失败.*当前会话用户：pulun/)
+      .rejects.toThrow(/密码被服务端拒绝：sudo: 3 次密码尝试失败.*默认校验当前账号 pulun 的密码/)
+  })
+
+  // 复现线上截图：「Sorry, try again. + no password was provided + N incorrect
+  // password attempt」是同一次 sudo 的输出——首行是真实拒绝，第三行才是重试 artifact。
+  // 旧分类先匹配 no-input，会把真实原因误报成「密码没送到」，这里钉死优先级。
+  it('密码被拒 + 重试 artifact 同现时仍归为密码拒绝，且不做 stdin 自检', async () => {
+    const { host, execs } = makeHost({
+      runResult: {
+        stdout: '',
+        stderr: 'Sorry, try again.\nsudo: no password was provided\nsudo: 1 incorrect password attempt',
+        exitCode: 1,
+      },
+      whoamiStdout: 'pulun\n',
+    })
+    await expect(sudoWriteRemoteFile(host, 's1', '/etc/app.conf', 'x', 'pw'))
+      .rejects.toThrow(/密码被服务端拒绝.*默认校验当前账号 pulun 的密码/)
+    expect(execs.some(e => e.command.startsWith('read x;'))).toBe(false)
   })
 
   it('其他非零退出保留远端细节', async () => {

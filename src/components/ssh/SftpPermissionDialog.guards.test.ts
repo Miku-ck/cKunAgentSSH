@@ -18,7 +18,13 @@ describe('SftpPermissionDialog 诊断与动作', () => {
     expect(src).toContain('diagnosis')
     // root 属主与普通属主分开建议（这是普通用户最常见的两种格子）
     expect(src).toContain('st.uid === 0')
-    expect(src).toContain('你是目录属主但缺少写位')
+    expect(src).toContain('你是目录属主但缺写权限')
+  })
+
+  it('说明 sudo 校验的是当前账号密码还是 root 密码，并取到账号名', () => {
+    expect(src).toContain('id -un; id -u; id -g')
+    expect(src).toContain('targetpw')
+    expect(src).toContain('username')
   })
 
   it('chmod 入口有属主判据，不是常驻可点', () => {
