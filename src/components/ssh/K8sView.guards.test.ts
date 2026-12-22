@@ -154,7 +154,7 @@ describe('命名空间只做客户端收窄', () => {
     // loadAll 只关心主机与刷新代次：命名空间不是取数参数
     const load = sliceUntil(src, 'async function loadAll(', 'function refresh()')
     expect(load).not.toContain('nsFilter')
-    for (const rel of ['WORKLOADS_CMD', 'PODS_CMD', 'SERVICES_CMD']) expect(src).toContain(rel)
+    for (const rel of ['WORKLOAD_CMDS', 'PODS_CMD', 'SERVICE_CMDS']) expect(src).toContain(rel)
   })
   it('选项从已取回的行里归纳；换主机 / 选项消失时回落「全部」', () => {
     expect(src).toContain('watch(namespaces,')
@@ -268,6 +268,16 @@ describe('新增文件的 .vue 导入必须落到真实文件', () => {
       }
     })
   }
+})
+
+describe('首屏取数优先级', () => {
+  it('当前页签先拿 exec 槽位，转圈只认本页 pending，不被其他页签的慢命令连坐', () => {
+    const load = sliceUntil(src, 'async function loadAll(', 'function refresh()')
+    expect(load).toContain('ACTIVE_LISTS[tab.value]')
+    expect(load).toContain('TABS.map(t => ACTIVE_LISTS[t.key])')
+    expect(src).toContain('v-else-if="activePending && !currentRows.length"')
+    expect(src).toContain('const activePending = computed(() => ACTIVE_LISTS[tab.value].pending.value)')
+  })
 })
 
 describe('截断与错误带的分工', () => {

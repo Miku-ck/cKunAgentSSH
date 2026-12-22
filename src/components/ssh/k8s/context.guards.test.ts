@@ -43,18 +43,30 @@ describe('换宿主的失效语义', () => {
 
 describe('取数只在新鲜时写回', () => {
   it('reload 的成功与失败两条路径都先验新鲜度', () => {
-    const body = sliceUntil(src, 'async function reload(): Promise<void> {', 'return { rows, error, reload }')
+    const body = sliceUntil(src, 'async function reload(): Promise<void> {', 'return { rows, error, pending, reload }')
     expect(body).toContain('const pin = pinList(spec.kind, id)')
     expect(body.match(/if \(!listFresh\(spec\.kind, pin\)\) return/g)).toHaveLength(2)
   })
   it('失败如实上浮，不清空成「这里没有资源」的假象', () => {
-    const body = sliceUntil(src, 'async function reload(): Promise<void> {', 'return { rows, error, reload }')
+    const body = sliceUntil(src, 'async function reload(): Promise<void> {', 'return { rows, error, pending, reload }')
     // 存的是整个 K8sError：页面要靠 code 分辨「整机供不了 kubectl」与「只有这一类读不到」
     expect(body).toContain('error.value = toK8sError(e)')
   })
   it('命令在发起时才取：事件页的「含 Normal」改的是取数范围，构造时定死会读成上一轮', () => {
-    const body = sliceUntil(src, 'async function reload(): Promise<void> {', 'return { rows, error, reload }')
-    expect(body).toContain('spec.cmd()')
+    const body = sliceUntil(src, 'async function reload(): Promise<void> {', 'return { rows, error, pending, reload }')
+    expect(body).toContain('spec.cmds()')
+  })
+  it('多 kind 列表并行取，不让五条命令顺序叠加耗光单条 15s 预算', () => {
+    const body = sliceUntil(src, 'async function reload(): Promise<void> {', 'return { rows, error, pending, reload }')
+    expect(body).toContain('Promise.all(')
+    expect(body).toContain('raws.flatMap(')
+    expect(body).not.toContain('for (const cmd of')
+  })
+  it('每类各有 pending，且只由本轮关灯：别的页签慢不能让当前页一直转圈', () => {
+    const body = sliceUntil(src, 'function createList<T>(', 'return { rows, error, pending, reload }')
+    expect(body).toContain('const pending = ref(false)')
+    expect(body).toContain('pending.value = true')
+    expect(body).toContain('if (listFresh(spec.kind, pin)) pending.value = false')
   })
 })
 
@@ -69,6 +81,13 @@ describe('变更动作的下发口径', () => {
     const body = sliceUntil(src, 'async function k8sExec(', 'function actionExec')
     expect(body).toContain('auditOutcomeForDispatchError')
     expect(body).toContain('auditResultForExit')
+  })
+  it('限流在超时闸门外面：排队等 exec 通道的时间不能被 15s 计时器吃掉', () => {
+    const body = sliceUntil(src, 'async function k8sExec(', 'function actionExec')
+    expect(src).toContain('createExecLimiter(')
+    expect(body).toContain('limitExec(() => withExecDeadline(')
+    // 反过来（闸门包限流）会让所有并发调用一进队列就开始倒计时，正是这次超时的形状
+    expect(body).not.toContain('withExecDeadline(limitExec(')
   })
   it('kubectl 非零退出仍记 executed，错误码附在 result 里供检索', () => {
     const body = sliceUntil(src, 'async function k8sExec(', 'function actionExec')

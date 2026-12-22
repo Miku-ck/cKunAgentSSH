@@ -9,16 +9,23 @@
  * 状态列要跟 `kubectl get pods` 同口径（init 容器计数、waiting.reason 决定显示
  * CrashLoopBackOff 而不是 Pending）—— 这两件都需要数组谓词，模板表达式做不到。
  * 代价是响应体比 TSV 大得多，会真撞上单次 1M 字符上限，所以两条兜法：
- *   1. 默认落在一个具体 namespace（不是 -A），按 ns 把体积切开；
+ *   1. 多 kind 列表拆成每类一条命令并行取，单条响应更小；
  *   2. 解析前先 requireParsableJson —— 截断的 JSON 是「不可解析的东西」，必须报成
  *      「输出被截断，请缩小范围」，绝不能静默变成空列表（那读起来像「这个集群没有
  *      Pod」，是运维场景里最危险的误导）。
  *
- * 每条取数带 --request-timeout=12s，比渲染层 15s 的取数预算短：让 kubectl 自己超时
- * 退出、留下一句能读的 stderr，好过 ssh exec 超时后 exitCode 为 null（什么都不知道）。
+ * 每条命令带 --request-timeout=12s，比渲染层单条 15s 的 SSH 预算短：让 kubectl 自己
+ * 超时退出、留下一句能读的 stderr，好过 ssh exec 超时后 exitCode 为 null（什么都不知道）。
+ * 多 kind 刻意不合并：15s 是每条命令的预算，不是五次请求的共享预算；一条
+ * `kubectl get deploy,sts,ds,job,cj` 最坏会花 5×12s，先撞上 15s 闸门，用户只看到
+ * 一句没有 stderr 的 EXEC_TIMEOUT。拆开后由底座限流并行取：既不让五段顺序相加，
+ * 也不让排队等 exec 通道的时间被主进程的 15s 定时器一起算走。
  */
 
-import { extractSSHError } from '@/types/ssh-error-types'
+import { unwrapIpcErrorEnvelope } from '@/api/base'
+import {
+  extractSSHError, isRetryable, isSSHErrorCode, toFriendlySshMessage,
+} from '@/types/ssh-error-types'
 // 解析/格式化域 2026-12-02 拆往 k8s-types-core.ts（行类型契约）与
 // k8s-parse-core.ts（解析底座 + 各资源解析），本模块保留命令构造、校验与
 // 错误归类。export * 双通道 re-export 保持消费方导入路径不变；方向单向：
@@ -70,8 +77,8 @@ export function validateReplicas(input: string | number): string | null {
 export const REQ_TIMEOUT_SEC = 12
 const REQ = `--request-timeout=${REQ_TIMEOUT_SEC}s`
 
-/** 合并一次调用取五类负载；集群缺某类时整条失败，由 K8S_MISSING_KIND 说明 */
-const WORKLOAD_KINDS = ['deployments', 'statefulsets', 'daemonsets', 'jobs', 'cronjobs']
+/** 五类负载各自一条命令、并行取；缺某类时该条失败仍由 K8S_MISSING_KIND 说明 */
+export const WORKLOAD_KINDS = ['deployments', 'statefulsets', 'daemonsets', 'jobs', 'cronjobs'] as const
 
 /**
  * 列表一律 -A：命名空间选择器只是对已取回行的客户端收窄，不构成第二种取数范围。
@@ -94,9 +101,13 @@ export const ENV_PROBE_CMD = [
 export const NODES_CMD = `kubectl get nodes ${REQ} -o json`
 /** top 是人读表格：列数随版本变（3 或 5），--no-headers 后按空白拆比 -o json 稳 */
 export const TOP_NODES_CMD = `kubectl top nodes --no-headers ${REQ}`
-export const WORKLOADS_CMD = `kubectl get ${WORKLOAD_KINDS.join(',')} ${REQ} -o json -A`
+/**
+ * 多 kind 列表按类拆开：一条 SSH exec 只有 15s，而一个 --request-timeout=12s 的
+ * kubectl 可能刚好用满它。合并成 `get a,b,c` 会把预算乘到 5 倍，超时后连 stderr 都拿不到。
+ */
+export const WORKLOAD_CMDS: string[] = WORKLOAD_KINDS.map(k => `kubectl get ${k} ${REQ} -o json -A`)
 export const PODS_CMD = `kubectl get pods ${REQ} -o json -A`
-export const SERVICES_CMD = `kubectl get services,ingresses ${REQ} -o json -A`
+export const SERVICE_CMDS: string[] = ['services', 'ingresses'].map(k => `kubectl get ${k} ${REQ} -o json -A`)
 
 /**
  * 事件默认只取 Warning：Normal 里绝大多数是调度器与拉镜像的成功心跳，全命名空间下
@@ -319,13 +330,27 @@ export function k8sErrorFromResult(stderr: string, exitCode: number | null, merg
   return null
 }
 
+/**
+ * Electron 把主进程 Error 的 name 折进 message 时，`SSHError:EXEC_TIMEOUT` 会留在
+ * `Error invoking remote method 'ssh:exec': SSHError:EXEC_TIMEOUT: …` 里，而
+ * extractSSHError 的两条腿（__sshError / e.name）同时失效 —— 页面就只能把整条 IPC
+ * 信封原文端到用户面前，EXEC_TIMEOUT 也不再算整机级错误。这里按消息兜底认回 code，
+ * 文案仍取共享错误码表，不自己拼中文。
+ */
+const IPC_SSH_ERROR_IN_MESSAGE = /SSHError:([A-Z_]+):\s*([^\n]*)/
+
 /** 传输层抛错（会话缺失 / 超时等）→ K8sError，与 describeThrownDockerError 同构 */
 export function describeThrownK8sError(err: unknown): K8sError {
   const t = extractSSHError(err)
   if (t) {
     return { code: t.code, message: t.message || 'SSH 通道错误', hint: t.detail, retryable: t.retryable }
   }
-  const msg = err instanceof Error ? err.message : String(err)
+  const msg = unwrapIpcErrorEnvelope(err instanceof Error ? err.message : String(err ?? ''))
+  const m = IPC_SSH_ERROR_IN_MESSAGE.exec(msg)
+  if (m && isSSHErrorCode(m[1])) {
+    const text = m[2].trim() || toFriendlySshMessage(m[1])
+    return { code: m[1], message: text, hint: '', retryable: isRetryable(m[1]) }
+  }
   return { code: 'EXEC_THROWN', message: msg || '命令执行失败', retryable: true }
 }
 
@@ -439,6 +464,30 @@ export function withExecDeadline<T>(p: Promise<T>, timeoutSec: number): Promise<
       (e) => { clearTimeout(timer); reject(e) },
     )
   })
+}
+
+/**
+ * 同一 SSH 连接上的 exec 通道是有限资源（sshd 的 MaxSessions），而且主进程的 15s
+ * 定时器从「发起调用」就开始算：排队等通道的那几秒会白吃预算。K8s 一次刷新最多
+ * 发出十条命令，必须自己限流 —— 让排在后面的命令真正拿到通道时才起跑，而不是
+ * 一进队列就开始倒计时。
+ */
+export function createExecLimiter(max: number) {
+  const limit = Math.max(1, Math.floor(max))
+  let active = 0
+  const waiters: Array<() => void> = []
+  return async function run<T>(fn: () => Promise<T>): Promise<T> {
+    while (active >= limit) {
+      await new Promise<void>(resolve => { waiters.push(resolve) })
+    }
+    active++
+    try {
+      return await fn()
+    } finally {
+      active--
+      waiters.shift()?.()
+    }
+  }
 }
 
 /** 任何抛出的东西 → K8sError（requireParsableJson 抛的是纯对象，不是 Error） */

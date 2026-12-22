@@ -3,24 +3,37 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import {
-  NODES_CMD, WORKLOADS_CMD, PODS_CMD, SERVICES_CMD, EVENTS_CMD, EVENTS_CMD_WITH_NORMAL,
+  NODES_CMD, WORKLOAD_CMDS, WORKLOAD_KINDS, PODS_CMD, SERVICE_CMDS, EVENTS_CMD, EVENTS_CMD_WITH_NORMAL,
   TOP_NODES_CMD, getOneCmd, getOneYamlCmd, objectEventsCmd, logsCmd,
   rolloutRestartCmd, scaleCmd, deletePodCmd, deleteJobCmd, SCALABLE_KINDS,
   validateObjectName, validateReplicas, assertConcreteNs, shortKind,
   type K8sError,
   k8sErrorFromResult, describeThrownK8sError, k8sErrText, isHostLevelError, isNotDetectedError, isNotDetectedState,
-  hostErrorCopy, parseEnvProbe, envProbeNote, withExecDeadline,
+  hostErrorCopy, parseEnvProbe, envProbeNote, withExecDeadline, createExecLimiter,
 } from './k8s-core'
 
-describe('列表命令：一律 -A', () => {
-  it('四条列表命令都带 -A，没有 ns 选择器就没有第二种取数范围', () => {
-    for (const cmd of [WORKLOADS_CMD, PODS_CMD, SERVICES_CMD, EVENTS_CMD]) {
+describe('列表命令：一律 -A，多 kind 按类拆开', () => {
+  it('所有列表命令都带 -A，没有 ns 选择器就没有第二种取数范围', () => {
+    for (const cmd of [...WORKLOAD_CMDS, PODS_CMD, ...SERVICE_CMDS, EVENTS_CMD]) {
       expect(cmd, cmd).toContain(' -A')
       expect(cmd, cmd).not.toContain(' -n ')
     }
   })
+  it('负载与服务拆成单 kind 命令，不让 5×12s 的顺序请求撞上 15s SSH 预算', () => {
+    expect(WORKLOAD_CMDS).toHaveLength(WORKLOAD_KINDS.length)
+    expect(SERVICE_CMDS).toHaveLength(2)
+    for (const [i, cmd] of WORKLOAD_CMDS.entries()) {
+      expect(cmd).toBe(`kubectl get ${WORKLOAD_KINDS[i]} --request-timeout=12s -o json -A`)
+    }
+    for (const [i, kind] of ['services', 'ingresses'].entries()) {
+      expect(SERVICE_CMDS[i]).toBe(`kubectl get ${kind} --request-timeout=12s -o json -A`)
+    }
+    // 任何一条命令里都不能再出现逗号拼接的多 kind 列表
+    expect(WORKLOAD_CMDS.join(' ')).not.toMatch(/get\s+\w+,/)
+    expect(SERVICE_CMDS.join(' ')).not.toMatch(/get\s+\w+,/)
+  })
   it('每条取数都带 --request-timeout，比渲染层 15s 预算短', () => {
-    for (const cmd of [PODS_CMD, WORKLOADS_CMD, SERVICES_CMD, EVENTS_CMD, NODES_CMD]) {
+    for (const cmd of [...WORKLOAD_CMDS, PODS_CMD, ...SERVICE_CMDS, EVENTS_CMD, NODES_CMD]) {
       expect(cmd).toContain('--request-timeout=12s')
     }
   })
@@ -335,6 +348,25 @@ describe('describeThrownK8sError / k8sErrText', () => {
     expect(e.code).toBe('EXEC_THROWN')
     expect(e.message).toBe('channel closed')
   })
+  it('Electron 把 name 折进 IPC 信封时仍从 message 认回 SSHError code', () => {
+    // 截图里那条：`Error invoking remote method 'ssh:exec': SSHError:EXEC_TIMEOUT: …`
+    // __sshError 与 e.name 两条腿都丢了，不能再把整个信封端给用户。
+    const e = describeThrownK8sError(new Error(
+      "Error invoking remote method 'ssh:exec': SSHError:EXEC_TIMEOUT: 命令执行超时（15秒），可增大命令超时时间",
+    ))
+    expect(e.code).toBe('EXEC_TIMEOUT')
+    expect(e.message).toBe('命令执行超时（15秒），可增大命令超时时间')
+    expect(e.retryable).toBe(true)
+    expect(e.message).not.toContain('Error invoking remote method')
+    expect(isHostLevelError(e.code)).toBe(true)
+  })
+  it('信封里是不认识的 code 时不硬认，按普通错误保留原文', () => {
+    const e = describeThrownK8sError(new Error(
+      "Error invoking remote method 'ssh:exec': SSHError:NOT_A_CODE: boom",
+    ))
+    expect(e.code).toBe('EXEC_THROWN')
+    expect(e.message).toContain('SSHError:NOT_A_CODE')
+  })
   it('取数抛出的 K8sError 直接给文本，不落成 [object Object]', () => {
     const err = { code: 'K8S_FORBIDDEN', message: '当前身份无权读取该类资源', retryable: false }
     expect(k8sErrText(err)).toBe('当前身份无权读取该类资源')
@@ -371,5 +403,31 @@ describe('withExecDeadline：IPC 回包丢了也不能永远转圈', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('createExecLimiter：同一 SSH 连接上的 exec 不许一起挤', () => {
+  it('最多 max 条在途；排队的命令拿到槽位才起跑（计时器才起跑）', async () => {
+    const run = createExecLimiter(2)
+    let started = 0
+    const gates: Array<() => void> = []
+    const task = (): Promise<string> => run(async () => {
+      started++
+      return new Promise<string>(resolve => { gates.push(() => resolve('ok')) })
+    })
+    const ps = [task(), task(), task()]
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    expect(started).toBe(2)
+    gates[0]()
+    await ps[0]
+    await Promise.resolve(); await Promise.resolve()
+    expect(started).toBe(3)
+    gates[1](); gates[2]()
+    expect(await Promise.all(ps)).toEqual(['ok', 'ok', 'ok'])
+  })
+  it('失败也归还槽位，后续任务不会被永久堵在队列里', async () => {
+    const run = createExecLimiter(1)
+    await expect(run(() => Promise.reject(new Error('boom')))).rejects.toThrow('boom')
+    await expect(run(() => Promise.resolve('next'))).resolves.toBe('next')
   })
 })

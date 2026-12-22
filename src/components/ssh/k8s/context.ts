@@ -24,6 +24,7 @@ import {
 import {
   CONTEXT_CMD,
   ENV_PROBE_CMD,
+  createExecLimiter,
   describeThrownK8sError,
   k8sErrorFromResult,
   parseEnvProbe,
@@ -48,9 +49,12 @@ export type TabKey = (typeof TABS)[number]['key']
 export type ListKind = TabKey
 export const LIST_KINDS: ListKind[] = TABS.map(t => t.key)
 
-// 与 Docker 页同一套预算：取数 15s、变更 60s。kubectl 侧的 --request-timeout=12s
+// 与 Docker 页同一套预算：每条取数命令 15s、变更 60s。kubectl 侧的 --request-timeout=12s
 // 比 15s 短，为的是让 kubectl 自己先超时（留下可读的 stderr），而不是让 ssh exec
-// 超时（exitCode 为 null，什么都不知道）。
+// 超时（exitCode 为 null，什么都不知道）。多 kind 列表按类拆开取：合并成一条
+// `get a,b,c` 会让五种请求顺序叠加，最先撞上的就是它。但拆开后并发会涨到十条，
+// 所以 k8sExec 外面再挂一道限流（见 limitExec）——否则排队等 exec 通道的时间
+// 会被主进程的 15s 定时器一起算进去，最后几条还没开跑就超时。
 export const READ_TIMEOUT_SEC = 15
 export const ACTION_TIMEOUT_SEC = 60
 
@@ -65,6 +69,8 @@ export interface K8sList<T> {
    * （页顶说一次）还是「只有这一类读不到」（列表自己说）。
    */
   error: Ref<K8sError | undefined>
+  /** 本类自己的取数在途：页壳的转圈只认它，不被其他页签的慢命令连坐 */
+  pending: Ref<boolean>
   reload: () => Promise<void>
 }
 
@@ -72,8 +78,11 @@ export type K8sAuditTarget = { targetId: string; environment: 'test' | 'prod' }
 
 interface ListSpec<T> {
   kind: ListKind
-  /** 命令随界面状态变（事件页的「含 Normal」）：在发起时取，不在构造时取 */
-  cmd: () => string
+  /**
+   * 命令随界面状态变（事件页的「含 Normal」）：在发起时取，不在构造时取。
+   * 一条列表可以有多条命令（多 kind 按类拆开），并行执行、结果按序合并。
+   */
+  cmds: () => string[]
   parse: (raw: string) => T[]
   /** 状态栏「已同步」后缀里点明实际取数的命令 */
   label: string
@@ -115,6 +124,12 @@ export function provideK8sHost(): K8sHost {
   const showNormalEvents = ref(false)
   const contextName = ref('')
   const envProbe = ref<K8sEnvProbe | null>(null)
+
+  // 一次刷新会发出最多十条 kubectl（负载 5 + 服务 2 + Pod/事件/节点各 1），但同一
+  // SSH 连接的 exec 通道有限，且主进程从「发起调用」就开始计 15s：排队等通道的
+  // 时间会白吃预算。限流到 3 条，后面的命令拿到通道后才起跑，避免最后几条在 15s
+  // 到点时还没真正开始执行（日志里两条 EXEC_TIMEOUT 只差 3ms，正是这个形状）。
+  const limitExec = createExecLimiter(3)
 
   // 同步时间按资源分槽：共用一个字段时，刷完节点再切到事件页仍显示「kubectl get
   // nodes · 12:00」，读起来像事件也是那一刻取的。状态栏只展示当前 tab 那一格。
@@ -184,7 +199,8 @@ export function provideK8sHost(): K8sHost {
     try {
       // 渲染层闸门：主进程超时兜的是命令，兜不住「IPC 回包丢失」——那时 await 永不结算，
       // 页面就永远转圈。多给 3 秒，正常路径轮不到它。
-      res = await withExecDeadline(api.sshExec(id, cmd, timeoutSec), timeoutSec)
+      // 关键：限流在闸门**外面**。排队时不能开始倒计时，否则等到通道时预算已被吃掉。
+      res = await limitExec(() => withExecDeadline(api.sshExec(id, cmd, timeoutSec), timeoutSec))
     } catch (err) {
       const kErr = describeThrownK8sError(err)
       if (auditCtx) {
@@ -222,12 +238,17 @@ export function provideK8sHost(): K8sHost {
   function createList<T>(spec: ListSpec<T>): K8sList<T> {
     const rows = ref<T[]>([]) as Ref<T[]>
     const error = ref<K8sError | undefined>(undefined)
+    const pending = ref(false)
     async function reload(): Promise<void> {
       const id = targetId.value
       if (!id) return
       const pin = pinList(spec.kind, id)
+      pending.value = true
       try {
-        const next = spec.parse(await k8sExec(spec.cmd(), id))
+        // 并行而不是 for 循环：多 kind 列表的总耗时取最慢的一条，而不是各条相加。
+        // 任一条失败即整类失败（与原先合并命令的语义一致），错误由那条命令如实上浮。
+        const raws = await Promise.all(spec.cmds().map(cmd => k8sExec(cmd, id)))
+        const next = raws.flatMap(raw => spec.parse(raw))
         if (!listFresh(spec.kind, pin)) return
         rows.value = next
         error.value = undefined
@@ -237,9 +258,12 @@ export function provideK8sHost(): K8sHost {
         if (!listFresh(spec.kind, pin)) return
         error.value = toK8sError(e)
         rows.value = []
+      } finally {
+        // 只由本轮关灯：中途切主机时更晚那轮已经亮着，旧的 finally 不能把它熄掉
+        if (listFresh(spec.kind, pin)) pending.value = false
       }
     }
-    return { rows, error, reload }
+    return { rows, error, pending, reload }
   }
 
   const host: K8sHost = {

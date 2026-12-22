@@ -61,7 +61,7 @@
         </div>
         <button v-if="hostError?.retryable" class="btn btn-sm" @click="refresh">重试</button>
       </div>
-      <div v-else-if="loading && !currentRows.length" class="load-band">
+      <div v-else-if="activePending && !currentRows.length" class="load-band">
         <svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/></svg>
         正在经 SSH 会话执行 {{ activeLabel }} …
       </div>
@@ -161,7 +161,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useToastStore } from '@/stores/toast'
 import { useConfirm } from '@/composables/useConfirm'
 import {
-  EVENTS_CMD, EVENTS_CMD_WITH_NORMAL, NODES_CMD, TOP_NODES_CMD, PODS_CMD, SERVICES_CMD, WORKLOADS_CMD,
+  EVENTS_CMD, EVENTS_CMD_WITH_NORMAL, NODES_CMD, TOP_NODES_CMD, PODS_CMD, SERVICE_CMDS, WORKLOAD_CMDS,
   ACTION_CONSEQUENCE,
   deleteJobCmd, deletePodCmd, rolloutRestartCmd, scaleCmd,
   isAbnormalPod, parseEvents, parseNodes, parsePods, parseServices,
@@ -211,7 +211,7 @@ onUnmounted(() => { loadGen++ })
 // ── 五个分段：一律 -A；命名空间是表里的一列，收窄靠搜索框与命名空间选择（纯客户端） ──
 const nodeList = host.createList<NodeRow>({
   kind: 'nodes',
-  cmd: () => NODES_CMD,
+  cmds: () => [NODES_CMD],
   parse: parseNodes,
   label: 'kubectl get nodes',
   // 实时用量是第二条腿（kubectl top，依赖 metrics-server）：只在节点列表刚写回过时合并，
@@ -219,16 +219,16 @@ const nodeList = host.createList<NodeRow>({
   after: (id, pin) => { void enrichNodeUsage(id, pin) },
 })
 const workloadList = host.createList<WorkloadRow>({
-  kind: 'workloads', cmd: () => WORKLOADS_CMD, parse: parseWorkloads, label: 'kubectl get deploy,sts,ds,job,cj',
+  kind: 'workloads', cmds: () => WORKLOAD_CMDS, parse: parseWorkloads, label: 'kubectl get deploy,sts,ds,job,cj',
 })
 const podList = host.createList<PodRow>({
-  kind: 'pods', cmd: () => PODS_CMD, parse: parsePods, label: 'kubectl get pods',
+  kind: 'pods', cmds: () => [PODS_CMD], parse: parsePods, label: 'kubectl get pods',
 })
 const serviceList = host.createList<ServiceRow>({
-  kind: 'services', cmd: () => SERVICES_CMD, parse: parseServices, label: 'kubectl get svc,ing',
+  kind: 'services', cmds: () => SERVICE_CMDS, parse: parseServices, label: 'kubectl get svc,ing',
 })
 const eventList = host.createList<EventRow>({
-  kind: 'events', cmd: () => (showNormalEvents.value ? EVENTS_CMD_WITH_NORMAL : EVENTS_CMD),
+  kind: 'events', cmds: () => [showNormalEvents.value ? EVENTS_CMD_WITH_NORMAL : EVENTS_CMD],
   parse: parseEvents, label: 'kubectl get events',
 })
 
@@ -315,12 +315,14 @@ const ACTIVE_LISTS = {
   nodes: nodeList, workloads: workloadList, pods: podList, services: serviceList, events: eventList,
 } as const
 const activeListFailed = computed(() => !!ACTIVE_LISTS[tab.value].error.value)
+/** 转圈只跟着这一屏自己的取数：别的页签还在跑，不该把已经回来的行藏起来 */
+const activePending = computed(() => ACTIVE_LISTS[tab.value].pending.value)
 const tabLabel = computed(() => TABS.find(t => t.key === tab.value)?.label || '资源')
 const activeLabel = computed(() => {
   if (tab.value === 'nodes') return 'kubectl get nodes'
-  if (tab.value === 'workloads') return 'kubectl get deployments,statefulsets,…'
+  if (tab.value === 'workloads') return 'kubectl get deploy / sts / ds / job / cj'
   if (tab.value === 'pods') return 'kubectl get pods'
-  if (tab.value === 'services') return 'kubectl get services,ingresses'
+  if (tab.value === 'services') return 'kubectl get svc / ing'
   return 'kubectl get events'
 })
 
@@ -376,9 +378,12 @@ async function loadAll(): Promise<void> {
     // 的窗口，同一屏换两次措辞。
     await readK8sContext(host)
     if (gen !== loadGen) return
-    await Promise.allSettled([
-      workloadList.reload(), podList.reload(), serviceList.reload(), eventList.reload(), nodeList.reload(),
-    ])
+    // 限流只有 3 路 exec 槽位，排在后面的命令得先等通道。用户正在看的那一屏
+    // 必须排第一梯队：否则它要为四个没人看的页签排队，转圈时间被白拉长。
+    const activeFirst: { reload: () => Promise<void> }[] = [
+      ACTIVE_LISTS[tab.value], ...TABS.map(t => ACTIVE_LISTS[t.key]),
+    ].filter((l, i, all) => all.indexOf(l) === i)
+    await Promise.allSettled(activeFirst.map(l => l.reload()))
     // 失败后单独补一次现场：换账号重试、KUBECONFIG 指错、exec PATH 缺 kubectl，
     // 这三种在用户自己的终端里都看不出来。
     if (gen === loadGen && notDetected.value) await probeK8sEnv(host)
