@@ -114,6 +114,8 @@ cKunAgentSSH/
 
 See [AGENTS.md](AGENTS.md) for directory boundaries and naming, [CONTEXT.md](CONTEXT.md) for terminology, and [DESIGN.md](DESIGN.md) for UI rules. Do not rename `electron/`, `src/`, `shared/`, `backend/`, `gateway/`, `scripts/`, or `resources/` casually — they are referenced by configuration, CI, and runtime paths.
 
+`backend/tests/_tmp/` (pytest scratch), `out/` (build output), and `__pycache__/` are regenerable local artifacts already covered by `.gitignore`. Interrupted test runs can leave GB-sized temporary databases there; `npm run clean` removes them along with other caches without touching `node_modules/`, `backend/.venv/`, `designs/`, or `runtime/`.
+
 ## Quick Start
 
 Requirements: Node.js 20+, Python 3.11+, and an accessible OpenAI-compatible LLM service. `npm install` triggers `postinstall`, which rebuilds native modules such as `node-pty`.
@@ -161,7 +163,7 @@ VLLM_API_KEY=EMPTY
 | `npm run warm:bytecode` | Warm the Python bytecode cache |
 | `npm run package` | Package Windows artifacts and tar.gz (runs `electron-vite build` first) |
 | `npm run release:win` | Windows release script |
-| `npm run clean` | Clean build artifacts, temp configs, and test caches |
+| `npm run clean` | Clean build artifacts, temp configs, Python caches, and `backend/tests/_tmp` leftovers (keeps dependencies and local design drafts) |
 
 ## Packaging & Release
 
@@ -199,6 +201,12 @@ node gateway/hillgw.mjs --selftest          # Frame codec and policy self-test
 ```
 
 Server certificates and keys are supplied by operations; the client verifies the server identity via SPKI pinning.
+
+## Recent Changes & Maintenance
+
+- **Features & structure**: SFTP remote editing now offers permission diagnostics with sudo write fallback; the temporary startup loading page was removed so the window appears only when the real UI is ready; K8s per-kind lists load in parallel with active-tab priority; the knowledge graph is a single-page workbench with five projections including galaxy (WebGL2); local MCP plugins are enabled through a consent flow under approval and audit.
+- **Cleanup & gates**: On 2026-12-24, ~1 GB of regenerable test scratch and build/bytecode caches was removed (`backend/tests/_tmp` alone was 971 MB). `npm run clean` now also clears `_tmp` and skips `.venv`. A static audit found no hits for backend `ruff F,E9`, unused TS imports, unreferenced functions, or byte-identical tracked files. The similar K8s / Docker context implementations are an intentional boundary (see the header comment in `src/components/ssh/k8s/context.ts`) and stay separate; manual diagnostics such as `scripts/profile-startup.mjs` are kept.
+- **Commits & checks**: Commit messages follow `feat` / `fix` / `refactor` / `chore` plus a Chinese description, without mixing topics. Run `npm run ci` before committing (the same gate set as `.github/workflows/ci.yml`).
 
 ## License
 
