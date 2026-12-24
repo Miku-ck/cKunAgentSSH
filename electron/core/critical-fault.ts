@@ -12,7 +12,7 @@
  *   3. 一次性去重 —— backend 故障在 starting→error→restarting→error 循环中会
  *      反复到达；同一"故障周期"只弹一次，ready 时复位。uncaught 用独立 key +
  *      60s cooldown，与 main.ts 的 UNCAUGHT_WINDOW_MS 对齐。
- *   4. 渲染层的 toast 由 src/stores/app.ts 的 reportBackendFault 负责（每周期
+ *   4. 渲染层的 toast 由 frontend/stores/app.ts 的 reportBackendFault 负责（每周期
  *      一次、duration=0 永驻）；本模块只管主进程对话框，两边都靠 "ready 复位" 同步。
  */
 import { dialog } from 'electron'

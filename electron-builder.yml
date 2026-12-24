@@ -3,7 +3,7 @@ productName: cKunAgentSSH
 directories:
   buildResources: resources
   output: dist
-# ⚠️ 白名单，不是黑名单。此前这里写的是 `!src/*` 这类排除式，意思是「根目录下
+# ⚠️ 白名单，不是黑名单。此前这里写的是 `!frontend/*` 这类排除式，意思是「根目录下
 # 没被点名的东西全进 app.asar」—— 于是 dist*/（上一轮打包产物，内含 315 MB 的
 # app.asar）、.electron-cache/（下载来的 electron/nsis/7zip）、docs/、designs/
 # 一起被打进包里：实测 payload 从 187 MB 涨到 524 MB，并且 makensis 因为要 mmap
@@ -17,7 +17,7 @@ directories:
 #   node_modules/** —— 生产依赖。node-module-collector 只收 dependencies
 #                    （现在只剩 node-pty/ssh2 及其传递依赖），渲染端那 10 个包已被
 #                    vite 打进 out/renderer，不需要在 node_modules 里再存一份
-# backend/ 与 runtime/ 走 extraResources（下面），源码目录 src/electron/shared/scripts
+# backend/ 与 runtime/ 走 extraResources（下面），源码目录 frontend/electron/shared/scripts
 # gateway/designs/测试与构建配置一律不进包。
 files:
   - 'out/**'

@@ -76,7 +76,7 @@ const EXEC_RECONNECT_WAIT_MS = 10000
 // ════════════════════════════════════════════════
 //   传输级心跳 / 速率采样 / 流水线 已拆至 ssh-transfer-utils.ts（P2）
 // ════════════════════════════════════════════════
-/** 渲染层副本见 src/env.d.ts（跨 tsconfig 边界不能 import，与本模块是否导出无关） */
+/** 渲染层副本见 frontend/env.d.ts（跨 tsconfig 边界不能 import，与本模块是否导出无关） */
 export interface SSHConnectionConfig {
   id: string
   name: string

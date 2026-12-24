@@ -1,6 +1,6 @@
 """goal_plan 状态机 — 守卫「非法跃迁进不来、验收措辞不漂移」。
 
-与前端 `src/utils/goal-plan-core.test.ts` 成对手工同源：一侧放宽另一侧
+与前端 `frontend/utils/goal-plan-core.test.ts` 成对手工同源：一侧放宽另一侧
 不放宽即为跨端漂移。goal 达成只由用户裁决产生，模型侧不存在入口。
 """
 from agent.harness.goal_plan_fsm import (

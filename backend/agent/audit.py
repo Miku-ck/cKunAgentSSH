@@ -137,8 +137,8 @@ def _table_absent(exc: BaseException) -> bool:
         and "no such table" in str(exc).lower()
     )
 
-# 合法结论枚举 —— 单一事实来源。审计页的筛选下拉（src/views/ssh/AuditView.vue 的
-# filters.conclusion）与渲染层追加审计的请求体类型（src/api/audit.ts 的 AuditConclusion）
+# 合法结论枚举 —— 单一事实来源。审计页的筛选下拉（frontend/views/ssh/AuditView.vue 的
+# filters.conclusion）与渲染层追加审计的请求体类型（frontend/api/audit.ts 的 AuditConclusion）
 # 必须与这里逐字相等，钉在
 # backend/tests/test_ai_loop_core_regression.py::test_audit_conclusion_三处清单同源；
 # 增删值改那几处，别只改这里。

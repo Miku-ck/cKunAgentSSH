@@ -14,9 +14,9 @@
     "baseUrl": ".",
     "ignoreDeprecations": "5.0",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["frontend/*"]
     },
     "types": ["vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue", "src/env.d.ts", "shared/**/*.ts"]
+  "include": ["frontend/**/*.ts", "frontend/**/*.d.ts", "frontend/**/*.vue", "frontend/env.d.ts", "shared/**/*.ts"]
 }

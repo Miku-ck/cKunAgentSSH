@@ -82,7 +82,7 @@ function fsErrorWith(err: unknown, fallback: string): Error {
 /** 程序名校验：只接受单段文件名。PATH 目录 + 任意相对段组合起来就是一次任意
  *  位置的存在性探测（预言机），`..`、`.` 与路径分隔符都在收紧之列；`:` 在
  *  Windows 上是盘符/ADS 分隔，同样拒绝。渲染层调用方只有 bash / pwsh /
- *  powershell 裸名解析（src/stores/ssh.ts），无带子目录的合法用法。 */
+ *  powershell 裸名解析（frontend/stores/ssh.ts），无带子目录的合法用法。 */
 export function assertProgramName(name: string): void {
   if (typeof name !== 'string' || name.trim().length === 0) throw new Error('程序名不能为空')
   if (name === '.' || name === '..') throw new Error('非法程序名')

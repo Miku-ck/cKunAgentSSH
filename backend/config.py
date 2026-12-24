@@ -41,6 +41,11 @@ _load_dotenv()
 # 应用级共享路径常量（此前 reins.py 两处字面量复制，收敛单一源）
 ALLOWLIST_PATH = os.path.expanduser("~/.ckunagentic/allowlist.txt")
 
+# 后端监听与 WS 端点口径（与 shared/backend-endpoints.ts 同源，改一侧须同步另一侧）
+DEFAULT_PORT = 7777
+LOOPBACK_HOST = "127.0.0.1"
+BRIDGE_WS_PATH = "/ws/bridge"
+
 
 def _default_db_path() -> str:
     """数据库默认路径：优先用 env，否则落在用户目录，避免相对 cwd 脆弱导致跨启动丢库"""

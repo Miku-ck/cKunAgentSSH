@@ -341,4 +341,4 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onSftpClosed: onEventOf<{ id: string }>(EVENT_CHANNELS.onSftpClosed),
 } satisfies Record<ApiKey, (...args: never[]) => unknown>)
 
-// ElectronAPI / FileEntry 类型声明位于 src/env.d.ts（渲染进程通过 window.electronAPI 消费）
+// ElectronAPI / FileEntry 类型声明位于 frontend/env.d.ts（渲染进程通过 window.electronAPI 消费）

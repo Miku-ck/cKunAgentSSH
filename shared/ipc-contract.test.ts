@@ -2,7 +2,7 @@
  * IPC 契约守恒守卫。
  *
  * 148 个 invoke 频道与 18 个事件频道原先在 preload.ts / main.ts / fs-handler.ts /
- * src/env.d.ts 里各写一份，编译器抓不到漂移。这里把四方按「集合逐字相等」钉死：
+ * frontend/env.d.ts 里各写一份，编译器抓不到漂移。这里把四方按「集合逐字相等」钉死：
  *   主进程 handleTrusted 注册集合 ≡ INVOKE_CHANNELS 值集合
  *   preload 成员键集合 ≡ INVOKE_CHANNELS 键集合 ≡ EVENT_CHANNELS 键集合
  *   env.d.ts 的 ElectronAPI 成员集合 ≡ 上述键集合 + getPathForFile
@@ -19,7 +19,7 @@ const read = (rel: string): string =>
 const main = read('../electron/main.ts')
 const fsHandler = read('../electron/handlers/fs-handler.ts')
 const preload = read('../electron/preload.ts')
-const envDts = read('../src/env.d.ts')
+const envDts = read('../frontend/env.d.ts')
 
 const registered = [...main.matchAll(/handleTrusted\('([^']+)'/g), ...fsHandler.matchAll(/handleTrusted\('([^']+)'/g)]
   .map((m) => m[1])

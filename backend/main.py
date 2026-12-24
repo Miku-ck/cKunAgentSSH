@@ -24,7 +24,7 @@ from fastapi.responses import JSONResponse
 
 import logconfig
 import netconfig
-from config import settings
+from config import BRIDGE_WS_PATH, DEFAULT_PORT, LOOPBACK_HOST, settings
 import database as db
 from routes.chat import router as chat_router
 from routes.bot import router as bot_router
@@ -575,7 +575,7 @@ app.include_router(knowledge_jobs_router, prefix="/api")
 
 # Bridge WS 端点：刻意不挂 /api 前缀 — X-API-Token 中间件不覆盖，
 # 它有自己的 hello token 鉴权（与主进程注入后端的 ELECTRON_BRIDGE_TOKEN 比对）
-app.add_api_websocket_route("/ws/bridge", bridge_ws_endpoint)
+app.add_api_websocket_route(BRIDGE_WS_PATH, bridge_ws_endpoint)
 
 # 装配到此结束（建 app / 中间件 / 异常处理器 / 全部路由）：与 imports、uvicorn 引导
 # 共同构成 _log_startup_summary 里的三段前缀。
@@ -584,8 +584,8 @@ _perf_mark("app assembled")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="cKunAgentic Backend")
-    parser.add_argument("--port", type=int, default=7777, help="监听端口")
-    parser.add_argument("--host", type=str, default="127.0.0.1", help="监听地址")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="监听端口")
+    parser.add_argument("--host", type=str, default=LOOPBACK_HOST, help="监听地址")
     args = parser.parse_args()
 
     logger.debug("[cKunAgentic] Starting backend on %s:%s", args.host, args.port)

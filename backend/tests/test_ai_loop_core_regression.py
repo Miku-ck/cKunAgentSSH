@@ -268,17 +268,17 @@ def test_audit_conclusion_三处清单同源():
     assert len(written) == 10, f"枚举成员数变了（{sorted(written)}）：先确认三处是否同步"
 
     root = Path(audit.__file__).parents[2]
-    vue = root / "src" / "views" / "ssh" / "AuditView.vue"
+    vue = root / "frontend" / "views" / "ssh" / "AuditView.vue"
     block = re.search(r'<select v-model="filters\.conclusion".*?</select>',
                       vue.read_text(encoding="utf-8"), re.S).group(0)
     shown = {v for v in re.findall(r'<option value="([a-z_]+)"', block) if v}
 
     # 第三份清单：渲染层追加审计的请求体类型（S4-07 的 POST /audit/append）。
     # 后端能接受而这里没写 = 渲染层拿不到类型；这里写了后端不认 = 运行时 422。
-    api_ts = root / "src" / "api" / "audit.ts"
+    api_ts = root / "frontend" / "api" / "audit.ts"
     api_src = api_ts.read_text(encoding="utf-8")
     m_type = re.search(r"export type AuditConclusion =([^\n]*(?:\n\s*\|[^\n]*)*)", api_src)
-    assert m_type, "src/api/audit.ts 里找不到 AuditConclusion 联合类型（类型载体被改写）"
+    assert m_type, "frontend/api/audit.ts 里找不到 AuditConclusion 联合类型（类型载体被改写）"
     typed = set(re.findall(r"'([a-z_]+)'", m_type.group(1)))
 
     assert shown == written, f"仅下拉有 {shown - written}，仅枚举有 {written - shown}"

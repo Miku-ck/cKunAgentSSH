@@ -13,11 +13,11 @@ const posix = (rel: string): string => p(rel).replace(/\\/g, '/')
 
 describe('dev server 文件监听白名单', () => {
   it('渲染层模块图所在的目录必须继续被监听', () => {
-    // 边界事实（已核实）：src 越出自身的 import 只到 shared/，入口是 index.html 里的 /src/main.ts
+    // 边界事实（已核实）：frontend 越出自身的 import 只到 shared/，入口是 index.html 里的 /frontend/main.ts
     for (const rel of [
-      'src/App.vue',
-      'src/stores/sftp.ts',
-      'src/styles/variables.css',
+      'frontend/App.vue',
+      'frontend/stores/sftp.ts',
+      'frontend/styles/variables.css',
       'shared/port-core.ts',
     ]) {
       expect(rendererWatchIgnored(p(rel)), rel).toBe(false)
@@ -53,7 +53,7 @@ describe('dev server 文件监听白名单', () => {
 
   it('同一目录的反斜杠与 posix 写法判定一致', () => {
     expect(rendererWatchIgnored(posix('.mimosa/hook-state'))).toBe(rendererWatchIgnored(p('.mimosa/hook-state')))
-    expect(rendererWatchIgnored(posix('src/App.vue'))).toBe(false)
+    expect(rendererWatchIgnored(posix('frontend/App.vue'))).toBe(false)
     expect(rendererWatchIgnored(ROOT)).toBe(false)
   })
 })

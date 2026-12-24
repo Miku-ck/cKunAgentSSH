@@ -1,7 +1,7 @@
 /**
  * IPC 数据形状单一来源。
  *
- * 以下 9 组类型原先在 electron/ 主进程与 src/env.d.ts 各写一份（两个 tsconfig 程序
+ * 以下 9 组类型原先在 electron/ 主进程与 frontend/env.d.ts 各写一份（两个 tsconfig 程序
  * 互不包含，副本无法被类型系统校验）。现在统一由此文件定义：主进程保留原导出名做
  * re-export，渲染层在 env.d.ts 里用 inline import 派生，避免 ambient 全局声明失效。
  *
@@ -167,7 +167,7 @@ export interface GatewayHostKeyEvent {
 
 /**
  * 内置技能同步到后端数据库的单条形状（skills:syncBuiltin 的请求体元素）。
- * 渲染层 src/stores/skills.ts 构造、主进程原样转发给后端 /skills/sync-builtin。
+ * 渲染层 frontend/stores/skills.ts 构造、主进程原样转发给后端 /skills/sync-builtin。
  */
 export interface BuiltinSkillSyncItem {
   name: string

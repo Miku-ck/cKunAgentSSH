@@ -4,9 +4,8 @@ import { safeSend } from './utils/safe-send'
 import type { IpcInvokeHandler } from './utils/ipc-handler'
 import { join, resolve as pathResolve, dirname, basename } from 'path'
 import { pathToFileURL } from 'url'
-import { readdir } from 'fs/promises'
+import { readdir, unlink as fsUnlink } from 'fs/promises'
 import { existsSync, mkdirSync, writeFileSync, unlinkSync } from 'fs'
-import { unlink as fsUnlink } from 'fs/promises'
 import { execFile, spawn } from 'child_process'
 import { BackendManager } from './managers/backend-manager'
 import { PtyManager, clampPtyDimension } from './managers/pty-manager'
@@ -26,6 +25,7 @@ import { GatewayManager } from './managers/gateway-manager'
 import { UploadTaskStore } from './stores/upload-task-store'
 import { ElectronBridge, BridgeOp } from './managers/electron-bridge'
 import { BridgeWsClient } from './managers/bridge-ws-client'
+import { backendApiUrl } from '../shared/backend-endpoints'
 import type { BuiltinSkillSyncItem } from '../shared/ipc-types'
 import {
   getDesktopPrefs,
@@ -1213,7 +1213,7 @@ async function callBackendApi(path: string, options?: RequestInit): Promise<unkn
   if (apiToken) {
     headers['X-API-Token'] = apiToken
   }
-  const res = await fetch(`http://127.0.0.1:${port}/api${path}`, {
+  const res = await fetch(backendApiUrl(port, path), {
     ...options,
     headers,
     // 审查 MINOR：原实现无超时 — 后端单次挂起（worker 阻塞、GIL 卡死等）会让

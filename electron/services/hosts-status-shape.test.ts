@@ -1,7 +1,7 @@
 /**
  * HostsStatus 的两端形状守卫。
  *
- * 主进程 `electron/gh-hosts.ts` 的 interface 与渲染层 `src/env.d.ts` 里手写的
+ * 主进程 `electron/gh-hosts.ts` 的 interface 与渲染层 `frontend/env.d.ts` 里手写的
  * `ghaccelHostsStatus` 返回形状是同一份契约的两份抄本 —— 抄本之间 typecheck 抓不到
  * 漂移：主进程多返一个字段，渲染层的类型里就永远看不见它，UI 读 `hosts.stale` 会拿到
  * undefined 而没有任何报错（IPC 返回的运行时值明明带着）。本轮加 generatedAt/staleDays
@@ -36,7 +36,7 @@ function topLevelFieldNames(src: string, startRe: RegExp): string[] {
 
 const hostsSrc = readFileSync(new URL('./gh-hosts.ts', import.meta.url), 'utf-8').replace(/\r\n/g, '\n')
 const accelSrc = readFileSync(new URL('./github-accel.ts', import.meta.url), 'utf-8').replace(/\r\n/g, '\n')
-const envSrc = readFileSync(new URL('../../src/env.d.ts', import.meta.url), 'utf-8').replace(/\r\n/g, '\n')
+const envSrc = readFileSync(new URL('../../frontend/env.d.ts', import.meta.url), 'utf-8').replace(/\r\n/g, '\n')
 
 describe('HostsStatus 主进程与渲染层抄本同源', () => {
   it('两端字段集合逐字相等', () => {

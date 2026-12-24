@@ -2,7 +2,7 @@
  * shared/gateway-mux.ts — 自研 TLS 数据面的帧编解码（纯函数，零 node / DOM 依赖）
  *
  * 为什么在 shared/：electron 主进程与前端分属两个 tsconfig 程序，而 vitest 的
- * include 只扫 src/**，纯逻辑放 electron/ 就测不到（与 ssh-error-core.ts 同一个理由）。
+ * include 只扫 frontend/**，纯逻辑放 electron/ 就测不到（与 ssh-error-core.ts 同一个理由）。
  *
  * 帧格式：
  *

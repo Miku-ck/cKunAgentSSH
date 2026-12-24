@@ -2,8 +2,8 @@ import { resolve } from 'path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import vue from '@vitejs/plugin-vue'
 
-/** 渲染层模块图真正落在哪些根级目录：src 越出自身的 import 只到 shared/（已核实） */
-const RENDERER_WATCH_ROOT_DIRS = ['src', 'shared']
+/** 渲染层模块图真正落在哪些根级目录：frontend 越出自身的 import 只到 shared/（已核实） */
+const RENDERER_WATCH_ROOT_DIRS = ['frontend', 'shared']
 const PROJECT_ROOT = resolve(__dirname).replace(/\\/g, '/')
 
 /**
@@ -58,7 +58,7 @@ export default defineConfig({
     root: '.',
     // 启动性能优化：终端（@xterm/*）是首屏真实依赖，显式登记进预构建，避免 Vite
     // 在首个请求时才"发现"它们 → 触发一次 optimize + 页面 reload 的启动抖动。
-    // monaco-editor 刻意不在内：它已懒加载到 ./monaco-runtime（见 src/monaco-setup.ts），
+    // monaco-editor 刻意不在内：它已懒加载到 ./monaco-runtime（见 frontend/monaco-setup.ts），
     // 只在首次打开文件编辑器时才 import，预构建它只会白白拖慢冷启动。
     optimizeDeps: {
       include: ['@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-search', '@xterm/addon-web-links']
@@ -73,13 +73,13 @@ export default defineConfig({
       },
       // 启动性能优化（2026-11-14 复核）：只预热入口。Vite 的 transformRequest 会沿静态
       // import 递归转换整棵首屏模块图，原先并列列出的 App.vue / 两个终端组件已被
-      // src/main.ts 递归覆盖，重复列出只是重复排队；monaco-setup.ts 已退化成零重量 shim
+      // frontend/main.ts 递归覆盖，重复列出只是重复排队；monaco-setup.ts 已退化成零重量 shim
       // （重运行时在 ./monaco-runtime 动态 import），预热它没有任何收益。
       // CKUN_VITE_WARMUP=0 整体关闭，用于 A/B 判定预热是否与首个真实请求抢 transform 队列。
       warmup: process.env.CKUN_VITE_WARMUP === '0'
         ? undefined
         : {
-          clientFiles: ['./src/main.ts'],
+          clientFiles: ['./frontend/main.ts'],
         },
     },
     build: {
@@ -92,7 +92,7 @@ export default defineConfig({
     },
     resolve: {
       alias: {
-        '@': resolve(__dirname, 'src')
+        '@': resolve(__dirname, 'frontend')
       }
     },
     plugins: [
@@ -109,7 +109,7 @@ export default defineConfig({
           if (process.env.CKUN_VITE_PREWARM === '0') return
           const prewarm = () => {
             void server.transformRequest('/index.html').catch(() => {})
-            void server.transformRequest('/src/main.ts').catch(() => {})
+            void server.transformRequest('/frontend/main.ts').catch(() => {})
           }
           const httpServer = server.httpServer
           if (httpServer) httpServer.once('listening', () => setImmediate(prewarm))

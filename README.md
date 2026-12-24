@@ -99,7 +99,7 @@ SSH 智能运维终端，将连接管理、终端、SFTP、Docker、Git、实时
 ```
 cKunAgentSSH/
 ├── electron/              # 主进程：窗口、IPC、SSH/SFTP/PTY/隧道、后端与网关管理
-├── src/                   # 渲染进程：页面、组件、composables、Pinia store、API
+├── frontend/             # 前端渲染进程：页面、组件、composables、Pinia store、API
 ├── shared/                # 跨进程共享的纯逻辑与协议
 ├── backend/               # FastAPI：Agent、记忆、工具、路由与 pytest 测试
 ├── gateway/               # TLS 接入网关（单文件、零依赖、独立部署）
@@ -112,7 +112,7 @@ cKunAgentSSH/
 └── runtime/               # 内嵌 Python 运行时（本地制备，已忽略）
 ```
 
-目录职责与命名格式见 [AGENTS.md](AGENTS.md)；术语口径见 [CONTEXT.md](CONTEXT.md)；界面硬规则见 [DESIGN.md](DESIGN.md)。`electron/`、`src/`、`shared/`、`backend/`、`gateway/`、`scripts/`、`resources/` 被配置、CI 与运行时路径引用，不要随意重命名。
+目录职责与命名格式见 [AGENTS.md](AGENTS.md)；术语口径见 [CONTEXT.md](CONTEXT.md)；界面硬规则见 [DESIGN.md](DESIGN.md)。`electron/`、`frontend/`、`shared/`、`backend/`、`gateway/`、`scripts/`、`resources/` 被配置、CI 与运行时路径引用，不要随意重命名。
 
 `backend/tests/_tmp/`（pytest 临时工作区）、`out/`（构建产物）、`__pycache__/` 等均为可再生的本地产物，已由 `.gitignore` 覆盖；其中测试被中断时可能残留 GB 级临时库，执行 `npm run clean` 会连同其他缓存一并清除，不会触碰 `node_modules/`、`backend/.venv/`、`designs/` 与 `runtime/`。
 
@@ -205,7 +205,8 @@ node gateway/hillgw.mjs --selftest          # 帧编解码与策略匹配自检
 ## 主要变更与维护
 
 - **近期功能与结构**：SFTP 远程编辑支持权限诊断与 sudo 提权写入；移除启动临时加载页，窗口仅在真实界面就绪后显示；K8s 多类列表按类拆开并行取数、当前页签优先加载；知识图谱收敛为单页工作台并提供星河（WebGL2）等五档投影；本地 MCP 插件经同意流启用并纳入审批与审计。
-- **清理与门禁**：2026-12-24 清理可再生测试临时产物与构建/字节码缓存约 1 GB（其中 `backend/tests/_tmp` 971 MB），并将 `_tmp` 纳入 `npm run clean`、排除 `.venv` 不下探；静态审计确认后端 `ruff F,E9`、前端未使用导入、完全未引用函数与纳管重复文件均无命中。`K8s` / `Docker` 页面底座的相似实现为有意边界（见 `src/components/ssh/k8s/context.ts` 头注释），不合并；`scripts/profile-startup.mjs` 等人工诊断脚本保留。
+- **目录与配置集中**：渲染层目录由 `src/` 迁移为 `frontend/`，构建配置、TS 路径别名、vitest 白名单、行数基线、跨端守卫与中英文档同步更新；后端回环地址、默认端口与 Bridge WS 路径集中到 `shared/backend-endpoints.ts`（主进程 / 渲染端）与 `backend/config.py`（Python 侧），消除散落字面量。
+- **清理与门禁**：2026-12-24 清理可再生测试临时产物与构建/字节码缓存约 1 GB（其中 `backend/tests/_tmp` 971 MB），并将 `_tmp` 纳入 `npm run clean`、排除 `.venv` 不下探；静态审计确认后端 `ruff F,E9`、前端未使用导入、完全未引用函数与纳管重复文件均无命中。`K8s` / `Docker` 页面底座的相似实现为有意边界（见 `frontend/components/ssh/k8s/context.ts` 头注释），不合并；`scripts/profile-startup.mjs` 等人工诊断脚本保留。
 - **提交与检查**：改动遵循 `feat` / `fix` / `refactor` / `chore` + 中文描述，不混提；提交前运行 `npm run ci`（与 `.github/workflows/ci.yml` 同一检查集）。
 
 ## License

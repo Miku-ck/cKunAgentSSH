@@ -1,6 +1,6 @@
 """知识角色与用户画像路由（P5 人格层）。
 
-端点形状照 `src/api/knowledge.ts` 的 `knowledgeApi` 契约：列表包一层 `{roles}` /
+端点形状照 `frontend/api/knowledge.ts` 的 `knowledgeApi` 契约：列表包一层 `{roles}` /
 `{items}`，单对象端点（创建 / 详情 / PATCH / 从人格复制）**直接返回实体本身**，
 删除与白名单写入返回 `{ok: true}`。分页 limit 统一 `Query(50, ge=1, le=500)`。
 

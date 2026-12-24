@@ -352,7 +352,7 @@ def test_batch_never_exceeds_twenty_entities_and_thirty_pairs():
         assert len(batch.entities) <= graph_extract.BATCH_ENTITIES
         assert len(batch.pairs) <= graph_extract.BATCH_PAIRS
         texts = {c.text for c in batch.entities}
-        # 候选对的两端必须与对同批，否则模型回的 src/dst 落不到本批实体上
+        # 候选对的两端必须与对同批，否则模型回的 frontend/dst 落不到本批实体上
         for pair in batch.pairs:
             assert pair.a in texts and pair.b in texts
     assert sum(len(b.pairs) for b in batches) == 209

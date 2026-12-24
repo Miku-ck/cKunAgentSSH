@@ -11,7 +11,6 @@
  * 不含 DOM lib，故在此声明最小类型。
  */
 
-const WS_PATH = '/ws/bridge'
 /** 应用层心跳间隔：原生 WebSocket API 无 ping() 方法，用应用帧 */
 const PING_INTERVAL_MS = 30_000
 /** 连续 N 轮 ping 无 pong → 判定连接死亡，主动关闭触发重连 */
@@ -37,6 +36,7 @@ interface WsSocket {
 }
 declare const WebSocket: new (url: string) => WsSocket
 
+import { backendWsUrl } from '../../shared/backend-endpoints'
 import type { DispatchResult } from './electron-bridge'
 
 /** 后端 req 帧 → 主进程业务实现的注入点（ElectronBridge.dispatch） */
@@ -108,7 +108,7 @@ export class BridgeWsClient {
 
     let ws: WsSocket
     try {
-      ws = new WebSocket(`ws://127.0.0.1:${this.port}${WS_PATH}`)
+      ws = new WebSocket(backendWsUrl(this.port))
     } catch (err) {
       this.connecting = false
 

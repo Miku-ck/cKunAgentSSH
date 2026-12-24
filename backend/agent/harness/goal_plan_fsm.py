@@ -1,7 +1,7 @@
 """goal/plan 状态机 — 合法转移矩阵、进度计算与收尾自检文案（纯函数，无 IO）。
 
 goal / plan / step 的状态取值与转移规则在此**唯一定义**（前端
-``src/utils/goal-plan-core.ts`` 手工同源，改动必须两侧同步）：
+``frontend/utils/goal-plan-core.ts`` 手工同源，改动必须两侧同步）：
 
 - step 只允许矩阵内转移，其余一律拒绝（fail-closed）；
 - ``completed`` 必须携带 evidence、``blocked`` 必须携带 blocked_reason ——

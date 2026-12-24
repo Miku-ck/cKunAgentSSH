@@ -5,7 +5,7 @@ pydantic 默认**静默丢弃**未声明字段，于是漂移不报错、不 422
 去 —— 前面几轮的 reasoning_tokens、is_default_ssh 都是这么丢的。
 
 两侧都不该靠人肉对齐，所以这里直接读源码比对：
-- 前端：src/api 里各 update/create 方法的 payload 类型（内联或具名接口）；
+- 前端：frontend/api 里各 update/create 方法的 payload 类型（内联或具名接口）；
   ARCH-008 拆分后那份文本由 api_source 按 barrel 声明合并，读法只有一处；
 - 后端：routes/settings.py 里对应的请求模型 model_fields。
 

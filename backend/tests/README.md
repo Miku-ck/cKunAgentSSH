@@ -11,7 +11,7 @@ python -m pytest tests/test_xxx.py -v   # 单文件
 `sys.path`（测试以 `import database`、`from agent...` 的方式引用被测模块），
 并提供 `base_db` / `tmp_workspace` 等夹具。`api_source.py` 不是测试，是跨端
 源码读取助手（`frontend_api_source` / `SOURCE_LABEL`），供契约类测试比对
-前端 `src/` 与后端模型。
+前端 `frontend/` 与后端模型。
 
 ### 夹具口径
 
@@ -64,7 +64,7 @@ git log 也可追溯；文件名不再承载。
 | test_model_diag_honesty_s1019_s1021 | test_model_diag_honesty | 超时报错说准哪一相到点；服务端故障不冒充输入错误 |
 | test_model_lookup_single_source_s1022 | test_model_lookup_single_source | 两种键的解析规则只存在一处 |
 | test_model_seed_probe_s1003 | test_model_seed_probe | 首启模型种子探测的鉴权/超时预算/凭据脱敏 |
-| test_models_panel_payload_round23 | test_models_panel_payload | 面板实际提交的键 ⇄ `src/api` 声明的 payload 类型 |
+| test_models_panel_payload_round23 | test_models_panel_payload | 面板实际提交的键 ⇄ `frontend/api` 声明的 payload 类型 |
 | test_numeric_args_round10 | test_numeric_args | 数字参数统一解析 + 判定视图与执行命令逐字节一致 |
 | test_ops_exact_channel_round15 | test_ops_exact_channel | 字节协议通道不得被「给人看的输出」截断损坏 |
 | test_ops_service_round13d | test_ops_service_failure_classification | service_manage 失败原因分类（unit 不存在 ≠ 机器没有 systemd） |

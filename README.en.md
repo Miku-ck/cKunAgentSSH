@@ -99,7 +99,7 @@ An SSH intelligent operations terminal that brings connection management, termin
 ```
 cKunAgentSSH/
 ├── electron/              # Main process: window, IPC, SSH/SFTP/PTY/tunnel, backend & gateway
-├── src/                   # Renderer: pages, components, composables, Pinia stores, API
+├── frontend/             # Renderer: pages, components, composables, Pinia stores, API
 ├── shared/                # Cross-process pure logic and protocols
 ├── backend/               # FastAPI: Agent, memory, tools, routes, pytest tests
 ├── gateway/               # TLS gateway (single file, zero dependencies)
@@ -112,7 +112,7 @@ cKunAgentSSH/
 └── runtime/               # Embedded Python runtime (prepared locally, ignored)
 ```
 
-See [AGENTS.md](AGENTS.md) for directory boundaries and naming, [CONTEXT.md](CONTEXT.md) for terminology, and [DESIGN.md](DESIGN.md) for UI rules. Do not rename `electron/`, `src/`, `shared/`, `backend/`, `gateway/`, `scripts/`, or `resources/` casually — they are referenced by configuration, CI, and runtime paths.
+See [AGENTS.md](AGENTS.md) for directory boundaries and naming, [CONTEXT.md](CONTEXT.md) for terminology, and [DESIGN.md](DESIGN.md) for UI rules. Do not rename `electron/`, `frontend/`, `shared/`, `backend/`, `gateway/`, `scripts/`, or `resources/` casually — they are referenced by configuration, CI, and runtime paths.
 
 `backend/tests/_tmp/` (pytest scratch), `out/` (build output), and `__pycache__/` are regenerable local artifacts already covered by `.gitignore`. Interrupted test runs can leave GB-sized temporary databases there; `npm run clean` removes them along with other caches without touching `node_modules/`, `backend/.venv/`, `designs/`, or `runtime/`.
 
@@ -205,7 +205,8 @@ Server certificates and keys are supplied by operations; the client verifies the
 ## Recent Changes & Maintenance
 
 - **Features & structure**: SFTP remote editing now offers permission diagnostics with sudo write fallback; the temporary startup loading page was removed so the window appears only when the real UI is ready; K8s per-kind lists load in parallel with active-tab priority; the knowledge graph is a single-page workbench with five projections including galaxy (WebGL2); local MCP plugins are enabled through a consent flow under approval and audit.
-- **Cleanup & gates**: On 2026-12-24, ~1 GB of regenerable test scratch and build/bytecode caches was removed (`backend/tests/_tmp` alone was 971 MB). `npm run clean` now also clears `_tmp` and skips `.venv`. A static audit found no hits for backend `ruff F,E9`, unused TS imports, unreferenced functions, or byte-identical tracked files. The similar K8s / Docker context implementations are an intentional boundary (see the header comment in `src/components/ssh/k8s/context.ts`) and stay separate; manual diagnostics such as `scripts/profile-startup.mjs` are kept.
+- **Directory & config consolidation**: The renderer directory moved from `src/` to `frontend/`; build config, TS path alias, vitest whitelist, line-count baseline, cross-language guards, and both READMEs were updated in sync. Loopback address, default backend port, and Bridge WS path are now centralized in `shared/backend-endpoints.ts` (main/renderer) and `backend/config.py` (Python side) instead of scattered literals.
+- **Cleanup & gates**: On 2026-12-24, ~1 GB of regenerable test scratch and build/bytecode caches was removed (`backend/tests/_tmp` alone was 971 MB). `npm run clean` now also clears `_tmp` and skips `.venv`. A static audit found no hits for backend `ruff F,E9`, unused TS imports, unreferenced functions, or byte-identical tracked files. The similar K8s / Docker context implementations are an intentional boundary (see the header comment in `frontend/components/ssh/k8s/context.ts`) and stay separate; manual diagnostics such as `scripts/profile-startup.mjs` are kept.
 - **Commits & checks**: Commit messages follow `feat` / `fix` / `refactor` / `chore` plus a Chinese description, without mixing topics. Run `npm run ci` before committing (the same gate set as `.github/workflows/ci.yml`).
 
 ## License

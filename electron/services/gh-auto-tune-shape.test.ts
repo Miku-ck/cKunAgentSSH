@@ -17,9 +17,9 @@ const core = read('../../shared/github-accel-core.ts')
 const service = read('./github-accel.ts')
 const main = read('../main.ts')
 const preload = read('../preload.ts')
-const envDts = read('../../src/env.d.ts')
-const store = read('../../src/stores/github-accel.ts')
-const panel = read('../../src/components/ssh/git/GitAccelPanel.vue')
+const envDts = read('../../frontend/env.d.ts')
+const store = read('../../frontend/stores/github-accel.ts')
+const panel = read('../../frontend/components/ssh/git/GitAccelPanel.vue')
 
 describe('一键懒人模式链路', () => {
   it('core 提供淘汰阈值 / 自动采纳上限与三个判定函数', () => {

@@ -9,6 +9,7 @@ import { StringDecoder } from 'string_decoder'
 import { perfMark } from '../utils/perf-mark'
 import { resolvePowerShell } from '../utils/powershell-path'
 import { clearPythonCache, loadPythonCache, savePythonCache } from './backend-python-cache'
+import { BACKEND_DEFAULT_PORT, HEALTH_PATH, LOOPBACK_HOST, backendApiUrl } from '../../shared/backend-endpoints'
 
 // ─── 日志来源标签 ────────────────────────────────
 /** [BackendManager] 消息。启动链路的时序问题（解释器探测、健康轮询、
@@ -52,7 +53,7 @@ export class BackendManager {
    * 区间还必须避开 Fetch/Chromium 的受限端口（如 6665-6669）：主进程 fetch 会直接
    * 报 bad port、渲染层报 ERR_UNSAFE_PORT，后端正常监听也调不通。
    */
-  private static readonly BACKEND_PORT_MIN = 7777
+  private static readonly BACKEND_PORT_MIN = BACKEND_DEFAULT_PORT
   private static readonly BACKEND_PORT_MAX = 7877
   private restartTimestamps: number[] = []
   /**
@@ -428,7 +429,7 @@ export class BackendManager {
       // 脚本路径必须是绝对路径：命令行是 isOurBackendProcess 唯一的自有性判据，
       // 传相对名 "main.py" 时 backendDir 那条精确匹配永远不会命中，
       // 孤儿检测就只剩宽口径兜底在跑（宽口径必然误伤同签名的无关项目）。
-      this.process = spawn(python.cmd, [...python.prefixArgs, join(backendDir, 'main.py'), '--port', String(this.port), '--host', '127.0.0.1'], {
+      this.process = spawn(python.cmd, [...python.prefixArgs, join(backendDir, 'main.py'), '--port', String(this.port), '--host', LOOPBACK_HOST], {
         cwd: backendDir,
         env: {
           ...process.env,
@@ -947,15 +948,13 @@ export class BackendManager {
         server.once('listening', () => {
           server.close(() => resolve(port))
         })
-        server.listen(port, '127.0.0.1')
+        server.listen(port, LOOPBACK_HOST)
       }
       tryPort(start)
     })
   }
 
-  /**
-   * 轮询健康检查端点直到后端就绪
-   */
+  /** 轮询健康检查端点直到后端就绪 */
   private waitForReady(port: number, timeoutMs: number): Promise<void> {
     return new Promise((resolve, reject) => {
       const start = Date.now()
@@ -981,7 +980,7 @@ export class BackendManager {
           setTimeout(check, elapsed < 3000 ? 150 : 500)
         }
 
-        const req = http.get(`http://127.0.0.1:${port}/api/health`, (res) => {
+        const req = http.get(backendApiUrl(port, HEALTH_PATH), (res) => {
           if (res.statusCode === 200) {
             res.resume()
             // 成功即终结本次尝试：不置 settled 的话，resolve 前已在途的 socket

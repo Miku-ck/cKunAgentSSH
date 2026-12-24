@@ -432,7 +432,7 @@ describe('提交信息规则草稿与临时产物识别', () => {
     expect(looksLikeNoiseFile('a/b/config.cfg.bak')).toBe(true)
     expect(looksLikeNoiseFile('.DS_Store')).toBe(true)
     expect(looksLikeNoiseFile('C:\\Users\\x\\Thumbs.db')).toBe(true)
-    expect(looksLikeNoiseFile('src/components/ssh/git/GitReposPanel.vue')).toBe(false)
+    expect(looksLikeNoiseFile('frontend/components/ssh/git/GitReposPanel.vue')).toBe(false)
     expect(looksLikeNoiseFile('logger.ts')).toBe(false) // 名字含 log 但不是 .log 后缀
   })
 

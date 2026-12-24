@@ -1,6 +1,6 @@
 # DESIGN.md — 界面开发规范（精简版）
 
-cKunAgentSSH 前端（`src/`）的视觉 / 布局 / 交互 / 组件约定。**描述已落地的规则，不是设想。**
+cKunAgentSSH 前端（`frontend/`）的视觉 / 布局 / 交互 / 组件约定。**描述已落地的规则，不是设想。**
 改界面前先读这里；权威出处见文末「参考」。
 
 ---
@@ -41,7 +41,7 @@ cKunAgentSSH 前端（`src/`）的视觉 / 布局 / 交互 / 组件约定。**�
 
 ## 令牌速查
 
-位置：[src/styles/variables.css](src/styles/variables.css)（`:root` 深色默认，各主题块只覆盖差值）。
+位置：[frontend/styles/variables.css](frontend/styles/variables.css)（`:root` 深色默认，各主题块只覆盖差值）。
 
 **背景**：`--bg-base` 结构底 · `--bg-elevated` 唯一浮起层 · `--bg-input` 控件凹陷底 · `--bg-slider` 滑块轨道 · `--bg-terminal` 终端内容底（恒深）。**页面级画布只读 `--canvas-bg`**（liquid 下即三色光斑 + 实色底），组件不得自绘渐变背景——2026-12 收口：知识图谱彩色星云、机器人页侧栏/主区顶部强调光、知识库抽屉渐隐均已删除，全部收敛到 `--canvas-bg`。
 > `--bg-x` 与 `--bg-x-solid` 必须同值；`[data-gradient="on"]` 从 `-solid` 派生半透明（必须引用 `-solid`，否则自引用失效变透明）。
@@ -65,7 +65,7 @@ cKunAgentSSH 前端（`src/`）的视觉 / 布局 / 交互 / 组件约定。**�
 
 ## 主题系统
 
-枚举 `Theme`（[appearance-tokens.ts](src/utils/appearance-tokens.ts)）：`dark`（默认，移除 `data-theme`）· `light` · `atelier`（手记）· `liquid`（液态玻璃·浅色仿真）。2026-12 起只保留这四档：退役键 `system` / `blue-screen` / `forest` / `mint` / `bee` / `coral` 的持久化值由 `asEnum` 闸门回落 `dark`（settings.test.ts 钉住）；`Accent` 里的 `forest/mint/bee/coral` 是强调色选项，不在删除之列。
+枚举 `Theme`（[appearance-tokens.ts](frontend/utils/appearance-tokens.ts)）：`dark`（默认，移除 `data-theme`）· `light` · `atelier`（手记）· `liquid`（液态玻璃·浅色仿真）。2026-12 起只保留这四档：退役键 `system` / `blue-screen` / `forest` / `mint` / `bee` / `coral` 的持久化值由 `asEnum` 闸门回落 `dark`（settings.test.ts 钉住）；`Accent` 里的 `forest/mint/bee/coral` 是强调色选项，不在删除之列。
 强调色 `Accent`：`blue/purple/green/orange/white/forest/mint/bee/coral/verm`，hex 表 = `ACCENT_MAP`。
 
 - 玻璃族只保留 `liquid` 一档。2026-10 删除「玻璃/晶白」（glass / glass-light）两档；2026-11 短暂登记的深空玻璃 `glass` 亦已删除。`glass` / `glass-light` 都是退役旧键，持久化的该值由 `asEnum` 闸门回落 `dark`（由 settings.test.ts 钉住）。旧版历史设计文档已随 docs/ 退役。
@@ -107,7 +107,7 @@ App.vue (flex column, 100vh)
 - 断点边界：`grid.css` 的 `min-width` 断点是 768 / 992 / 1440 / 1920。组件里向下覆写同一断点时写 `@media (max-width: <断点> - 0.02px)`（如 `767.98px` / `991.98px`），否则临界宽度下上下两条同时成立；`min-width` 一侧永远写整数断点，不写 `.98`。
 - 圆角：一根刻度走到底 —— `--radius-xs/sm/md/lg/xl` = 2/4/6/8/10px（手记 1/2/3/4/5px），完全圆头用 `--radius-pill`。圆形（头像/指示灯）直接写 `50%`：它表达形状而非档位，不算溢出令牌。档位少一档才叫系统：旧代码里的 1/2/3/5/7/9/10/12px 已按最近一档收口（默认主题下每处变化 ≤1px，唯一例外是 12px 收到 xl）。守卫 `styles/radius.guards.test.ts` 现在拦任何 `border-radius: <n>px`；要新档先加令牌再改，别在组件里就地发明数值。
 - 执行落点浮层（首页 Composer 两枚 chip 的 select）：无边框（与卡面同色浮起 + `--shadow-lg`），不带动效。kind 面 224px / 行高 28；目录面按「项目选择器」密度 288px / 行高 32，搜索行与列表行共用同一条左网格（左对齐），行首图标 + 一行字 + 右侧勾选/箭头（见 `HomeComposer.vue`）。第二枚 chip 在本地已绑定目录时行首是一枚 ×（解绑回主目录，接替已撤掉的「不在项目中工作」行），与目录名、caret 贴成一颗 chip；不铺底（图 2 的灰底是 hover 态）。目录面（含工作树模式的仓库面）挂**第二枚 chip 的左缘**，不再从整排 chip 的左缘起开（2026-11-24）。
-- 键盘焦点：全局 `:focus-visible` 给 2px 主色描边。滑块 `input[type="range"]` 与 `role="switch"` 另有一条 `!important` 底线 —— 它们的 `outline: none` 权重高于全局伪类，底线只为保证 Tab 到时看得见焦点。文本输入框不套这条：`:focus-visible` 对文本输入在鼠标点击时同样命中（IME/键盘输入），描边会盖掉组件自己的边框 + 淡泛光焦点。弹窗的 Tab 环形与「关闭后焦点还给触发器」走 [useModalFocusTrap.ts](src/composables/useModalFocusTrap.ts)（`activate()` / `deactivate()`）：容器带 `tabindex="-1"`，初始焦点位置靠 `initialFocus` 选择器。Esc 不在这份共享件里 —— 各弹窗的 Esc 优先级不同（编辑器要先问「未保存的更改」），自己管。弹窗叠层（编辑器上再压一个确认框）时，下层用 `suspend()` 让位、上层关掉后 `resume()`：两层都挂 window 监听的话，一次 Tab 会被两份环形各拦一次，焦点互相踢。
+- 键盘焦点：全局 `:focus-visible` 给 2px 主色描边。滑块 `input[type="range"]` 与 `role="switch"` 另有一条 `!important` 底线 —— 它们的 `outline: none` 权重高于全局伪类，底线只为保证 Tab 到时看得见焦点。文本输入框不套这条：`:focus-visible` 对文本输入在鼠标点击时同样命中（IME/键盘输入），描边会盖掉组件自己的边框 + 淡泛光焦点。弹窗的 Tab 环形与「关闭后焦点还给触发器」走 [useModalFocusTrap.ts](frontend/composables/useModalFocusTrap.ts)（`activate()` / `deactivate()`）：容器带 `tabindex="-1"`，初始焦点位置靠 `initialFocus` 选择器。Esc 不在这份共享件里 —— 各弹窗的 Esc 优先级不同（编辑器要先问「未保存的更改」），自己管。弹窗叠层（编辑器上再压一个确认框）时，下层用 `suspend()` 让位、上层关掉后 `resume()`：两层都挂 window 监听的话，一次 Tab 会被两份环形各拦一次，焦点互相踢。
 - 列表口径（2026-12-10 统一治理）：数据列左对齐，**操作列在单元格内居中**（`justify-content:center`）；行式清单（`.row-acts`/`.token-acts` 等 fit-content 贴尾组）维持贴右，它们是「行尾操作区」不是表格列。表头粘顶只用于**表格自身滚动**的容器（如审计 `.audit-table-wrap`：`position:sticky;top:0;z-index:1` + 不透明底色 `--bg-elevated-solid`，不许透底）；仪表盘 `.dash-body` 这类多卡共用一个页面级滚动容器的场景**不做** sticky——各卡表头会依次粘在同一顶线上相互覆盖（2026-12-10 复核裁决），要做得先把每卡独立成滚动容器。筛选输入聚焦给 `--accent-primary` 描边；空态水平居中，单色档 `--text-tertiary`，双色层级（图标 + 主句 secondary + 标题 primary）保留。
 - 长列表渲染上限：Docker/K8s/SFTP 列表走 `ListRenderLimit` 截断（2000，超限时显示「已显示 n/N」提示条，不静默丢弃）。这是**显式例外**——这些行由远端命令一次性取回，真分页需后端配合；其余本地数据长列表仍应真分页。
 
@@ -115,25 +115,25 @@ App.vue (flex column, 100vh)
 
 ## 组件约定
 
-**按钮** [button.css](src/styles/button.css)：底座 `.btn`（高度 `--control-h` 走断点档、`padding 0 var(--padding)` / xl 放大档、`--radius-sm`、400 字重）。
+**按钮** [button.css](frontend/styles/button.css)：底座 `.btn`（高度 `--control-h` 走断点档、`padding 0 var(--padding)` / xl 放大档、`--radius-sm`、400 字重）。
 **凡带文字标签的操作按钮一律有底**：底座材质 `--bg-input`（控件皮肤），悬停抬到 `color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input))`、按下 70%（两不透明令牌混合，跨表面方向恒定）；语义只用字色与描边表达。**豁免档**保持透明底、靠 hover 显现：纯图标控件（`.icon-btn`/`.pane-btn`/`.act`/关闭 ×）、chip（`.hcc-*`/`.bulk-quick-btn`）、文字链接（`.link-btn`/`.mem-lnk`/`.ft-retry` 等）、菜单项、平台 chrome（标题栏/窗口键）、色板、折叠开关。新写组件按钮不得再出现透明底。
 `.btn-outline` 描边底座（`--bg-elevated` 卡面 + `--border-default` 墨线 + `--text-primary`）—— **弹窗动作按钮统一用它**，取消/关闭裸用，主操作叠 `.btn-primary`、危险操作叠 `.btn-danger` 只换描边与字色，形状永远一致；不要给弹窗另写一套按钮类。
 `.btn-primary` 业务主操作（主色文字 + 主色描边）· `.btn-danger` 不可逆（`--danger-bg` 危险底 + 危险文字 + 危险描边）· `.btn-ghost` 更弱（与底座同为控件底，仅字色弱一档）· `.btn-new` 实色主操作 · `.btn-sm` 紧凑（28px，规范小档）· `.btn-xs` 超紧凑（24px）· `.btn-pill` 页面头部工具条胶囊档（全圆头、透明底、字号锁 0.8462rem，不随 xl 断点放大）。
 弹窗关闭钮统一用全局 `.modal-close`（button.css：24px 行内紧凑档、透明底 hover 显现），组件里只保留定位（如 `position:absolute` 钉角），不再各写一份尺寸 / 字号。2026-12-10 已把设置/SFTP/K8s/Docker/知识域等 16 处本地副本与 `.dp-close`/`.dk-close` 一并收敛；后两者降级为纯布局别名（`margin-left:auto;flex-shrink:0`），几何与悬停以 `.modal-close` 为准。
 状态：hover 抬档（见上）/ active 70% / disabled `opacity:.45`。**实心 CTA 只用于入口级主操作：新增类动作（`.btn-new`）与远程状态条的「连接远程」；同一条内的「断开远程」用 `.btn-danger` 危险实底与之对偶。其余按钮的强调反馈走「字色 + 描边」或「底座上叠同色浅染」。**
 
-**设置面板** [settings-panel-base.css](src/components/settings/panels/settings-panel-base.css)（`<style scoped src>` 引入）：`.panel` / `.panel-header`(h3 14/600 + `.panel-desc` 12 次要) / `.panel-body`(右 padding 4px) · `.setting-select`(28px) · `.retry-btn`。
-**折叠分组** [settings-groups.css](src/components/settings/panels/settings-groups.css)（AgentPanel 专用）：`.grp` / `.grp-head` / `.grp-caret`(展开转 90°) / `.grp-body` · `.hint`(`.err`/`.muted`) · `.link-btn` · `.flag`(`.ok`/`.vio`)。
-**清单面板** [settings-list.css](src/components/settings/panels/settings-list.css)（技能 / 插件 / 专家三页共用）：`.list-body` / `.list-bar`(`.list-count` + `.list-acts`) / `.list` > `.list-row`(`.row-main` > `.row-title` + `.row-desc`/`.row-meta`；`.row-acts`，`.sep` 隔开删除) / `.row-detail` · `.lbl`(`.ok`/`.warn`/`.vio`，无边框文字标签) · `.list-msg` / `.list-empty`。整页单清单不再套可折叠组头；行内只两级文字，标签不画胶囊。
+**设置面板** [settings-panel-base.css](frontend/components/settings/panels/settings-panel-base.css)（`<style scoped src>` 引入）：`.panel` / `.panel-header`(h3 14/600 + `.panel-desc` 12 次要) / `.panel-body`(右 padding 4px) · `.setting-select`(28px) · `.retry-btn`。
+**折叠分组** [settings-groups.css](frontend/components/settings/panels/settings-groups.css)（AgentPanel 专用）：`.grp` / `.grp-head` / `.grp-caret`(展开转 90°) / `.grp-body` · `.hint`(`.err`/`.muted`) · `.link-btn` · `.flag`(`.ok`/`.vio`)。
+**清单面板** [settings-list.css](frontend/components/settings/panels/settings-list.css)（技能 / 插件 / 专家三页共用）：`.list-body` / `.list-bar`(`.list-count` + `.list-acts`) / `.list` > `.list-row`(`.row-main` > `.row-title` + `.row-desc`/`.row-meta`；`.row-acts`，`.sep` 隔开删除) / `.row-detail` · `.lbl`(`.ok`/`.warn`/`.vio`，无边框文字标签) · `.list-msg` / `.list-empty`。整页单清单不再套可折叠组头；行内只两级文字，标签不画胶囊。
 
-**审批/权限卡** [approval-card.css](src/styles/approval-card.css)（`.ap-*`）：`.ap-card`(`--bg-elevated` + `--card-warn-border` + 10px) · `.ap-perm` 权限变体 · `.ap-code`(mono + `--accent-cyan`) · `.ap-risk.*` / `.ap-env.*` 徽章 · `.ap-actions` + `.ap-btn-{grant,always,session,deny}`（语义色是卡片独立的绿/青/灰，不随强调色）。宿主布局留 scoped，覆盖用「宿主类 + .ap-*」复合选择器。
+**审批/权限卡** [approval-card.css](frontend/styles/approval-card.css)（`.ap-*`）：`.ap-card`(`--bg-elevated` + `--card-warn-border` + 10px) · `.ap-perm` 权限变体 · `.ap-code`(mono + `--accent-cyan`) · `.ap-risk.*` / `.ap-env.*` 徽章 · `.ap-actions` + `.ap-btn-{grant,always,session,deny}`（语义色是卡片独立的绿/青/灰，不随强调色）。宿主布局留 scoped，覆盖用「宿主类 + .ap-*」复合选择器。
 
-**图标**：内联 SVG，`stroke="currentColor"` + `fill="none"`（自动适配主题）。尺寸：标题栏/标签 14 · 设置导航 16 · 卡内 15 · 按钮内 14。复用图标放 `src/components/icons/`。
+**图标**：内联 SVG，`stroke="currentColor"` + `fill="none"`（自动适配主题）。尺寸：标题栏/标签 14 · 设置导航 16 · 卡内 15 · 按钮内 14。复用图标放 `frontend/components/icons/`。
 现存图标只有三类：标签页功能图标、纯图标控件、类型/状态指示（文件类型、传输方向、命令补全种类）。Docker 入口与页面空态统一鲸鱼图形 —— 空态图形是本项目唯一的例外。
 
-**文件类型图标**（上一条的唯一例外）[FileTypeIcon.vue](src/components/icons/FileTypeIcon.vue)：通用类型仍按描边画、颜色读 `--accent-*`；品牌类型（41 枚，simple-icons CC0 vendor 成常量）按填充画、颜色取公布品牌色且**刻意不随主题变**，靠一层 `color-mix(--text-primary 55%)` 的 `paint-order: stroke` 底衬在浅底/米纸上兜轮廓。判据单一来源 `src/components/icons/file-type-icons.ts`，扩展名与文件名只登记一次，别再往组件里抄清单。
+**文件类型图标**（上一条的唯一例外）[FileTypeIcon.vue](frontend/components/icons/FileTypeIcon.vue)：通用类型仍按描边画、颜色读 `--accent-*`；品牌类型（41 枚，simple-icons CC0 vendor 成常量）按填充画、颜色取公布品牌色且**刻意不随主题变**，靠一层 `color-mix(--text-primary 55%)` 的 `paint-order: stroke` 底衬在浅底/米纸上兜轮廓。判据单一来源 `frontend/components/icons/file-type-icons.ts`，扩展名与文件名只登记一次，别再往组件里抄清单。
 
-**标签状态点**：6px 圆点，活动 `--accent-primary` / 重连中 `--status-warn-text` 脉冲 / 断连放弃 `--accent-red`；判据单一来源 `src/utils/tab-status.ts`（标签栏、溢出菜单、MRU 切换器三处共用）。
+**标签状态点**：6px 圆点，活动 `--accent-primary` / 重连中 `--status-warn-text` 脉冲 / 断连放弃 `--accent-red`；判据单一来源 `frontend/utils/tab-status.ts`（标签栏、溢出菜单、MRU 切换器三处共用）。
 
 **目录**：`components/` 按域分 `common|ssh|agent|chat|home|settings|icons|knowledge`；逻辑 `composables/`；状态 `stores/`（Pinia）。
 
@@ -155,4 +155,4 @@ hover/active 用 `--bg-hover`/`--bg-active`，过渡 `var(--transition-fast)`；
 
 ## 参考
 
-[variables.css](src/styles/variables.css) · [global.css](src/styles/global.css) · [button.css](src/styles/button.css) · [approval-card.css](src/styles/approval-card.css) · [useAppearance.ts](src/composables/useAppearance.ts) · [appearance-tokens.ts](src/utils/appearance-tokens.ts) · [App.vue](src/App.vue) · [TitleBar.vue](src/layouts/TitleBar.vue) · [SshView.vue](src/views/ssh/SshView.vue) · [SettingsDialog.vue](src/components/common/SettingsDialog.vue)
+[variables.css](frontend/styles/variables.css) · [global.css](frontend/styles/global.css) · [button.css](frontend/styles/button.css) · [approval-card.css](frontend/styles/approval-card.css) · [useAppearance.ts](frontend/composables/useAppearance.ts) · [appearance-tokens.ts](frontend/utils/appearance-tokens.ts) · [App.vue](frontend/App.vue) · [TitleBar.vue](frontend/layouts/TitleBar.vue) · [SshView.vue](frontend/views/ssh/SshView.vue) · [SettingsDialog.vue](frontend/components/common/SettingsDialog.vue)

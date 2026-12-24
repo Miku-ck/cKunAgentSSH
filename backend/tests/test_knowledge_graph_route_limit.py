@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 from routes.knowledge_graph import router as knowledge_graph_router
 
-# 前端 src/composables/useKnowledgeGraph.ts 的两个上限。改任一侧都要同步另一侧，
+# 前端 frontend/composables/useKnowledgeGraph.ts 的两个上限。改任一侧都要同步另一侧，
 # 这两个常量就是两侧的锚点。
 FRONTEND_MAX_NODES = 600
 FRONTEND_MAX_DOCS = 400

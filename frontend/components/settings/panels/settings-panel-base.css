@@ -1,0 +1,75 @@
+/**
+ * 设置面板共享样式 —— 由 frontend/components/settings/panels/*.vue 以
+ * <style scoped src="./settings-panel-base.css"> 各自引入。
+ *
+ * 刻意不放 global.css：这些类名在别处另有含义（AgentMemoryView / AccessModal /
+ * AgentRunsTable 等多处有 .btn），全局规则会按属性并集漏染到那些元素上；scoped src
+ * 让每个面板各自持有一份带自己 data-v 的规则，作用域与原来逐字节一致。
+ *
+ * 收敛前四份/七份副本已漂移，以下取值按「带 :hover 反馈的完整版」统一：
+ *   .panel-header margin-bottom 16px（4 份）vs 20px（3 份）→ 16px
+ *   .setting-select 32px + 14px + 左右 16px + 下拉箭头 + hover/focus（Appearance/Chat/Ops）
+ *     ← 2026-11 按「24 栅格规则」选择器规范统一：高度 32px / 字号 14px /
+ *       左右内边距 16px；AgentPanel 的 26px/无箭头紧凑变体与 OpsPanel 缺 :hover
+ *       均已并入完整版；AgentPanel 仍保留自己的 flex-shrink 与 :disabled（本地差异，不是漂移）
+ *   .panel-body 的 padding-right: 4px；ModelsPanel 的 scrollbar-width: none
+ *     是有意差异，留在它自己的 scoped 块里
+ */
+
+.panel { height: 100%; display: flex; flex-direction: column; }
+.panel-header { margin-bottom: var(--spacing-16); flex-shrink: 0; }
+.panel-header h3 { margin: 0; font-size: 1.0769rem; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: var(--spacing-6); }
+.panel-body { flex: 1; overflow-y: auto; padding-right: var(--spacing-4); }
+
+.setting-select {
+  height: var(--control-h);
+  padding: 0 var(--spacing-20) 0 var(--padding);
+  background: var(--bg-input);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 1.0769rem;
+  font-family: var(--font-spec);
+  outline: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  transition: border-color 0.15s ease;
+}
+/* 原生箭头隐藏后自绘：伪元素 + mask，颜色取 --text-tertiary 令牌。
+   原实现把箭头作为 background-image 内嵌 SVG，stroke 写死 #8b949e ——
+   那是深色主题的灰，浅色主题下既不随 --text-tertiary 加深也不跟令牌。 */
+.setting-select::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translateY(-50%);
+  background-color: var(--text-tertiary);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cpolyline points='3 5 6 8 9 5'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cpolyline points='3 5 6 8 9 5'/%3E%3C/svg%3E") no-repeat center / contain;
+  pointer-events: none;
+}
+.setting-select:hover { border-color: var(--border-default); }
+/* 键盘 Tab 聚焦才给强调色描边；鼠标点击由原生下拉箭头/展开态承担反馈，
+   与首页输入框「输入时框不变色」同一口径。native select 的 :focus-visible
+   在鼠标点击时不命中（文本输入才命中），这里可以放心使用。 */
+.setting-select:focus-visible { border-color: var(--accent-primary); }
+
+/* 「重试」小按钮：MemoryPanel 与 ChatPanel 的读失败提示行共用。
+   ChatPanel 先前只写了类名没写规则 —— scoped 样式不跨组件，那颗按钮什么皮都没有：
+   global.css 的 button reset 断了边框与底色，剩下的就是 UA 默认字号硬贴在 11.5px 的
+   提示文案旁边，且没有 color（跟着父级取 --text-primary 那一档亮度）。 */
+.retry-btn {
+  padding: 1px var(--spacing-8);
+  font-size: 0.8462rem;
+  color: var(--text-secondary);
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.retry-btn:hover { color: var(--text-primary); background: color-mix(in srgb, var(--bg-elevated-solid) 45%, var(--bg-input)); }

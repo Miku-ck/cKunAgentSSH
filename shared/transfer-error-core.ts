@@ -13,7 +13,7 @@
  *   1. `name = 'TransferError:<CODE>'` —— 仓库实证保真性最强的通道（与 SSH 侧同法）
  *   2. 自定义 `code`/`retryable` 属性 —— 可能存活，存活时优先
  * 并把 retryable 变为 **code 的纯函数**：生产端与消费端不可能对同一 code 有两种理解
- * （同仓先例见 src/stores/server-monitor.ts:120 的注释口径）。
+ * （同仓先例见 frontend/stores/server-monitor.ts:120 的注释口径）。
  *
  * 约束：本文件必须保持平台无关 — 不得 import electron / node 内置模块。
  */

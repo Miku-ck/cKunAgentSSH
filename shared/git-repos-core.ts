@@ -462,7 +462,7 @@ export function draftCommitMessage(files: string[]): string {
   else if (files.every(isDoc)) type = 'docs'
   else if (files.every(isConfig)) type = 'chore'
   else if (files.some(p => /fix|bug|hotfix|patch|crash/i.test(p))) type = 'fix'
-  // scope = 全部文件的最深公共目录的最后一段（src/git/… → git）；无公共目录不带 scope
+  // scope = 全部文件的最深公共目录的最后一段（frontend/git/… → git）；无公共目录不带 scope
   const dirs = files.map(p => {
     const segs = p.split(/[\\/]/)
     segs.pop()

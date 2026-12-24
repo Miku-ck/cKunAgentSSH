@@ -1,4 +1,4 @@
-"""面板实际提交的键 ⇄ src/api 声明的 payload 类型（round 23）。
+"""面板实际提交的键 ⇄ frontend/api 声明的 payload 类型（round 23）。
 
 round 22 的键契约比的是「前端的类型」与「后端 pydantic 模型」。那两条规则
 抓不到本轮的真实事故：`ModelConfigPayload` 里声明了 reasoning_tokens，类型上
@@ -25,7 +25,7 @@ from api_source import SOURCE_LABEL, frontend_api_source  # noqa: E402
 from test_settings_key_contract import _balanced, _keys_of_object  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-PANEL_VUE = ROOT / "src" / "components" / "settings" / "panels" / "ModelsPanel.vue"
+PANEL_VUE = ROOT / "frontend" / "components" / "settings" / "panels" / "ModelsPanel.vue"
 
 
 def _strip_comments(src: str) -> str:
@@ -52,7 +52,7 @@ def panel_src():
 
 
 def _payload_block(src: str) -> str:
-    """src/api 里 ModelConfigPayload 接口的整块文本（含两端花括号）。"""
+    """frontend/api 里 ModelConfigPayload 接口的整块文本（含两端花括号）。"""
     m = re.search(r"export interface ModelConfigPayload\s*\{", src)
     if not m:
         raise AssertionError(f"{SOURCE_LABEL} 里找不到 ModelConfigPayload 接口")

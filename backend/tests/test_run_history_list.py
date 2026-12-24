@@ -138,7 +138,7 @@ def test_端点_越界分页参数被拒(runs_db):
 
 
 def _agent_run_row_keys() -> set[str]:
-    """解析 src/api 里 AgentRunRow 接口的成员名（先剥注释）。
+    """解析 frontend/api 里 AgentRunRow 接口的成员名（先剥注释）。
 
     剥注释这条不是讲究排版：`//[^\n]*` 不去掉的话，接口上方那句"没有目标主机与
     审批档"会被当成字段名读进来（round22 的 CI-yml 解析守卫就是被注释里的
