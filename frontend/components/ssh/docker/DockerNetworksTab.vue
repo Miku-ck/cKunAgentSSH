@@ -35,7 +35,7 @@
 <script setup lang="ts">
 // DockerNetworksTab.vue — 网络页签的纯视图。取数、rm/prune 都在 DockerView。
 import { computed } from 'vue'
-import { isBuiltinNetwork, labelHint, type NetworkRow } from '@/stores/docker-core'
+import { isBuiltinNetwork, labelHint, type NetworkRow } from '@/utils/docker-core'
 import { useDockerHost } from './context'
 import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 

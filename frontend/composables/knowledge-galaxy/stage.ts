@@ -20,7 +20,7 @@ import {
   type GalaxyEdgeMode,
   type GalaxyMode,
   type GalaxyUniverse,
-} from '@/utils/knowledge-galaxy-core'
+} from '@/utils/knowledge-galaxy/knowledge-galaxy-core'
 import {
   buildGalaxyScene,
   computeGalaxyLook,
@@ -28,11 +28,11 @@ import {
   type GalaxyLookBuffers,
   type GalaxyLookState,
   type GalaxySceneBuffers,
-} from '@/utils/knowledge-galaxy-buffers'
-import { GalaxyRenderer } from '@/utils/knowledge-galaxy-renderer'
-import { collectGalaxyHud, projectGalaxyNodes, PROJ_FLOATS, type GalaxyHudState } from '@/utils/knowledge-galaxy-frame'
-import { createGalaxyHudFrame, drawGalaxyHud } from '@/utils/knowledge-galaxy-hud'
-import { readGalaxyPalette, type GalaxyRgb } from '@/utils/knowledge-galaxy-theme'
+} from '@/utils/knowledge-galaxy/knowledge-galaxy-buffers'
+import { GalaxyRenderer } from '@/utils/knowledge-galaxy/knowledge-galaxy-renderer'
+import { collectGalaxyHud, projectGalaxyNodes, PROJ_FLOATS, type GalaxyHudState } from '@/utils/knowledge-galaxy/knowledge-galaxy-frame'
+import { createGalaxyHudFrame, drawGalaxyHud } from '@/utils/knowledge-galaxy/knowledge-galaxy-hud'
+import { readGalaxyPalette, type GalaxyRgb } from '@/utils/knowledge-galaxy/knowledge-galaxy-theme'
 
 const BG_STAR_COUNT = 2400
 /** 上屏恒星上限：超出时留下最亮的一批 */

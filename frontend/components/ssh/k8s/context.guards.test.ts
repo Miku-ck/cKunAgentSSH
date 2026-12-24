@@ -110,7 +110,7 @@ describe('与 Docker 页共用同一份远程目标底座', () => {
     expect(src).toContain('isOutputTruncated(')
   })
   it('底座只从 k8s-core 取命令构造器，自己不拼 kubectl 串', () => {
-    expect(src).toContain("from '@/stores/k8s-core'")
+    expect(src).toContain("from '@/utils/k8s-core'")
     // 命令串一律来自 k8s-core；本文件里的 kubectl 字样只许出现在注释与状态栏标签里
     expect(src).not.toMatch(/`\s*kubectl/)
   })

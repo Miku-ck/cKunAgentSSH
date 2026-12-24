@@ -37,7 +37,7 @@
 <script setup lang="ts">
 // K8sEventsTab.vue — 事件页签的纯视图。Warning/Normal 的取数范围由工具条的开关决定。
 import { computed } from 'vue'
-import type { EventRow, K8sError } from '@/stores/k8s-core'
+import type { EventRow, K8sError } from '@/utils/k8s-core'
 import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 
 /** 与 SftpPane 同口径：超过 2000 行只画前 2000，尾部给截断提示 */

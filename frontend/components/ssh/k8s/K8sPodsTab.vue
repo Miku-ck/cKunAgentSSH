@@ -56,7 +56,7 @@
 <script setup lang="ts">
 // K8sPodsTab.vue — Pod 页签的纯视图。排序、取数与动作下发都在 K8sView。
 import { computed } from 'vue'
-import { ACTION_CONSEQUENCE, podRowKey, podTone, type K8sError, type PodRow } from '@/stores/k8s-core'
+import { ACTION_CONSEQUENCE, podRowKey, podTone, type K8sError, type PodRow } from '@/utils/k8s-core'
 import { useK8sHost } from './context'
 import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 

@@ -110,7 +110,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { GpuProcessEntry, GpuSample, ServerMetrics } from '@/stores/server-monitor-core'
+import type { GpuProcessEntry, GpuSample, ServerMetrics } from '@/utils/server-monitor-core'
 import { NvGauge } from './NvGauge'
 import {
   averageSeries,

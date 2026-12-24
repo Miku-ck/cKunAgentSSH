@@ -147,7 +147,7 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import ToggleSwitch from '../settings/fields/ToggleSwitch.vue'
 import { useKnowledgeGraphSettingsStore } from '@/stores/knowledge-graph-settings'
-import type { GalaxyEdgeMode, GalaxyMode } from '@/utils/knowledge-galaxy-core'
+import type { GalaxyEdgeMode, GalaxyMode } from '@/utils/knowledge-galaxy/knowledge-galaxy-core'
 
 /** 星河坞站同款选项（坞站只在独立使用时渲染；嵌入工作台后这里是唯一入口） */
 const GALAXY_MODES: { id: GalaxyMode; label: string; tip: string }[] = [

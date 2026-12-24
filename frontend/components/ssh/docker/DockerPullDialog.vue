@@ -43,7 +43,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useModalFocusTrap } from '../../../composables/useModalFocusTrap'
 import { useToastStore } from '@/stores/toast'
-import { pullCmd, type DockerError } from '@/stores/docker-core'
+import { pullCmd, type DockerError } from '@/utils/docker-core'
 import { AUDIT_ACTION_DOCKER } from '@/utils/remote-audit'
 import { useDockerHost } from './context'
 

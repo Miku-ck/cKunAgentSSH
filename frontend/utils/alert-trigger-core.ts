@@ -12,14 +12,14 @@
  *   持久化交给 composables/useAlertMonitorTasks.ts（独立 localStorage 键、防抖写）；
  *   本文件只负责规则引擎、冷却状态机与诊断文本，以及任务结构的校验与模板。
  *
- * 关键样本契约（对齐 stores/server-monitor-core.ts，集成者合并时需复核）：
+ * 关键样本契约（对齐 utils/server-monitor-core.ts，集成者合并时需复核）：
  * - computeCpuDiff 首轮/计数器未前进返回全 0（server-monitor-core.ts:603-604）→
  *   cpu/iowait 的全 0 样本不计入连续越限（不升不降），否则「CPU<10%」类低阈值规则
  *   会把无效差分当成连续越限；
  * - 采集连败转后台重试期间（server-monitor.ts enterRetryMode，polling=false）current
  *   停更，样本冻结不喂计数，连续计数以最后一次成功样本为准，不因时间流逝虚增。
  */
-import type { ServerMetrics } from '@/stores/server-monitor-core'
+import type { ServerMetrics } from '@/utils/server-monitor-core'
 
 // ── 规则模型 ──
 

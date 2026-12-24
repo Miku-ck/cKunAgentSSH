@@ -18,7 +18,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, reactive, ref } from 'vue'
-import type { ServerMetrics } from '@/stores/server-monitor-core'
+import type { ServerMetrics } from '@/utils/server-monitor-core'
 import {
   alertMonitorTemplate,
   type AlertMonitorTask,

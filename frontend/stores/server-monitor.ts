@@ -26,7 +26,7 @@ import {
   type GpuProcessEntry,
   type ProcessTopEntry,
   type RawStat,
-} from './server-monitor-core'
+} from '@/utils/server-monitor-core'
 import { isRetryable } from '@/types/ssh-error-types'
 
 const POLL_INTERVAL_MS = 5000

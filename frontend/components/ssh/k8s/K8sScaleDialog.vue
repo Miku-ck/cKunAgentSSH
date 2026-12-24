@@ -36,7 +36,7 @@
 // 拦在这里才不会先下发一条注定失败的命令、再在审计链里留一条噪声）。
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useModalFocusTrap } from '../../../composables/useModalFocusTrap'
-import { ACTION_CONSEQUENCE, validateReplicas, type WorkloadRow } from '@/stores/k8s-core'
+import { ACTION_CONSEQUENCE, validateReplicas, type WorkloadRow } from '@/utils/k8s-core'
 
 const props = defineProps<{ row: WorkloadRow; submitting: boolean }>()
 const emit = defineEmits<{ close: []; submit: [replicas: number] }>()

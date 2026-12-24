@@ -9,7 +9,7 @@
  * 按失败处理会让人删掉一份好备份重导一遍。
  *
  * 这条判据原先写着两份逐字相同的实现 —— `electron/ssh-manager.ts` 与
- * `frontend/stores/docker-core.ts` 各一份，两边注释都自述「与对侧同一口径」，而那正是
+ * `frontend/utils/docker-core.ts` 各一份，两边注释都自述「与对侧同一口径」，而那正是
  * 漂移的前兆：改一侧忘另一侧时，渲染层把「未知」报成失败、主进程却保留产物，
  * 用户看到的结论取决于走了哪条腿。收敛路径与本仓既有家族一致
  * （ssh-error-core / transfer-error-core / port-core / github-accel-core）。

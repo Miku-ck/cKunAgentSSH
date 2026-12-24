@@ -52,7 +52,7 @@ import {
   markTriggered,
   type AlertRule,
 } from '@/utils/alert-trigger-core'
-import type { ServerMetrics } from '@/stores/server-monitor-core'
+import type { ServerMetrics } from '@/utils/server-monitor-core'
 
 /**
  * 解析默认模型（先例 ssh-ai.ts:759-763 getDefaultModelId 的最小复刻）：

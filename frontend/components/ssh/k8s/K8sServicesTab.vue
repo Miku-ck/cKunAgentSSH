@@ -44,8 +44,8 @@
 <script setup lang="ts">
 // K8sServicesTab.vue — 服务页签的纯视图。这一页只读：四个窄动作里没有改服务的。
 import { computed } from 'vue'
-import type { K8sError, ServiceRow } from '@/stores/k8s-core'
-import { serviceRowKey } from '@/stores/k8s-core'
+import type { K8sError, ServiceRow } from '@/utils/k8s-core'
+import { serviceRowKey } from '@/utils/k8s-core'
 import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 
 /** 与 SftpPane 同口径：超过 2000 行只画前 2000，尾部给截断提示 */

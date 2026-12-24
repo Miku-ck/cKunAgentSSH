@@ -62,7 +62,7 @@
 // 用量优先级：inspect 的 UsageData（新版才给）→ 列表富集的 docker system df -v；都缺则「—」。
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useModalFocusTrap } from '../../../composables/useModalFocusTrap'
-import { parseVolumeInspect, volumeInspectCmd, volumeUsageSummary, type DockerError, type VolumeInspect, type VolumeRow } from '@/stores/docker-core'
+import { parseVolumeInspect, volumeInspectCmd, volumeUsageSummary, type DockerError, type VolumeInspect, type VolumeRow } from '@/utils/docker-core'
 import { useDockerHost } from './context'
 
 const props = defineProps<{ volume: VolumeRow }>()

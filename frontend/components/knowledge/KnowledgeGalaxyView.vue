@@ -151,8 +151,8 @@
 /**
  * 知识图谱星河视图：每篇笔记（或每个实体）是一颗恒星，文件夹（或实体类型）是星座，
  * 共现 / 语义关系是发光星丝。GPU 已解禁（2026-12-16），本档是全项目唯一的 WebGL
- * 渲染面 —— 布局与双模式数据适配在 utils/knowledge-galaxy-core.ts（纯函数、单测钉死），
- * 实例化缓冲装配在 utils/knowledge-galaxy-buffers.ts，着色器与渲染器在
+ * 渲染面 —— 布局与双模式数据适配在 utils/knowledge-galaxy/knowledge-galaxy-core.ts（纯函数、单测钉死），
+ * 实例化缓冲装配在 utils/knowledge-galaxy/knowledge-galaxy-buffers.ts，着色器与渲染器在
  * utils/knowledge-galaxy-{shaders,renderer}.ts；舞台（相机 / 帧循环 / GPU 生命周期）在
  * composables/knowledge-galaxy/stage.ts，本组件只管取数、交互接线与面板。
  *
@@ -179,8 +179,8 @@ import {
   type GalaxyEdgeMode,
   type GalaxyMode,
   type GalaxyUniverse,
-} from '@/utils/knowledge-galaxy-core'
-import { readGalaxyPalette, type GalaxyRgb } from '@/utils/knowledge-galaxy-theme'
+} from '@/utils/knowledge-galaxy/knowledge-galaxy-core'
+import { readGalaxyPalette, type GalaxyRgb } from '@/utils/knowledge-galaxy/knowledge-galaxy-theme'
 
 const emit = defineEmits<{ 'switch-view': [view: 'star'] }>()
 

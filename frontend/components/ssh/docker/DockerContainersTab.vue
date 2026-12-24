@@ -51,8 +51,8 @@
 // DockerContainersTab.vue — 容器页签的纯视图：排序、取数、动作编排都在 DockerView。
 // 动作按钮只抛事件，父级拿事件里的行去跑 docker 命令（动作锁也从底座取，不在此自持）。
 import { computed } from 'vue'
-import { isAbnormal } from '@/stores/docker-core'
-import type { ContainerRow } from '@/stores/docker-core'
+import { isAbnormal } from '@/utils/docker-core'
+import type { ContainerRow } from '@/utils/docker-core'
 import { useDockerHost } from './context'
 import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 

@@ -30,7 +30,7 @@ import {
   describeThrownDockerError,
   dockerErrorFromResult,
   type DockerError,
-} from '@/stores/docker-core'
+} from '@/utils/docker-core'
 import { isOutputTruncated } from '../../../../shared/exec-outcome-core'
 
 export const TABS = [

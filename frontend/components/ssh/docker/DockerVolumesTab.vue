@@ -35,7 +35,7 @@
 <script setup lang="ts">
 // DockerVolumesTab.vue — 卷页签的纯视图。取数、用量富集、rm/prune 都在 DockerView。
 import { computed } from 'vue'
-import { labelHint, type VolumeRow } from '@/stores/docker-core'
+import { labelHint, type VolumeRow } from '@/utils/docker-core'
 import { useDockerHost } from './context'
 import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 

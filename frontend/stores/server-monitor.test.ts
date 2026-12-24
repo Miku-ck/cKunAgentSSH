@@ -3,7 +3,7 @@
  * fixture 取自真实 Linux（WSL2 Ubuntu 26.04）上 METRICS_CMD / PROCS_CMD 的输出
  */
 import { describe, expect, it, vi } from 'vitest'
-import { parseMetricsRaw, parseProcsRaw, annotatePortUsers, computeCpuDiff, describeMonitorError, type PortEntry } from './server-monitor-core'
+import { parseMetricsRaw, parseProcsRaw, annotatePortUsers, computeCpuDiff, describeMonitorError, type PortEntry } from '@/utils/server-monitor-core'
 
 const FIXTURE = [
   '===CKUN_MON===',

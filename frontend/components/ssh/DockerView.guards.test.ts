@@ -206,7 +206,7 @@ describe('健康状态与计数', () => {
   it('unhealthy 归入异常：行警示与状态栏三计数互不重叠', () => {
     // 判据只有一处定义，父级排序/计数与页签配色必须共用它
     expect(containersTabSrc).toContain('abnormal: isAbnormal(item.row)')
-    expect(containersTabSrc).toContain("isAbnormal } from '@/stores/docker-core'")
+    expect(containersTabSrc).toContain("isAbnormal } from '@/utils/docker-core'")
     expect(src).toMatch(/const runningCount = computed\(\(\) =>[\s\S]*?c\.state === 'running' && !isAbnormal\(c\)/)
     expect(src).toMatch(/const abnormalCount = computed\(\(\) => containers\.value\.filter\(isAbnormal\)\.length\)/)
   })

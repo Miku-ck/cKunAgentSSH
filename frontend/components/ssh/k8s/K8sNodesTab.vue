@@ -44,7 +44,7 @@
 <script setup lang="ts">
 // K8sNodesTab.vue — 节点页签的纯视图。取数与富集都在 K8sView。
 import { computed } from 'vue'
-import type { K8sError, NodeRow } from '@/stores/k8s-core'
+import type { K8sError, NodeRow } from '@/utils/k8s-core'
 import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 
 /** 与 SftpPane 同口径：超过 2000 行只画前 2000，尾部给截断提示 */

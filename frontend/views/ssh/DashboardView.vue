@@ -306,8 +306,8 @@ import { toFriendlyMessage } from '@/api/client'
 import { LOAD_HOT, LOAD_WARM, PCT_HOT, PCT_WARM, loadChartMax } from '@/utils/nvtop-scale'
 import GpuNvtopPanel from '@/components/ssh/GpuNvtopPanel.vue'
 import type { SSHConnection } from '@/stores/ssh'
-import type { ProcessTopEntry, PortEntry, GpuProcessEntry } from '@/stores/server-monitor-core'
-import { PORT_SERVICE_NAMES } from '@/stores/server-monitor-core'
+import type { ProcessTopEntry, PortEntry, GpuProcessEntry } from '@/utils/server-monitor-core'
+import { PORT_SERVICE_NAMES } from '@/utils/server-monitor-core'
 
 const monitor = useServerMonitorStore()
 const sshStore = useSSHStore()

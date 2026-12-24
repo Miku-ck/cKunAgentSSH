@@ -22,7 +22,7 @@
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import type { GalaxyEdgeMode, GalaxyMode } from '@/utils/knowledge-galaxy-core'
+import type { GalaxyEdgeMode, GalaxyMode } from '@/utils/knowledge-galaxy/knowledge-galaxy-core'
 
 export const useKnowledgeGraphSettingsStore = defineStore('knowledgeGraphSettings', () => {
   const showIsolated = ref(false)

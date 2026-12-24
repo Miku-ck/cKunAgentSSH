@@ -174,7 +174,7 @@ import {
   getOneCmd, getOneYamlCmd, logsCmd, objectEventsCmd,
   parseEvents, parseResourceDetail, podContainerNames, k8sErrText,
   type EventRow, type K8sError, type ResourceDetail,
-} from '@/stores/k8s-core'
+} from '@/utils/k8s-core'
 import { useK8sHost } from './context'
 
 const props = defineProps<{

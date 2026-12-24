@@ -88,7 +88,7 @@
 // DockerNetworkDetailDialog.vue — 网络详情：基础 + IPAM 表 + 连接容器表 + 标签 / 驱动选项，底部快捷删除。
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useModalFocusTrap } from '../../../composables/useModalFocusTrap'
-import { isBuiltinNetwork, networkInspectCmd, parseNetworkInspect, type DockerError, type NetworkInspect, type NetworkRow } from '@/stores/docker-core'
+import { isBuiltinNetwork, networkInspectCmd, parseNetworkInspect, type DockerError, type NetworkInspect, type NetworkRow } from '@/utils/docker-core'
 import { useDockerHost } from './context'
 
 const props = defineProps<{ network: NetworkRow }>()

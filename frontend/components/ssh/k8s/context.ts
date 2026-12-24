@@ -32,7 +32,7 @@ import {
   withExecDeadline,
   type K8sEnvProbe,
   type K8sError,
-} from '@/stores/k8s-core'
+} from '@/utils/k8s-core'
 import { isOutputTruncated } from '../../../../shared/exec-outcome-core'
 import { useRemoteTarget, type RemoteTarget } from '../remote-target'
 

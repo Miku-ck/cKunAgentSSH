@@ -240,7 +240,7 @@ import {
   dockerErrorFromResult, describeThrownDockerError,
   type ContainerRow, type ContainerInspect, type ContainerStats, type DockerError,
   type HealthState,
-} from '@/stores/docker-core'
+} from '@/utils/docker-core'
 import { useModalFocusTrap } from '../../../composables/useModalFocusTrap'
 
 const props = defineProps<{

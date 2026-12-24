@@ -9,7 +9,7 @@
  *
  * 坐标系：世界原点在场景中心、y 向下、z 朝向相机（z 越大离相机越近）。
  */
-import { fnv1a } from '../../shared/knowledge-graph-layout'
+import { fnv1a } from '../../../shared/knowledge-graph-layout'
 import { KG_MAX_EDGES } from '@/composables/knowledge-graph/limits'
 import {
   KG_ENTITY_TYPES,

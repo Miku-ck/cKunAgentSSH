@@ -293,7 +293,7 @@ import {
   countPrunedLines, isAbnormal, isBuiltinNetwork,
   describeThrownDockerError,
   type ContainerRow, type ImageRow, type VolumeRow, type NetworkRow, type SystemDfRow, type DockerError,
-} from '@/stores/docker-core'
+} from '@/utils/docker-core'
 // exec 三态判据与主进程 ssh-manager 同源（判据源 shared/exec-outcome-core.ts）；
 // 截断标记的判据同理，两侧字面量一份。
 import { classifyExit, isOutputTruncated } from '../../../shared/exec-outcome-core'

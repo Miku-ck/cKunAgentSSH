@@ -11,8 +11,8 @@
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useModalFocusTrap } from '../../../composables/useModalFocusTrap'
-import { imageLabel, suggestTarName, validateSaveName, ensureTarSuffix, validateRemoteDir, joinRemotePath, dockerLoadCmd } from '@/stores/docker-core'
-import type { ImageRow } from '@/stores/docker-core'
+import { imageLabel, suggestTarName, validateSaveName, ensureTarSuffix, validateRemoteDir, joinRemotePath, dockerLoadCmd } from '@/utils/docker-core'
+import type { ImageRow } from '@/utils/docker-core'
 import RemoteDirPicker from '../RemoteDirPicker.vue'
 
 const props = defineProps<{

@@ -8,7 +8,7 @@
  * ④task 文本包含主机名/规则/越限指标且 ≤4000 字符；⑤AlertMonitorTask 校验与模板。
  */
 import { describe, expect, it } from 'vitest'
-import type { ServerMetrics } from '@/stores/server-monitor-core'
+import type { ServerMetrics } from '@/utils/server-monitor-core'
 import {
   ALERT_HISTORY_TAIL,
   ALERT_TASK_MAX_CHARS,

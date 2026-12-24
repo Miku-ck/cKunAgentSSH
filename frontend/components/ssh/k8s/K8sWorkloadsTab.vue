@@ -70,7 +70,7 @@
 <script setup lang="ts">
 // K8sWorkloadsTab.vue — 负载页签的纯视图。取数与动作下发都在 K8sView。
 import { computed } from 'vue'
-import { ACTION_CONSEQUENCE, SCALABLE_KINDS, shortKind, workloadRowKey, type K8sError, type WorkloadRow } from '@/stores/k8s-core'
+import { ACTION_CONSEQUENCE, SCALABLE_KINDS, shortKind, workloadRowKey, type K8sError, type WorkloadRow } from '@/utils/k8s-core'
 import { useK8sHost } from './context'
 import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 

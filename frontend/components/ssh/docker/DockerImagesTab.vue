@@ -35,7 +35,7 @@
 // DockerImagesTab.vue — 镜像页签的纯视图。取数、拉取、导出/加载、prune 都在 DockerView；
 // 这里只把「引用列怎么读」这件事收敛到一个函数，避免表和状态栏各算一套口径。
 import { computed } from 'vue'
-import { imageLabel, imageUsageCount, type ContainerRow, type ImageRow } from '@/stores/docker-core'
+import { imageLabel, imageUsageCount, type ContainerRow, type ImageRow } from '@/utils/docker-core'
 import { useDockerHost } from './context'
 import ListRenderLimit from '@/components/ssh/ListRenderLimit.vue'
 

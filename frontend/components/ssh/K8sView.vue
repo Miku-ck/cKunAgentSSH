@@ -156,7 +156,7 @@
 
 <script setup lang="ts">
 // K8sView.vue — K8s 页的编排层：五个分段的取数、四个窄动作的下发、弹窗的开关。
-// 命令拼接与解析一律在 stores/k8s-core.ts，执行底座在 k8s/context.ts，页签只画不跑。
+// 命令拼接与解析一律在 utils/k8s-core.ts，执行底座在 k8s/context.ts，页签只画不跑。
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useToastStore } from '@/stores/toast'
 import { useConfirm } from '@/composables/useConfirm'
@@ -171,7 +171,7 @@ import {
   detailOfNode, detailOfPod, detailOfService, detailOfWorkload,
   type DetailTarget,
   type EventRow, type K8sError, type NodeRow, type PodRow, type ServiceRow, type WorkloadRow,
-} from '@/stores/k8s-core'
+} from '@/utils/k8s-core'
 import { provideK8sHost, readK8sContext, probeK8sEnv, TABS, type ListPin, type TabKey } from './k8s/context'
 import IconK8s from '@/components/icons/IconK8s.vue'
 import DockerConnectionPicker from './docker/DockerConnectionPicker.vue'
