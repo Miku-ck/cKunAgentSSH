@@ -295,7 +295,8 @@ describe('GitReposService 三仓同步（probe / catchup / merge / 主仓切换�
     const { interpretPull } = await import('../../shared/git-repos-core')
     const verdict = interpretPull(merge.stdout, merge.stderr, merge.code)
     expect(verdict.kind).toBe('diverged')
-  })
+    // 真 git 子进程链（clone→commit→push→probe→catchup→merge），全量并行跑时会贴近默认 5s 上限
+  }, 20000)
 
   it('syncProbeAll：目录被删的仓库按行上浮错误，不拖垮整批', async () => {
     const ghost = join(workDir, 'ghost-sync')
