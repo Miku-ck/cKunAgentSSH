@@ -67,7 +67,7 @@ from agent.memory import retriever as memory_retriever
 from agent.memory.embedding import get_embedding_client
 from agent.consciousness_tick import get_global_tick
 from agent.pending_delivery import PendingDeliveries
-from prompts import _current_time_str, SSH_MODE
+from prompts import SSH_MODE
 from safe_tokens import safe_max_tokens
 
 if TYPE_CHECKING:
@@ -183,86 +183,12 @@ def _build_agent_system_prompt(
     goal_text: str = "",
     identity_section: str = "",
 ) -> str:
-    """构建 Agent 系统提示（通用 harness 新序，spec §5）
-
-    拼装顺序：时间 → 任务性质提示（仅非对话）→ 中性基础身份 → 专家身份段
-              → goal/criteria/当前 step（结构化 goal/plan 注入段）→ 画像块
-              → 用户 system_prompt
-              → [对话引导 | 通用工具纪律 + 记忆/拆分/子Agent/输出格式]
-
-    identity_section: 专家身份段（build_identity_section(policy) 的结果），空串不追加任何字节。
-        紧随基础身份注入（身份层放最靠前以获得最高注意力），不再末尾追加。
-    is_change: 任务是否可能改变状态。None=未做意图识别，提示文案按「未判定（按变更对待）」，
-        不对称取舍保留（运维包选择规则消费该提示）。
-    goal_text: 结构化 goal/plan 注入段（routes._goal_plan_setup.load_goal_plan_state
-        渲染），空串不追加；纯对话任务由调用方不传（保持旧判据）。
-    """
-    from prompts import BASE_IDENTITY_PROMPT, GENERAL_TOOL_DISCIPLINE
-
-    time_injection = (
-        f"[系统时间] 当前时间：{_current_time_str()}。"
-        f"如用户询问日期/星期/时间，请以本信息为准，不要使用训练数据中的旧时间。"
+    """构建 Agent 系统提示字符串（唯一实现已迁至 agent/prompt_builder.py，保序且单一事实源）。"""
+    from agent.prompt_builder import build_agent_system_prompt
+    return build_agent_system_prompt(
+        req, profile_text, is_conversation_task,
+        is_change=is_change, goal_text=goal_text, identity_section=identity_section,
     )
-    parts = [time_injection]
-
-    # 任务性质提示：通用元数据，前置在身份层之前；运维身份段的选择规则引用它。
-    if not is_conversation_task:
-        if is_change is False:
-            nature = "只读"
-        elif is_change is True:
-            nature = "可能变更"
-        else:
-            nature = "未判定（按变更对待）"
-        parts.append(f"[任务性质] {nature}")
-
-    # 中性基础身份（领域无关，恒注入）+ 专家身份段（空串不加字节）
-    parts.append(BASE_IDENTITY_PROMPT)
-    if identity_section:
-        parts.append(identity_section)
-
-    # 结构化 goal/plan 注入段（_goal_plan_setup 渲染）：goal 是执行锚，
-    # 空 = 会话无结构化 goal（不追加任何字节）
-    if goal_text:
-        parts.append(goal_text)
-    if profile_text and not is_conversation_task:
-        parts.append(profile_text)
-    if req.system_prompt:
-        parts.append(req.system_prompt)
-
-    if is_conversation_task:
-        parts.append(
-            "本任务为纯对话型问题，请直接简洁回答，不要调用任何工具，不要做长篇规划。"
-            "回答应基于你自身的身份和能力，避免引用无关上下文或记忆。"
-        )
-    else:
-        parts.append(GENERAL_TOOL_DISCIPLINE)
-        parts.append(
-            "记忆使用：上下文里 [画像] 是常驻已知事实、[相关记忆] 是本轮检索到的历史经验，"
-            "可直接引用无需再调工具。需要更多历史经验、或判断某做法在其他主机上的先例时用 "
-            "memory_search；确认了值得长期保留的主机特性/操作教训时用 memory_add（进后台对账队列，"
-            "本轮不生效）；用户给出持久偏好、或要修正 [画像] 里的既有内容时用 block_update；"
-            "发现 [相关记忆] 里的事实已被证伪时用 memory_invalidate 作废它，不要留着互相矛盾的记忆。"
-        )
-        parts.append(
-            "任务拆分：面对复杂任务（涉及多文件修改、多步骤验证、跨模块重构等），请先在首轮输出一个简短的"
-            "子任务清单（用编号列表），然后逐个完成并验证。每完成一个子任务就明确标注"
-            "'✓ 子任务 N 完成'，便于追踪进度。若某个子任务卡住，先跳过并继续后续子任务，"
-            "最后统一汇报未完成项。这样即使迭代数耗尽，也能保证部分成果交付。"
-        )
-        parts.append(
-            "子 Agent：你可以使用 spawn_subagent 工具把独立子任务（如代码审查、方案设计、文档生成、"
-            "测试用例生成等）交给一个子 Agent 处理。子 Agent 是一次无工具的 LLM 推理调用，"
-            "适合做可独立完成的推理类任务。传入清晰的 task 和 system_prompt（角色设定），"
-            "可选 extra_context 提供代码片段等上下文。子 Agent 返回结果后，你负责整合并执行后续操作。"
-            "合理使用子 Agent 可以避免主上下文被细节淹没，提高复杂任务的执行效率。"
-        )
-        parts.append(
-            "输出格式：在工具调用迭代过程中保持输出简洁，避免把每一步的内心独白、英文碎碎念或执行日志写入正文。"
-            "完成所有操作后，用结构化中文报告总结：先给总体结论，再用 ## 二级标题分节，每个修复点独立成段，"
-            "代码用代码块包裹。标题、列表、代码块前后必须换行，确保 Markdown 渲染正确。"
-        )
-
-    return "\n\n".join(parts)
 
 
 
@@ -1094,29 +1020,27 @@ async def agent_run(req: AgentRunRequest, request: Request):
     # 会算在已被降级的旧值上；也绝不把 plan 抬回 normal/auto。
     permission_mode = clamp_permission_mode(permission_mode, policy.permission_ceiling)
 
-    # M3 修复：提取 system prompt 构建为独立函数
-    # 专家身份段在组装器内紧随基础身份注入（spec §5），不再末尾追加。
-    final_system_prompt = _build_agent_system_prompt(
+    # ── 插件工具装配（MCP）──
+    # 只加载「已启用 + 已确认」且被专家允许的插件；单个插件失败只记 warning，
+    # 不阻断整个 run。工具实例此刻先备好，注册放到 tool_registry 创建之后。
+    from agent.run_assembly import build_plugin_tools, register_plugin_tools
+    from agent.prompt_builder import build_system_prompt_sections
+    plugin_tools, plugin_warnings = await build_plugin_tools(
+        policy, selected_plugin_ids=req.selected_plugin_ids)
+    for _warning in plugin_warnings:
+        logger.warning("插件装配: %s", _warning)
+
+    # M3 修复：提取 system prompt 构建为独立函数；段偏移清单随轨迹记录供系统提示词视图切段。
+    # 插件安全约束只在真正下发工具的非对话任务注入（对话任务 tools=[]，不再误称「存在外部工具」）。
+    final_system_prompt, prompt_manifest = build_system_prompt_sections(
         req,
         profile_text,
         is_conversation_task,
         is_change=pre_intention.is_change if pre_intention else None,
         goal_text=goal_text,
         identity_section=build_identity_section(policy),
+        include_plugin_policy=bool(plugin_tools),
     )
-
-    # ── 插件工具装配（MCP）──
-    # 只加载「已启用 + 已确认」且被专家允许的插件；单个插件失败只记 warning，
-    # 不阻断整个 run。工具实例此刻先备好，注册放到 tool_registry 创建之后。
-    from agent.run_assembly import (
-        PLUGIN_PROMPT_SECTION, build_plugin_tools, register_plugin_tools,
-    )
-    plugin_tools, plugin_warnings = await build_plugin_tools(
-        policy, selected_plugin_ids=req.selected_plugin_ids)
-    for _warning in plugin_warnings:
-        logger.warning("插件装配: %s", _warning)
-    if plugin_tools:
-        final_system_prompt = final_system_prompt + "\n\n" + PLUGIN_PROMPT_SECTION
 
     # 应用演化配置（仅覆盖用户未显式传入的字段）
     # M3 修复：提取演化配置解析为独立函数
@@ -1326,14 +1250,16 @@ async def agent_run(req: AgentRunRequest, request: Request):
         _forget_run_environment(run_id)
         raise
 
-    # 收集运行轨迹（用于结束后生成情景记忆）
-    run_trace_tool_calls: list[dict] = []
+    # 收集运行轨迹（用于消息 agent_trace 快照、情景记忆与反思）
+    # 旧 tool_calls 表行与 Trace/Span 轨迹树均由 agent_trace.TraceCollector 统一落库，
+    # 这里只保留内存快照累加器（不阻塞 SSE 消费循环、不写数据库）。
+    from agent_trace.compat import ToolTraceAccumulator
+    _tool_trace_acc = ToolTraceAccumulator()
+    run_trace_tool_calls: list[dict] = _tool_trace_acc.items
 
     async def event_stream():
         """SSE 事件流（C7 修复：使用 Queue 多路复用 heartbeat 和 engine 事件）"""
         queue: asyncio.Queue = asyncio.Queue()
-        # H10 修复：待更新的 tool_call_id 队列（按 tool_call_start 顺序匹配 tool_call_result）
-        pending_tool_call_ids: list[str] = []
 
         # ── C7 修复：heartbeat 作为普通协程，往 queue 投递心跳标记 ──
         async def heartbeat_producer():
@@ -1385,6 +1311,7 @@ async def agent_run(req: AgentRunRequest, request: Request):
                     target_host=env_resolution.host,
                     enable_visible_terminal=req.visible_terminal,
                     system_prompt=final_system_prompt,
+                    system_prompt_manifest=prompt_manifest,
                     history=history,
                     memories=memory_contents,
                     config=harness_config,
@@ -1446,28 +1373,8 @@ async def agent_run(req: AgentRunRequest, request: Request):
         run_suspended = False
         suspended_pending: dict = {}
 
-        # ── Q-B4③：tool_call 落库挪到单写者后台任务 ──
-        # SSE 消费循环每次 yield 前不再被逐条 sqlite 写阻塞（add/update 各一次
-        # 连接开关，几十个工具调用的 run 光轨迹落库就吃掉数百毫秒吞吐）。
-        # 单写者按入队顺序消费，start 先于 result 落库；配对键用内存序号 seq，
-        # db 行 id 由写者在 add 完成后回填进 tc_db_ids（result 的 UPDATE 取用）。
-        tc_write_q: asyncio.Queue = asyncio.Queue()
-        tc_seq_counter = 0
-        tc_db_ids: dict[int, str] = {}
-
-        async def _tc_writer():
-            while True:
-                job = await tc_write_q.get()
-                try:
-                    if job is None:
-                        return
-                    await job()
-                except Exception as e:
-                    logger.warning("tool_call 后台落库失败: %s", e)
-                finally:
-                    tc_write_q.task_done()
-
-        tc_writer_task = asyncio.create_task(_tc_writer())
+        # 旧 tool_calls 表的兼容写入已收拢进 TraceCollector 后台队列（按 span_id 精确配对），
+        # SSE 消费循环只做纯内存快照累加，不再承担任何 tool_calls SQL 写入。
 
         # H14 修复：立即发送 state=thinking 事件，让前端马上显示"思考中..."提示
         # 原问题：从 fetch 发起到 driver 发出第一个 state 事件之间可能等 2-5 秒
@@ -1516,95 +1423,11 @@ async def agent_run(req: AgentRunRequest, request: Request):
                 elif event.get("type") == "tool_call_start":
                     # S1-01：兜底段的进度证据只有这个迭代号可累积
                     last_iteration = max(last_iteration, int(event.get("iteration", 0) or 0))
-                    # 记录工具调用开始（Q-B4③：落库入队后台单写者，不阻塞 yield）
-                    tc_seq_counter += 1
-                    _seq = tc_seq_counter
-                    _it = event.get("iteration", 0)
-                    _tool_name = event["tool"]
-                    _args_json = json.dumps(event.get("args", {}), ensure_ascii=False)
-
-                    async def _add_tc(_s=_seq, _it=_it, _t=_tool_name, _aj=_args_json):
-                        tc_db_ids[_s] = await asyncio.to_thread(
-                            db.add_tool_call,
-                            agent_run_id=run_id,
-                            iteration=_it,
-                            tool_name=_t,
-                            arguments=_aj,
-                        )
-
-                    await tc_write_q.put(_add_tc)
-                    # H10 修复：保存序号以便 tool_call_result 时回写结果
-                    pending_tool_call_ids.append(_seq)
-                    run_trace_tool_calls.append({
-                        # 前端 AgentTraceSnapshot.toolCalls[].id 是列表 :key 与结果
-                        # 配对用的身份键，缺失时重载会话后每条记录的 key 都是 undefined
-                        # （Q-B4③：键改用 run 内序号，同 run 内唯一即满足配对语义）
-                        "id": str(_seq),
-                        "tool": _tool_name,
-                        "args": event.get("args", {}),
-                        "iteration": _it,
-                        # C-review NIT：trace 回填按 tc_id 精确匹配（原 (tool, iteration)
-                        # 反向匹配在同轮同工具多次调用时张冠李戴）
-                        "tc_id": _seq,
-                    })
+                    _tool_trace_acc.on_event(event)
                 elif event.get("type") == "tool_call_result":
-                    # H10 修复：将工具结果回写到 tool_calls 表
-                    # （Q-B4③：回写入队后台单写者；start→result 的 FIFO 配对键
-                    # 由 db 行 id 改为内存序号，db id 由写者从 tc_db_ids 取）
-                    if pending_tool_call_ids:
-                        _seq = pending_tool_call_ids.pop(0)
-                        _result_text: Optional[str] = None
-                        try:
-                            result_str = event.get("result", "")
-                            if not isinstance(result_str, str):
-                                result_str = json.dumps(result_str, ensure_ascii=False)
-                            # m1 修复：截断时标记，避免 Agent 拿到不完整数据做出错误决策
-                            truncated = len(result_str) > 5000
-                            _result_text = result_str[:5000] + (
-                                "\n...[truncated]" if truncated else "")
-                        except Exception as e:
-                            logger.warning("tool_call 结果序列化失败: %s", e)
-                        if _result_text is not None:
-                            _ok = event.get("success", True)
-                            _dur = event.get("duration_ms", 0)
-
-                            async def _upd_tc(_s=_seq, _rt=_result_text,
-                                              _ok=_ok, _du=_dur):
-                                _db_id = tc_db_ids.pop(_s, None)
-                                if _db_id is None:
-                                    # start 落库失败时无从回写（快照轨迹不受影响）
-                                    logger.warning("tool_call seq=%s 回写跳过：start 未落库", _s)
-                                    return
-                                await asyncio.to_thread(
-                                    db.update_tool_call,
-                                    tool_call_id=_db_id,
-                                    result=_rt,
-                                    success=_ok,
-                                    duration_ms=_du,
-                                )
-
-                            await tc_write_q.put(_upd_tc)
-                        # 回写 run_trace_tool_calls（用于 agent_trace_snapshot 持久化）
-                        # C-review NIT：按 tc_id 精确匹配 — 原 (tool, iteration) 反向
-                        # 匹配在同轮同工具多次调用时张冠李戴
-                        # 快照里的 result 必须是字符串：ops_* / job_* 等工具返回 dict，
-                        # 原样落库后前端按 string 渲染成 "[object Object]"
-                        trace_result = event.get("result", "")
-                        if not isinstance(trace_result, str):
-                            trace_result = str(trace_result)
-                        for tc_entry in reversed(run_trace_tool_calls):
-                            if tc_entry.get("tc_id") == _seq and "result" not in tc_entry:
-                                tc_entry["result"] = trace_result
-                                tc_entry["success"] = event.get("success", True)
-                                break
+                    _tool_trace_acc.on_event(event)
                 elif event.get("type") == "done":
-                    # Q-B4③：先等后台写者清空 tool_call 落库队列，再写 run 终态与
-                    # 轨迹快照 —— 原实现逐条 await 天然有序，这里显式补齐该序。
-                    # 30s 兜底：写者按设计不会死（逐任务吞异常），超时放行快照。
-                    try:
-                        await asyncio.wait_for(tc_write_q.join(), timeout=30)
-                    except Exception as e:
-                        logger.warning("tool_call 落库队列清空超时/失败: %s", e)
+                    # done 到达前 Harness.run 已完成本 run 轨迹（含旧 tool_calls 兼容行）同步刷盘
                     # 更新 agent_run 状态
                     final_state = event.get("state", "completed")
                     # P7: 提取成本快照
@@ -1779,7 +1602,8 @@ async def agent_run(req: AgentRunRequest, request: Request):
                             db.update_agent_run,
                             run_id=run_id,
                             status="waiting_confirmation",
-                            iteration=int(event.get("iteration", 0) or 0),
+                            # 统一存已执行轮数（循环索引+1），与 done/恢复起点同口径
+                            iteration=db.executed_rounds(event.get("iteration")),
                         )
                     except Exception as e:
                         logger.warning(
@@ -1890,12 +1714,6 @@ async def agent_run(req: AgentRunRequest, request: Request):
                 engine_task.cancel()
             except BaseException:
                 pass
-            # Q-B4③：投 sentinel（排在剩余任务之后，顺序保住）；写者收尾的
-            # 等待移入 _final_cleanup（10s 兜底），本 task 内不再 await
-            try:
-                tc_write_q.put_nowait(None)
-            except BaseException:
-                pass
             # 清理 TelemetryBus 事件缓存（防止内存泄漏）
             try:
                 harness.telemetry.clear()
@@ -1926,15 +1744,6 @@ async def agent_run(req: AgentRunRequest, request: Request):
 
             # ── 异步段（独立 task，真正按序跑完）───────────────────────
             async def _final_cleanup():
-                # Q-B4③：收尾后台写者 —— 尽量让断连路径的轨迹也落完库；
-                # 10s 兜底后放弃（与旧行为"写一半"同向）。
-                try:
-                    await asyncio.wait_for(tc_writer_task, timeout=10)
-                except BaseException:
-                    try:
-                        tc_writer_task.cancel()
-                    except BaseException:
-                        pass
                 # P2 修复：run 取消/断连时清理该 run 名下的远程后台任务
                 # （job_run target=remote 的进程脱离会话运行，不杀会永久残留）
                 # 挂起路径跳过：挂起不是取消，用户之前起的远端作业必须保留

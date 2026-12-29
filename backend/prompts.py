@@ -42,7 +42,7 @@ BASE_IDENTITY_PROMPT = (
 GENERAL_TOOL_DISCIPLINE = (
     "工具使用效率：优先使用专用工具而非通用 shell 拼命令；基于返回内容直接推理，"
     "避免短时间内重复读取同一内容；查看大文件的不同位置时优先指定 offset/limit 读取相关片段。"
-    "不要调用工具列表中不存在的工具。"
+    # 「不要调用工具列表中不存在的工具」已由前置 BASE_IDENTITY_PROMPT 恒携带，不重复烧 token。
 )
 
 
