@@ -37,11 +37,39 @@ describe('上传入口唯一', () => {
     expect(doTransfer).toContain('store.uploadFiles(paths, undefined, renameMap)')
   })
 
-  it('右键「传输/上传」走 onTransfer，与拖拽共用确认入口', () => {
+  it('右键「传输/上传/下载」走 onTransfer，与拖拽共用确认入口', () => {
     const ctxAction = sliceUntil('async function handleCtxAction(', 'if (action === \'copy\'')
     expect(ctxAction).toContain("action === 'transfer'")
-    expect(ctxAction).toContain('await onTransfer({ side, paths })')
+    expect(ctxAction).toContain("await onTransfer({ side, paths, chooseDir: action === 'downloadChoose' })")
     expect(ctxAction, '右键分支不得直调上传/下载').not.toMatch(/store\.(uploadFiles|downloadFiles)\(/)
+  })
+})
+
+describe('下载目录选择入口', () => {
+  it('远端右键提供「下载到…」（弹目录选择）与「下载到本地当前目录」（直下）两项', () => {
+    const menu = sliceUntil('<!-- 右键菜单 -->', '<!-- 重命名/新增对话框 -->')
+    expect(menu).toContain("handleCtxAction('downloadChoose')")
+    expect(menu).toContain('下载到…')
+    expect(menu).toContain("handleCtxAction('transfer')")
+    expect(menu).toContain('下载到本地当前目录')
+  })
+
+  it('store.downloadFiles 在页面里只出现一次且带解析后的 targetDir（非写死 undefined）', () => {
+    const hits = src.match(/store\.downloadFiles\(/g) ?? []
+    expect(hits.length).toBe(1)
+    const doTransfer = sliceUntil('async function doTransfer(', '// ─── 右键菜单')
+    expect(doTransfer).toContain('store.downloadFiles(paths, targetDir, renameMap)')
+  })
+
+  it('doTransfer 先解析下载目录（取消则 return）再做冲突检查，二者用同一 targetDir', () => {
+    const doTransfer = sliceUntil('async function doTransfer(', '// ─── 右键菜单')
+    const resolveAt = doTransfer.indexOf('await resolveDownloadDir(')
+    const cancelAt = doTransfer.indexOf("if (isDownload && dl.dir === null)")
+    const conflictAt = doTransfer.indexOf('await askConflicts(items)')
+    expect(resolveAt).toBeGreaterThanOrEqual(0)
+    expect(cancelAt).toBeGreaterThan(resolveAt)
+    expect(conflictAt).toBeGreaterThan(cancelAt)
+    expect(doTransfer).toContain('fsSelectDirectory(')
   })
 })
 

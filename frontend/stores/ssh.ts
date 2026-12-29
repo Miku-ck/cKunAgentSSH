@@ -7,6 +7,7 @@ import { ref, computed, onScopeDispose, getCurrentScope } from 'vue'
 import { useToastStore } from './toast'
 import { toFriendlyMessage } from '@/api/client'
 import { logError } from '@/utils/logger'
+import { connectSshWithEarlyOutput } from '@/utils/ssh-early-output'
 
 export type SSHConnection = SSHConnectionRecord
 
@@ -351,12 +352,11 @@ export const useSSHStore = defineStore('ssh', () => {
 
     // 剥离 Vue 响应式 Proxy,避免 IPC structuredClone 失败
     const plain = JSON.parse(JSON.stringify(conn))
-    const { id, name } = await api.sshConnect({
+    const { id, name } = await connectSshWithEarlyOutput(api, {
       ...plain,
       cols,
       rows,
     })
-
     sessions.value.push({
       id,
       name: name || `${conn.username}@${conn.host}`,
@@ -412,7 +412,7 @@ export const useSSHStore = defineStore('ssh', () => {
 
     // 剥离 Vue 响应式 Proxy，避免 structuredClone 失败（同 connectRemote）
     const plain = JSON.parse(JSON.stringify(conn))
-    const { id, name } = await api.sshConnect({ ...plain, cols, rows })
+    const { id, name } = await connectSshWithEarlyOutput(api, { ...plain, cols, rows })
 
     sessions.value[idx] = {
       ...s,

@@ -256,6 +256,19 @@ export function setupFSIPC(deps: FsHandlerDeps): void {
     return filePath
   })
 
+  // 选择本地目录（SFTP 下载落点等通用场景；取消返回 null）
+  handleTrusted('fs:selectDirectory', async (_event, defaultPath?: string, title?: string) => {
+    const win = getMainWindow()
+    if (!win) throw new Error('主窗口不存在，无法打开目录选择对话框')
+    const result = await dialog.showOpenDialog(win, {
+      title: typeof title === 'string' && title ? title : '选择目录',
+      defaultPath: typeof defaultPath === 'string' && defaultPath ? defaultPath : undefined,
+      properties: ['openDirectory', 'createDirectory'],
+    })
+    if (result.canceled || result.filePaths.length === 0) return null
+    return result.filePaths[0]
+  })
+
   // 选择背景图片并保存到 userData/backgrounds，返回文件名
   handleTrusted('fs:selectImage', async () => {
     const win = getMainWindow()

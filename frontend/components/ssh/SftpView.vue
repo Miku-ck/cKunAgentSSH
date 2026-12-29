@@ -112,9 +112,11 @@
       <div v-if="ctxMenu.entry?.isDirectory" class="ctx-item" @click="handleCtxAction('openTerminal')">
         在此打开终端
       </div>
-      <div v-if="ctxMenu.entry" class="ctx-item" @click="handleCtxAction('transfer')">
-        {{ ctxMenu.side === 'local' ? '上传' : '下载' }}
-      </div>
+      <div v-if="ctxMenu.entry && ctxMenu.side === 'local'" class="ctx-item" @click="handleCtxAction('transfer')">上传</div>
+      <template v-else-if="ctxMenu.entry">
+        <div class="ctx-item" @click="handleCtxAction('downloadChoose')">下载到…</div>
+        <div class="ctx-item" @click="handleCtxAction('transfer')">下载到本地当前目录</div>
+      </template>
       <div v-if="ctxMenu.entry" class="ctx-item" @click="handleCtxAction('copy')">
         复制
       </div>
@@ -240,6 +242,7 @@ import { isPreviewable, isImagePreviewable } from '@/utils/language'
 import { rwxStringToMode } from '../../../shared/mode-bits-core'
 import { toFriendlyMessage } from '@/api/client'
 import { buildTransferPlan, type ConflictDecision, type ConflictItem, type ConflictMeta } from '@/utils/transfer-conflict'
+import { resolveDownloadDir, resolveConflictTargetPath, isLocalTarget, type TransferPayload } from '@/utils/sftp-download-target'
 import { logWarn } from '@/utils/logger'
 
 const store = useSftpStore()
@@ -380,7 +383,7 @@ async function handleDisconnect(): Promise<void> {
 // 且两批传输交叉时覆盖检查基于陈旧 cwd。用 Promise 链把所有拖拽请求
 // 排队执行，保证"确认 → 传输"原子串行。
 let transferQueue: Promise<unknown> = Promise.resolve()
-function onTransfer(payload: { side: 'local' | 'remote'; paths: string[]; targetDir?: string; copy?: boolean }): Promise<void> {
+function onTransfer(payload: TransferPayload): Promise<void> {
   const run = transferQueue.then(() => doTransfer(payload))
   // 队列链吞掉单个失败，避免一次失败阻塞后续拖拽
   transferQueue = run.then(() => undefined, () => undefined)
@@ -414,11 +417,6 @@ function cancelConflicts(): void {
 function baseName(p: string): string {
   return p.split(/[\\/]/).pop() || p
 }
-/** 同侧复制的目标路径：targetDir 已确定，只需按侧拼名（本地异步走 fs:pathJoin 归一化） */
-async function joinTarget(targetDir: string | undefined, name: string, isRemote: boolean): Promise<string> {
-  if (isRemote) return store.joinRemotePath(name, targetDir)
-  return await store.joinLocalPath(name, targetDir)
-}
 /** 源侧元信息：优先命中已加载目录条目缓存，未命中再 stat 一次（OS 拖拽时不在缓存） */
 async function sourceMeta(lpOrRp: string, isRemote: boolean): Promise<ConflictMeta> {
   const cache = isRemote ? store.remoteEntries : store.localEntries
@@ -428,32 +426,33 @@ async function sourceMeta(lpOrRp: string, isRemote: boolean): Promise<ConflictMe
   return { size: st?.size || 0, modified: st?.modified || 0 }
 }
 
-async function doTransfer(payload: { side: 'local' | 'remote'; paths: string[]; targetDir?: string; copy?: boolean }): Promise<void> {
-  // 逐顶层项检查目标是否已存在；命中则连同源/目标元信息组成一条冲突项，
-  // 交给弹窗逐项决策。目标不存在（stat 返回 null）即无冲突，不进列表。
+async function doTransfer(payload: TransferPayload): Promise<void> {
+  // 下载：chooseDir 先弹系统目录选择器，取消则整批中止；未指定落点回退本地 cwd。
+  // 冲突检查与最终 downloadFiles 必须用同一个 targetDir，不能查 A 目录下到 B 目录。
+  const isDownload = payload.side === 'remote' && !payload.copy
+  const dl = await resolveDownloadDir({
+    isDownload,
+    chooseDir: payload.chooseDir,
+    targetDir: payload.targetDir,
+    localCwd: store.localCwd,
+    pickDir: (def) => window.electronAPI?.fsSelectDirectory(def, '选择下载保存位置') ?? Promise.resolve(null),
+  })
+  if (isDownload && dl.dir === null) { toast.info('已取消下载'); return }
+  const targetDir = dl.dir || undefined
+  // 逐顶层项检查目标目录是否撞名；目标不存在（stat 返回 null）即无冲突，不进列表。
   const items: ConflictItem[] = []
-  if (payload.side === 'local') {
-    // 上传：源=本地项，目标=远程 cwd 下同名（copy 时目标侧是本地 targetDir）
-    for (const lp of payload.paths) {
-      const name = baseName(lp)
-      const targetPath = payload.copy
-        ? await joinTarget(payload.targetDir, name, false)
-        : store.joinRemotePath(name)
-      const target = payload.copy ? await store.statLocal(targetPath) : await store.statRemote(targetPath)
-      if (!target) continue
-      items.push({ id: targetPath, path: lp, name, targetPath, source: await sourceMeta(lp, false), target })
-    }
-  } else {
-    // 下载：源=远程项，目标=本地 cwd 下同名（copy 时目标侧是远程 targetDir）
-    for (const rp of payload.paths) {
-      const name = baseName(rp)
-      const targetPath = payload.copy
-        ? store.joinRemotePath(name, payload.targetDir)
-        : await store.joinLocalPath(name)
-      const target = payload.copy ? await store.statRemote(targetPath) : await store.statLocal(targetPath)
-      if (!target) continue
-      items.push({ id: targetPath, path: rp, name, targetPath, source: await sourceMeta(rp, true), target })
-    }
+  for (const p of payload.paths) {
+    const name = baseName(p)
+    const targetPath = await resolveConflictTargetPath({
+      name, side: payload.side, copy: payload.copy, targetDir,
+      joinLocal: (n, d) => store.joinLocalPath(n, d),
+      joinRemote: (n, d) => store.joinRemotePath(n, d),
+    })
+    const target = isLocalTarget(payload.side, payload.copy)
+      ? await store.statLocal(targetPath)
+      : await store.statRemote(targetPath)
+    if (!target) continue
+    items.push({ id: targetPath, path: p, name, targetPath, source: await sourceMeta(p, payload.side === 'remote'), target })
   }
 
   let paths = payload.paths
@@ -469,8 +468,7 @@ async function doTransfer(payload: { side: 'local' | 'remote'; paths: string[]; 
   }
 
   if (payload.copy) {
-    // S5-21：同侧复制与跨栏传输共用同一条冲突确认路径 —— 此前 localCopy/
-    // remoteCopy 由右键「粘贴」直调，绕过确认，同名项被静默覆盖。
+    // S5-21：同侧复制与跨栏传输共用同一条冲突确认路径（粘贴不直调 localCopy/remoteCopy）
     if (payload.side === 'local') store.localCopy(paths, payload.targetDir!, renameMap)
     else store.remoteCopy(paths, payload.targetDir!, renameMap)
     return
@@ -479,7 +477,9 @@ async function doTransfer(payload: { side: 'local' | 'remote'; paths: string[]; 
   if (payload.side === 'local') {
     store.uploadFiles(paths, undefined, renameMap)
   } else {
-    store.downloadFiles(paths, undefined, renameMap)
+    // 自选落点后左侧本地栏切过去：用户直接看到下载去向，批次收尾 localRefresh 也刷这里
+    if (dl.explicit && targetDir) { await store.loadLocal(targetDir); toast.info(`保存到：${targetDir}`) }
+    store.downloadFiles(paths, targetDir, renameMap)
   }
 }
 
@@ -514,7 +514,7 @@ function onContextMenu(e: MouseEvent, entry: AnyEntry | null, side: 'local' | 'r
   // 遮罩里，浮层在场时点不到底下的文件行，关浮层时它随组件一起收起。
   ctxMenu.visible = true
   ctxMenu.x = e.clientX
-  ctxMenu.y = menuTop(e.clientY, 200)
+  ctxMenu.y = menuTop(e.clientY, 240)
   ctxMenu.entry = entry
   ctxMenu.side = side
 }
@@ -553,12 +553,10 @@ async function handleCtxAction(action: string): Promise<void> {
     void (side === 'local' ? store.localRefresh() : store.remoteRefresh()); return
   }
 
-  if (action === 'transfer' && entry) {
-    // 收集选中项路径（如果当前项在选中集合中，传输所有选中项；否则只传输当前项）
-    // 与拖拽走同一入口：覆盖确认、重命名计划、串行化一个都不能少 —— 原实现
-    // 直调 uploadFiles/downloadFiles，同名文件被静默覆盖。
+  if ((action === 'transfer' || action === 'downloadChoose') && entry) {
+    // 与拖拽走同一入口：目录选择 → 覆盖确认/重命名 → 串行派发（不直调 store 上传/下载）
     const paths = getCtxPaths(side, entry)
-    await onTransfer({ side, paths })
+    await onTransfer({ side, paths, chooseDir: action === 'downloadChoose' })
     return
   }
 

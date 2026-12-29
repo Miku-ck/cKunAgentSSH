@@ -143,23 +143,23 @@ export function useSftpTransfer(deps: SftpTransferDeps) {
   /**
    * 阶段 2（B4）：id → TransferItem 的 O(1) 索引，消掉 applyProgress 每次进度事件
    * 的 O(N) 全表 `find`（活跃任务 × 100ms 节流 × 大目录 = 高频热路径）。
-   *
-   * 刻意非响应式（普通 Map）：它只是查找加速器，渲染仍读 `transfers` 数组，两个
-   * 容器存的是**同一批对象引用**，写 `t.transferred` 照样触发视图更新。
-   *
+   * 刻意非响应式（普通 Map）：只是查找加速器，渲染仍读 `transfers` 数组。但 Map
+   * 里必须存响应式**代理**（push 后从数组取回的那份），不能存入队时的裸对象：
+   * Vue 的触发器挂在代理上，经裸对象原地改 `status`/`transferred` 不通知任何
+   * computed —— queueStats 冻结在入队快照，传输中心出现「排队 1 但列表为空」的
+   * 计数/列表分叉（列表切 tab 时经代理读到新值，计数从未被触发过）。
    * 不变量「Map 与数组同增同删」只在 addTransfer / removeTransfer / reindexTransfers
    * 三个收敛点维护，其余一律不得直接 `transfers.value.push/splice/= []`（已全量走
-   * 助手，见下方 addTransfer 调用点与 removeTransfer / clearCompleted / disconnect）。
-   * 之前 B4 被判定"暂缓"正是因为裸影子 Map 要在散落各处的手写增删上同步；把增删
-   * 收成单一写入者后，索引不再有可漏的更新点。
+   * 助手；B4 收成单一写入者正是为了让索引没有可漏的更新点）。
    */
   const transferById = new Map<string, TransferItem>()
 
-  /** 唯一的「新增传输」写入口：入数组 + 入索引，返回同一对象供后续原地改状态。 */
+  /** 唯一的「新增传输」写入口：入数组 + 入索引（持代理），返回代理供后续原地改状态。 */
   function addTransfer(item: TransferItem): TransferItem {
     transfers.value.push(item)
-    transferById.set(item.id, item)
-    return item
+    const stored = transfers.value[transfers.value.length - 1]
+    transferById.set(item.id, stored)
+    return stored
   }
 
   /** 数组被整体重建（disconnect 清空 / clearCompleted 过滤）后重算索引。 */

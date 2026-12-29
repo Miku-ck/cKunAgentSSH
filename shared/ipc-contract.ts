@@ -122,6 +122,7 @@ export const INVOKE_CHANNELS = {
   gatewayTrustHostKey: 'gateway:trustHostKey',
   gatewayHostKeyReject: 'gateway:hostKeyReject',
   fsSelectFile: 'fs:selectFile',
+  fsSelectDirectory: 'fs:selectDirectory',
   fsSelectImage: 'fs:selectImage',
   fsLoadBackgroundImage: 'fs:loadBackgroundImage',
   fsDeleteBackgroundImage: 'fs:deleteBackgroundImage',

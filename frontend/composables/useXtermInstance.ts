@@ -244,11 +244,16 @@ export function useXtermInstance(opts: UseXtermInstanceOptions): XtermInstance {
     // 挂在实例上，卸载时再读回来退订（dispose 后 element 可能已失效）
     ;(terminal as unknown as { __docKeyHandler?: typeof docKeyHandler }).__docKeyHandler = docKeyHandler
 
-    // 只在容器有有效尺寸时进行初始 fit，避免 display:none 时计算为 0x0
+    // 挂载时容器可能仍被 v-show 隐藏（如首页浮层尚未撤掉），首次拿到非零尺寸时
+    // 要无条件补发一次 resize：远端 shell 只在收到 SIGWINCH 后才重绘提示符，
+    // 否则首帧输出若在组件挂载前丢失，终端会一直停在纯黑底上。
+    let needsInitialResize = false
     const rect = container.getBoundingClientRect()
     if (rect.width > 0 && rect.height > 0) {
       fitAddon.fit()
       if (opts.resizeOnInitialFit) opts.onResized(terminal.cols, terminal.rows)
+    } else {
+      needsInitialResize = true
     }
 
     // 终端输入 → 通道，并在提交命令时收集历史
@@ -304,7 +309,8 @@ export function useXtermInstance(opts: UseXtermInstanceOptions): XtermInstance {
         const c = t.cols
         const r = t.rows
         if (c <= 0 || r <= 0) return
-        if (c !== beforeC || r !== beforeR) {
+        if (needsInitialResize || c !== beforeC || r !== beforeR) {
+          needsInitialResize = false
           opts.onResized(c, r)
         }
       })

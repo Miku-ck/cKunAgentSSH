@@ -104,6 +104,26 @@ describe('sftp store — 传输索引不变量（阶段2/B4）', () => {
     expect(store.transfers.find(t => t.id === 'done')).toBeUndefined()
     expect(store.transfers[0].transferred).toBe(0)
   })
+
+  it('queueStats 对经容器持有的对象原地改状态保持响应（回归：tab 计数冻结）', () => {
+    const store = useSftpStore()
+    const t = store.addTransfer(mk('tA', 'pending'))
+    expect(store.queueStats.pending).toBe(1)
+    // 与 runUpload/runDownload 完成路径同一写法：拿容器里那一份原地改状态字段。
+    // 若索引/返回值存的是裸对象而非响应式代理，这次写入不触发任何 computed，
+    // queueStats 冻结在入队快照 —— 传输中心就会出现「排队 1 但列表为空」。
+    t.status = 'done'
+    expect(store.queueStats.pending).toBe(0)
+    expect(store.queueStats.done).toBe(1)
+  })
+
+  it('applyProgress 的字节推进要触发 queueStats 百分比重算（回归：进度冻结）', () => {
+    const store = useSftpStore()
+    store.addTransfer(mk('tA'))
+    expect(store.queueStats.percent).toBe(0)
+    store.applyProgress({ id: 'tA', transferred: 50, total: 100 })
+    expect(store.queueStats.percent).toBe(50)
+  })
 })
 
 describe('sftp store — 复制进度的总量回填（S5-26）', () => {

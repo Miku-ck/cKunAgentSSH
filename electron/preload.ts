@@ -266,6 +266,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   /** 首次见到网关证书（TOFU）：UI 确认后调 gatewayTrustHostKey 落库 */
   onGatewayHostKeyNew: onEventOf<GatewayHostKeyEvent>(EVENT_CHANNELS.onGatewayHostKeyNew),
   fsSelectFile: () => ipcRenderer.invoke(INVOKE_CHANNELS.fsSelectFile),
+  fsSelectDirectory: (defaultPath?: string, title?: string) =>
+    ipcRenderer.invoke(INVOKE_CHANNELS.fsSelectDirectory, defaultPath, title),
   fsSelectImage: () => ipcRenderer.invoke(INVOKE_CHANNELS.fsSelectImage),
   fsLoadBackgroundImage: (fileName: string) => ipcRenderer.invoke(INVOKE_CHANNELS.fsLoadBackgroundImage, fileName),
   fsDeleteBackgroundImage: (fileName: string) => ipcRenderer.invoke(INVOKE_CHANNELS.fsDeleteBackgroundImage, fileName),

@@ -58,6 +58,7 @@ import { useSSHStore } from '@/stores/ssh'
 import { stripAnsiBackground } from '@/utils/terminal-colors'
 import { toFriendlyMessage } from '@/api/client'
 import { useTerminalContext } from '@/composables/useTerminalContext'
+import { takeEarlySshOutput } from '@/utils/ssh-early-output'
 
 const props = defineProps<{
   sshId: string
@@ -289,6 +290,14 @@ onMounted(() => {
       // 可见终端执行的哨兵捕获已集中到 useAgentDeliver 的全局订阅，组件只管显示
     }
   })
+
+  // 回放连接初期（本组件异步挂载之前）主进程已发出、由 connectSshWithEarlyOutput
+  // 暂存的首帧输出（MOTD / PS1 提示符），避免 shell 静默等输入时终端一直纯黑
+  const early = takeEarlySshOutput(props.sshId)
+  if (early) {
+    dataBuffer += early
+    flushBuffer(false)
+  }
 
   // 监听 SSH 关闭
   unsubClose = api.onSshClose(({ id, willReconnect }) => {
