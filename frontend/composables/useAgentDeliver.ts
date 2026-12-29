@@ -153,8 +153,12 @@ const deliveries = ref<ToolDelivery[]>([])
 const activeCaptureBySession: Record<string, Set<string>> = {}
 /** tool_id → CaptureState */
 const captures = new Map<string, CaptureState>()
+/** 结果卡自动撤下定时器（tool_id → timer）：run 收尾后统一调度 */
+const resultDismissTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
 const CAPTURE_TIMEOUT_MS = 60_000
+/** 结果卡收尾后的阅读窗：失败结论模型已回传并总结，卡片只短暂停留供当场扫一眼 */
+export const RESULT_CARD_AUTO_DISMISS_MS = 30_000
 const REJECT_OUTPUT = '[用户拒绝执行]'
 /** 捕获输出上限（字符数，近似 256KB）：cat 大文件 / yes / tail -f 的回显会在
  *  60s 捕获窗口内逐行无界累加到几十 MB，既撑渲染层内存，又把全量内容
@@ -694,7 +698,8 @@ function ingestOutput(sessionId: string, data: string): void {
   }
 }
 
-/** 中止整个 run：标记所有活动交付为 aborted 并清除捕获（不发回传，避免尾巴 POST） */
+/** 中止/收尾整个 run：标记活动交付为 aborted 并清捕获，同时给存量结果卡排自动撤下。
+ *  store 的四个 run 终态出口（done/error 事件、onError、abort）都经过这里。 */
 function abortRun(runId?: string): void {
   for (const d of deliveries.value) {
     if (d.status === 'pending_confirm' || d.status === 'writing' || d.status === 'capturing') {
@@ -702,6 +707,7 @@ function abortRun(runId?: string): void {
       clearCapture(d.tool_id)
     }
   }
+  scheduleResultDismiss()
   // 问题 1 兜底：用户主动停止 run 时，释放该 run 未消费的 once 授权
   //（ReflectionRein 只在正常终态触发，用户中止可能绕过 AGENT_FAILED 清理）
   if (runId) {
@@ -717,8 +723,46 @@ function abortRun(runId?: string): void {
  * 上一轮"已完成 rm -rf …"的徽章会串到新一轮面板里，且列表逐轮累积不清。
  */
 function resetDeliveries(): void {
+  for (const timer of resultDismissTimers.values()) clearTimeout(timer)
+  resultDismissTimers.clear()
   for (const toolId of [...captures.keys()]) clearCapture(toolId)
   deliveries.value = []
+}
+
+/** 可撤下结果卡：failed/timeout 且非回传失败（postFailed 必须保留「重发结果」入口） */
+function isDismissibleResult(d: ToolDelivery): boolean {
+  return !d.postFailed && (d.status === 'failed' || d.status === 'timeout')
+}
+
+function clearResultTimer(toolId: string): void {
+  const timer = resultDismissTimers.get(toolId)
+  if (timer) clearTimeout(timer)
+  resultDismissTimers.delete(toolId)
+}
+
+/** 手动关闭结果卡：结果已回传后端，只从决策面摘除，不影响未决交付 */
+function dismissResultDelivery(toolId: string): void {
+  const target = deliveries.value.find(d => d.tool_id === toolId)
+  if (!target || !isDismissibleResult(target)) return
+  clearResultTimer(toolId)
+  deliveries.value = deliveries.value.filter(d => d.tool_id !== toolId)
+}
+
+/** 离开会话时清掉全部已终结交付（含 postFailed 旧卡），保留 pending_confirm 等未决交付 */
+function clearResultDeliveries(): void {
+  deliveries.value = deliveries.value.filter(d => d.status === 'pending_confirm' || d.status === 'writing' || d.status === 'capturing')
+  for (const t of [...resultDismissTimers.keys()]) clearResultTimer(t)
+}
+
+function scheduleResultDismiss(): void {
+  for (const d of deliveries.value) {
+    if (!isDismissibleResult(d) || resultDismissTimers.has(d.tool_id)) continue
+    const timer = setTimeout(() => {
+      resultDismissTimers.delete(d.tool_id)
+      dismissResultDelivery(d.tool_id)
+    }, RESULT_CARD_AUTO_DISMISS_MS)
+    resultDismissTimers.set(d.tool_id, timer)
+  }
 }
 
 export function useAgentDeliver() {
@@ -727,6 +771,8 @@ export function useAgentDeliver() {
     handleDeliver,
     confirmDeliver,
     rejectDeliver,
+    dismissResultDelivery,
+    clearResultDeliveries,
     ingestOutput,
     abortRun,
     resetDeliveries,

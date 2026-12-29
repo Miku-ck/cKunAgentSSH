@@ -531,3 +531,84 @@ describe('捕获输出超限截断', () => {
     }
   })
 })
+
+describe('结果卡收尾收口（不常驻）', () => {
+  beforeEach(() => {
+    useAgentDeliver().resetDeliveries()
+    postMock.mockClear()
+    installElectronApi()
+  })
+
+  async function pushFailed(toolId: string): Promise<void> {
+    const marker = await deliverAuto(toolId, 'rm -rf /tmp/x')
+    ingestOutput('sess-1', `__AGENT_BEGIN__ ${marker}\r\nPermission denied\r\n__AGENT_END__ ${marker}:1\r\n`)
+    await flushAsync()
+    expect(deliveryOf(toolId)?.status).toBe('failed')
+  }
+
+  it('手动关闭只摘 failed/timeout 结果卡，不碰待确认与回传失败卡', async () => {
+    const d = useAgentDeliver()
+    await pushFailed('t-fail-manual')
+    addPending('t-pend')
+    await pushFailed('t-post-fail')
+    const pf = deliveryOf('t-post-fail')
+    if (pf) pf.postFailed = true
+
+    d.dismissResultDelivery('t-fail-manual')
+    d.dismissResultDelivery('t-pend')
+    d.dismissResultDelivery('t-post-fail')
+
+    expect(deliveryOf('t-fail-manual')).toBeUndefined()
+    expect(deliveryOf('t-pend')).toBeDefined()
+    expect(deliveryOf('t-post-fail')).toBeDefined()
+  })
+
+  it('run 收尾（abortRun）30s 后自动撤下结果卡，但保留 postFailed 供重发', async () => {
+    const { RESULT_CARD_AUTO_DISMISS_MS } = await import('@/composables/useAgentDeliver')
+    await pushFailed('t-fail-auto')
+    await pushFailed('t-fail-pf')
+    const pf = deliveryOf('t-fail-pf')
+    if (pf) pf.postFailed = true
+
+    vi.useFakeTimers()
+    try {
+      useAgentDeliver().abortRun('run-1')
+      // 模型还在总结的那 30 秒内卡片仍在，用户当场能扫到失败结论
+      vi.advanceTimersByTime(RESULT_CARD_AUTO_DISMISS_MS - 1)
+      expect(deliveryOf('t-fail-auto')).toBeDefined()
+
+      vi.advanceTimersByTime(1)
+      expect(deliveryOf('t-fail-auto')).toBeUndefined()
+      expect(deliveryOf('t-fail-pf')).toBeDefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('clearResultDeliveries（切会话）立即清掉结果卡且保留仍待确认的卡', async () => {
+    const d = useAgentDeliver()
+    await pushFailed('t-fail-leave')
+    addPending('t-pend-leave')
+
+    d.clearResultDeliveries()
+
+    expect(deliveryOf('t-fail-leave')).toBeUndefined()
+    expect(deliveryOf('t-pend-leave')?.status).toBe('pending_confirm')
+  })
+
+  it('手动关闭会撤销排队的自动撤下定时器，不误删后续同 id 新卡', async () => {
+    const d = useAgentDeliver()
+    await pushFailed('t-reuse')
+
+    vi.useFakeTimers()
+    try {
+      d.abortRun('run-1')
+      d.dismissResultDelivery('t-reuse')
+      addPending('t-reuse')
+      vi.advanceTimersByTime(60_000)
+      expect(deliveryOf('t-reuse')?.status).toBe('pending_confirm')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

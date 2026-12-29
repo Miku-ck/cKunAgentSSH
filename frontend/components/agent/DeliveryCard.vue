@@ -106,6 +106,10 @@ const hasDetails = computed(() => !!props.delivery.command || !!props.delivery.o
  * 这类交付已是终态：确认/拒绝按钮换下，卡头文案也不再是「待确认」。
  */
 const isPostFailed = computed(() => props.delivery.postFailed === true)
+/** 失败/超时结果卡可手动关闭（卡也会在本轮结束后限时自动撤下） */
+const canDismissResult = computed(() =>
+  !isPostFailed.value && (props.delivery.status === 'failed' || props.delivery.status === 'timeout'),
+)
 const cardTitle = computed(() => {
   if (isPostFailed.value) return '结果回传失败'
   if (props.delivery.status === 'failed') return '执行失败'
@@ -133,6 +137,14 @@ async function resendResult(): Promise<void> {
       <span v-if="isProd" class="ap-env env-prod">生产环境</span>
       <span v-if="riskBadge" class="dc-risk" :class="riskBadge.cls">{{ riskBadge.text }}</span>
       <span class="ap-sp"></span>
+      <button
+        v-if="canDismissResult"
+        type="button"
+        class="ap-icon-btn"
+        title="关闭结果卡"
+        aria-label="关闭结果卡"
+        @click="deliverApi.dismissResultDelivery(delivery.tool_id)"
+      >×</button>
     </div>
     <div class="ap-body">
       <!-- 阅读顺序与审批卡一致：你的请求 → 这条命令会做什么 → 逐段拆解 → 原文。

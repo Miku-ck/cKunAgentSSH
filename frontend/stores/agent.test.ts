@@ -878,6 +878,22 @@ describe('clearRunNotice', () => {
 
     expect(h.store.warnings).toEqual(['正在进行中的告警'])
   })
+
+  it('切会话清掉上一轮残留的执行失败结果卡（不再钉在新会话输入框上方）', async () => {
+    const { useAgentDeliver } = await import('@/composables/useAgentDeliver')
+    const store = endedRunWithNotice()
+    const deliver = useAgentDeliver()
+    deliver.handleDeliver({
+      tool_id: 'del-failed-1', command: 'rm -rf /tmp/x', session_id: 's1',
+      requires_confirm: true, runId: 'r1',
+    })
+    const card = deliver.deliveries.value.find(d => d.tool_id === 'del-failed-1')
+    if (card) card.status = 'failed'
+    expect(store.deliveries).toHaveLength(1)
+
+    store.clearRunNotice()
+    expect(store.deliveries).toHaveLength(0)
+  })
 })
 
 /**

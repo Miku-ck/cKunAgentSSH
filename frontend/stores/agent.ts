@@ -440,14 +440,13 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   /**
-   * 离开当前 run（新建空白任务 / 切换或删除当前会话）时清掉上一轮的运行通知。
-   * 警告、错误、规划都只属于那一次 run —— 不清的话，回到首页空白任务后仍挂着
-   * 上一轮的黄色告警（例：「[生产强化] …拒绝执行: sudo command」），看起来像
-   * 这一轮刚发生的事，而它引用的那条会话已经不在屏上。
+   * 离开当前 run（新建 / 切换 / 删除会话）时清掉上一轮的运行通知与已终结交付卡，
+   * 避免空白任务或新会话下还挂着上一轮的告警与「执行失败」卡。
    * 运行中不清：单 run 是全局状态，切走由调用方先拦住（beginNewTask 直接拒绝）。
    */
   function clearRunNotice() {
     if (isRunning.value) return
+    agentDeliver.clearResultDeliveries()
     warnings.value = []
     errorMessage.value = ''
     intentionInfo.value = null

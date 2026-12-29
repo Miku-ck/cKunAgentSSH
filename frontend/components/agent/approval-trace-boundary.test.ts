@@ -72,6 +72,11 @@ describe('执行失败的结果卡停在决策面', () => {
     expect(approvalDock).toContain('resultDeliveries.length')
   })
 
+  it('结果卡提供手动关闭入口，回传失败卡不误给关闭（须保留重发结果）', () => {
+    expect(deliveryCard).toContain('v-if="canDismissResult"')
+    expect(deliveryCard).toContain('dismissResultDelivery(delivery.tool_id)')
+  })
+
   it('回传失败卡只保留「查看详情」与「重发结果」', () => {
     const block = /v-if="isPostFailed"([\s\S]*?)<\/template>/.exec(deliveryCard)?.[1] ?? ''
     expect(block).toContain('查看详情')

@@ -9,8 +9,8 @@
  * 执行过程本身归运维轨迹（DB 权威记录），那里按 run_id 回放；本组件负责
  * 「现在要你拍板」以及「刚执行的这批到底成没成」：权限审批逐条复用
  * ApprovalCard，终端交付逐条复用 DeliveryCard，批量只结算权限请求。
- * 交付卡到终态（failed/timeout）仍停留一屏展示退出码与失败段 —— 这是决策
- * 需要的即时结论，不是过程回放，过程明细仍只在轨迹页。
+ * 交付卡到终态（failed/timeout）在 run 结束后短暂停留展示退出码与失败段，
+ * 可点 × 手动关闭或到时自动撤下 —— 不是常驻聊天尾巴，过程明细仍在轨迹页。
  */
 import { computed, ref } from 'vue'
 import { useAgentStore } from '@/stores/agent'
@@ -33,8 +33,8 @@ const wizard = computed(() => agent.clarificationWizard)
 const failedPostDeliveries = computed(() =>
   agent.deliveries.filter(d => d.postFailed === true),
 )
-// 执行失败/超时的结果卡同样留在决策面：退出码、失败段、失败原因和「查看详情」
-// 都挂在卡内，只回传成功就撤卡等于把结论藏进轨迹页（用户当场看不到哪一步挂了）。
+// 执行失败/超时的结果卡留在决策面供当场扫一眼：退出码、失败原因和「查看详情」
+// 都挂在卡内；手动 × 关闭、run 收尾 30s 自动撤下、切会话清理三重收口防常驻。
 // postFailed 单独一组渲染，这里显式排除，避免同一条交付出现两遍。
 const resultDeliveries = computed(() =>
   agent.deliveries.filter(d =>
