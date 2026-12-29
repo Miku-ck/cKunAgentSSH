@@ -140,6 +140,7 @@ interface ElectronAPI {
   fsReadFileForEditor: (filePath: string) => Promise<EditorFileContent>
   fsReadBinary: (filePath: string) => Promise<{ base64: string; size: number }>
   fsSelectFile: () => Promise<string | null>
+  fsSelectDirectory: (defaultPath?: string, title?: string) => Promise<string | null>
   fsSelectImage: () => Promise<{ fileName: string; mime: string; name: string } | null>
   fsLoadBackgroundImage: (fileName: string) => Promise<string>
   fsDeleteBackgroundImage: (fileName: string) => Promise<boolean>

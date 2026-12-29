@@ -1,0 +1,163 @@
+/* TraceWorkbench.vue 外提样式：`<style scoped src>` 外链，scoped 属性照常生效。
+ * Span 类型色复用主题语义强调色（--accent-*），四套主题自动换档。 */
+.tw-root {
+  /* 组件局部调色板：Span 类型色全部指向主题语义强调色（四套主题自动换档），
+     代码块底读全局 --trace-code-*；改色只改这里。 */
+  --tw-c-llm: var(--accent-purple);
+  --tw-c-tool: var(--accent-primary);
+  --tw-c-thought: var(--accent-yellow);
+  --tw-c-retrieval: var(--accent-cyan);
+  --tw-c-subagent: var(--accent-indigo);
+  --tw-c-human: var(--accent-red);
+  --tw-c-guardrail: var(--accent-orange);
+  --tw-c-plan: var(--accent-indigo-soft);
+  --tw-code-bg: var(--trace-code-bg);
+  --tw-code-fg: var(--trace-code-fg);
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  background: var(--canvas-bg);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+.tw-sidebar {
+  width: 268px;
+  background: var(--bg-elevated);
+  border-right: 1px solid var(--divider-primary);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-height: 0;
+}
+.tw-side-head { padding: var(--spacing-12) var(--spacing-12) var(--spacing-8); }
+.tw-side-title { font-weight: 600; font-size: 0.9231rem; color: var(--text-secondary); display: flex; align-items: center; gap: var(--spacing-6); margin-bottom: var(--spacing-8); }
+.tw-side-mode { margin-left: auto; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border-subtle); background: var(--bg-input); border-radius: var(--radius-md); flex-shrink: 0; }
+.tw-side-mode button { border: none; background: transparent; color: var(--text-secondary); padding: 1px var(--spacing-8); border-radius: var(--radius-sm); font-size: 0.7692rem; font-family: var(--font-sans); cursor: pointer; transition: background var(--transition-fast), color var(--transition-fast); }
+.tw-side-mode button:hover { color: var(--text-primary); }
+.tw-side-mode button.active { background: var(--bg-active); color: var(--accent-text); font-weight: 600; }
+.tw-conv-block { margin-bottom: var(--spacing-2); }
+.tw-conv-exp { border: none; background: none; color: var(--text-tertiary); cursor: pointer; font-family: var(--font-sans); font-size: 0.8077rem; display: inline-flex; align-items: center; gap: 3px; padding: 0 2px; flex-shrink: 0; }
+.tw-conv-badge { background: var(--bg-input); border-radius: var(--radius-xs); padding: 0 4px; color: var(--text-secondary); }
+.tw-turn-list { margin: 0 var(--spacing-4) var(--spacing-6) var(--spacing-16); padding-left: var(--spacing-6); border-left: 1px solid var(--divider-primary); }
+.tw-turn-row { display: flex; align-items: center; gap: var(--spacing-6); padding: var(--spacing-4) var(--spacing-6); border-radius: var(--radius-md); cursor: pointer; font-size: 0.8462rem; color: var(--text-secondary); }
+.tw-turn-row:hover { background: var(--bg-hover); }
+.tw-turn-row.active { background: var(--bg-active); color: var(--accent-text); font-weight: 600; }
+.tw-turn-no { flex-shrink: 0; color: var(--text-tertiary); font-size: 0.7692rem; }
+.tw-turn-row.active .tw-turn-no { color: var(--accent-text); }
+.tw-turn-goal { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tw-turn-dur { flex-shrink: 0; font-family: var(--font-mono); font-size: 0.7692rem; color: var(--text-tertiary); }
+.tw-side-count { font-weight: 400; color: var(--text-tertiary); }
+.tw-search-box { position: relative; }
+.tw-search-box input {
+  width: 100%;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-6) var(--spacing-8) var(--spacing-6) 28px;
+  font-size: 0.9231rem;
+  font-family: var(--font-sans);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  outline: none;
+  box-sizing: border-box;
+}
+.tw-search-box input:focus { border-color: var(--accent-primary); }
+.tw-search-icon { position: absolute; left: 10px; top: 6px; color: var(--text-tertiary); font-size: 0.9231rem; }
+.tw-side-filters { display: flex; gap: var(--spacing-6); padding: var(--spacing-6) var(--spacing-12) var(--spacing-10); border-bottom: 1px solid var(--divider-primary); }
+.tw-chip {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  border-radius: var(--radius-pill);
+  padding: 2px var(--spacing-10);
+  font-size: 0.8462rem;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+.tw-chip:hover { color: var(--text-primary); border-color: var(--border-default); }
+.tw-chip.active { background: var(--bg-active); border-color: var(--accent-primary); color: var(--accent-text); font-weight: 600; }
+.tw-trace-list { flex: 1; overflow-y: auto; padding: var(--spacing-8); min-height: 0; }
+.tw-trace-card { padding: var(--spacing-10); border-radius: var(--radius-lg); cursor: pointer; border: 1px solid transparent; margin-bottom: var(--spacing-4); transition: background var(--transition-fast), border-color var(--transition-fast); }
+.tw-trace-card:hover { background: var(--bg-hover); }
+.tw-trace-card.active { background: var(--bg-active); border-color: var(--accent-primary); }
+.tw-tc-top { display: flex; align-items: center; gap: var(--spacing-6); margin-bottom: var(--spacing-4); }
+.tw-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.tw-dot.success { background: var(--status-success-text); }
+.tw-dot.failed { background: var(--danger-text); }
+.tw-dot.running { background: var(--accent-primary); box-shadow: 0 0 0 3px rgba(var(--accent-primary-rgb), .2); }
+.tw-dot.waiting { background: var(--accent-yellow); }
+.tw-tc-name { font-weight: 600; font-size: 0.9615rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+.tw-tc-sub { font-size: 0.8462rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: var(--spacing-6); }
+.tw-tc-meta { display: flex; gap: var(--spacing-8); font-size: 0.8077rem; color: var(--text-tertiary); font-family: var(--font-mono); align-items: center; flex-wrap: wrap; }
+.tw-mini-tag { font-size: 0.7692rem; padding: 1px 5px; border-radius: var(--radius-xs); font-family: var(--font-sans); background: var(--bg-input); color: var(--text-secondary); }
+.tw-list-hint { text-align: center; color: var(--text-tertiary); font-size: 0.8462rem; padding: var(--spacing-8); }
+.tw-list-more { text-align: center; padding: var(--spacing-6) 0; }
+.tw-retry-row { margin-top: var(--spacing-8); }
+
+.tw-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tw-trace-header { background: var(--bg-elevated); border-bottom: 1px solid var(--divider-primary); padding: var(--spacing-12) var(--padding) var(--spacing-10); flex-shrink: 0; }
+.tw-th-row1 { display: flex; align-items: center; gap: var(--spacing-10); min-width: 0; }
+.tw-th-title { font-size: 1.2308rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tw-th-id { margin-left: auto; flex-shrink: 1; min-width: 0; max-width: 32%; font-family: var(--font-mono); font-size: 0.8462rem; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tw-th-goal { margin-top: var(--spacing-6); color: var(--text-secondary); font-size: 0.9231rem; line-height: var(--line-height-snug); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tw-th-goal b { color: var(--text-primary); font-weight: 600; }
+.tw-th-goal-meta { color: var(--text-tertiary); }
+.tw-th-err { color: var(--danger-text); }
+.tw-legacy-pill { font-size: 0.7692rem; background: var(--bg-input); color: var(--text-tertiary); padding: 1px var(--spacing-6); border-radius: var(--radius-xs); margin-left: var(--spacing-6); }
+.tw-metrics-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: var(--spacing-8); margin-top: var(--spacing-10); }
+.tw-metric-card { background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--spacing-6) var(--spacing-12); min-width: 0; transition: border-color var(--transition-fast); }
+.tw-metric-card:hover { border-color: var(--border-default); }
+.tw-mc-label { font-size: 0.8077rem; color: var(--text-tertiary); margin-bottom: var(--spacing-2); }
+.tw-mc-val { font-family: var(--font-mono); font-size: 1.0769rem; line-height: var(--line-height-tight); font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.tw-mc-val.ok { color: var(--status-success-text); }
+.tw-mc-val.err { color: var(--danger-text); }
+.tw-mc-sub { display: block; font-size: 0.7692rem; color: var(--text-tertiary); font-family: var(--font-mono); margin-top: var(--spacing-2); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-mc-sub:empty { display: none; }
+/* 检查器左缘的拖宽手柄：常显发丝线提示可拖拽 */
+.tw-resize-handle { width: 5px; flex-shrink: 0; cursor: col-resize; background: transparent; display: flex; justify-content: center; transition: background var(--transition-fast); }
+.tw-resize-handle::after { content: ''; width: 1px; background: var(--divider-primary); transition: background var(--transition-fast); }
+.tw-resize-handle:hover { background: transparent; }
+.tw-resize-handle:hover::after { width: 2px; background: var(--accent-primary); }
+
+.tw-workspace { flex: 1; display: flex; min-height: 0; min-width: 0; }
+.tw-center-pane {
+  flex: 1; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+  border-right: 1px solid var(--divider-primary);
+  background: var(--bg-elevated);
+}
+.tw-center-pane:has(+ .tw-inspector-col) { border-right: none; }
+.tw-center-toolbar {
+  display: flex; align-items: center; gap: var(--spacing-10);
+  padding: var(--spacing-6) var(--padding);
+  border-bottom: 1px solid var(--divider-primary);
+  background: var(--bg-elevated); flex-shrink: 0;
+}
+.tw-view-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border-subtle); background: var(--bg-input); border-radius: var(--radius-md); }
+.tw-view-seg button {
+  border: none; background: transparent; color: var(--text-secondary);
+  border-radius: var(--radius-sm); padding: var(--spacing-4) var(--spacing-12); font-size: 0.8846rem;
+  font-family: var(--font-sans); cursor: pointer; transition: background var(--transition-fast), color var(--transition-fast);
+}
+.tw-view-seg button:hover { color: var(--text-primary); }
+.tw-view-seg button.active { background: var(--bg-active); color: var(--accent-text); font-weight: 600; }
+.tw-toolbar-spacer { flex: 1; }
+.tw-insp-hint { font-size: 0.8077rem; color: var(--text-tertiary); white-space: nowrap; }
+/* 宽度由内联百分比驱动（28%~60%），这里只保底不设 max，避免与拖拽值打架 */
+.tw-inspector-col { width: 42%; min-width: 260px; display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; border-left: 1px solid var(--divider-primary); }
+.tw-insp-topbar { display: flex; align-items: center; gap: var(--spacing-8); padding: var(--spacing-4) var(--spacing-12); border-bottom: 1px solid var(--divider-primary); background: var(--bg-elevated); flex-shrink: 0; }
+.tw-insp-topbar-title { font-size: 0.8462rem; font-weight: 600; color: var(--text-secondary); }
+.tw-insp-topbar-hint { margin-left: auto; font-size: 0.7692rem; color: var(--text-tertiary); }
+.tw-no-trace { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 0.9615rem; }
+.tw-status-badge { font-size: 0.8462rem; padding: 2px var(--spacing-8); border-radius: var(--radius-pill); font-weight: 600; flex-shrink: 0; }
+.tw-status-badge.success { background: var(--status-success-bg); color: var(--status-success-text); }
+.tw-status-badge.failed { background: var(--status-error-bg); color: var(--status-error-text); }
+.tw-status-badge.running { background: var(--status-tag-bg); color: var(--status-info-text); }
+.tw-status-badge.muted { background: var(--bg-input); color: var(--text-secondary); }
+.tw-btn { border: 1px solid var(--border-default); background: var(--bg-elevated); color: var(--text-primary); border-radius: var(--radius-md); padding: var(--spacing-6) var(--spacing-12); font-size: 0.9231rem; font-family: var(--font-sans); cursor: pointer; }
+.tw-btn:hover:not(:disabled) { background: var(--bg-hover); }
+.tw-btn:disabled { opacity: .6; cursor: default; }
+.tw-btn-sm { padding: var(--spacing-4) var(--spacing-8); font-size: 0.8462rem; }
+.tw-link-btn { border: none; background: none; color: var(--accent-text); font-size: 0.9231rem; cursor: pointer; font-family: var(--font-sans); }
+.tw-empty-state { padding: var(--spacing-24) var(--spacing-16); text-align: center; color: var(--text-tertiary); font-size: 0.9231rem; }

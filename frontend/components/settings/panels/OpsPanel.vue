@@ -206,6 +206,18 @@
           {{ bundleResult.crashDumps }} 份崩溃转储）
         </p>
       </section>
+
+      <section class="section">
+        <div class="diag-head">
+          <h4 class="section-title">命令审计日志 <InfoTip text="按命令逐条记录的防篡改审计链（含手动敲的命令与智能体工具执行），支持结论/环境筛选、CSV 导出与归档清理；智能体运行轨迹请使用顶栏「轨迹」工作台。" /></h4>
+          <button class="btn btn-ghost" type="button" @click="auditOpen = !auditOpen">
+            {{ auditOpen ? '收起' : '展开查询' }}
+          </button>
+        </div>
+        <div v-if="auditOpen" class="audit-embed">
+          <AuditLogView />
+        </div>
+      </section>
     </div>
   </div>
 </template>
@@ -215,7 +227,7 @@
  * G4/G5/G8/G9/G10：运维面板。状态与保存动作全在 composable（可单测），
  * 面板只做渲染与展示派生，不直接碰 api / IPC。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import InfoTip from '@/components/common/InfoTip.vue'
 import SettingRow from '@/components/settings/fields/SettingRow.vue'
 import ToggleSwitch from '@/components/settings/fields/ToggleSwitch.vue'
@@ -232,6 +244,10 @@ import { describeRule, type AlertMonitorTask } from '@/utils/alert-trigger-core'
 import type { LogLevel } from '@/api/client'
 import { useConfirm } from '@/composables/useConfirm'
 import { formatBytes } from '@/utils/format'
+
+// 命令审计日志整表（防篡改链查询/导出/归档）按需挂载，仅在用户展开时拉取记录
+const AuditLogView = defineAsyncComponent(() => import('@/views/ssh/AuditView.vue'))
+const auditOpen = ref(false)
 
 const {
   proxyDraft,
@@ -481,4 +497,6 @@ onMounted(() => {
 .alert-task-rules { margin-top: var(--spacing-4); font-size: 0.8462rem; color: var(--text-secondary); line-height: var(--line-height-normal); }
 .alert-task-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--spacing-8); }
 .cooldown-label { display: inline-flex; align-items: center; gap: var(--spacing-6); font-size: 0.8462rem; color: var(--text-secondary); }
+.audit-embed { height: 600px; display: flex; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; margin-top: var(--spacing-8); }
+.audit-embed :deep(.audit-view) { flex: 1; min-height: 0; }
 </style>

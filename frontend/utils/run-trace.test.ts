@@ -36,7 +36,6 @@ describe('buildTraceModel 分批', () => {
     expect(m.steps.map(s => s.iteration)).toEqual([0, 1])
     // 第 3 条属于第 1 批，但在事件流里仍排最后
     expect(m.events.map(e => e.tool)).toEqual(['shell_exec', 'file_read', 'shell_exec'])
-    expect(m.events[2].stepIndex).toBe(0)
     expect(m.steps[0].eventIndexes).toEqual([0, 2])
   })
 
@@ -50,15 +49,65 @@ describe('buildTraceModel 分批', () => {
     expect(m.events.length).toBe(2)
   })
 
-  it('事件流里的 stepIndex 与步里的 eventIndexes 双向对得上', () => {
+  it('每条事件恰好被一个非占位步认领，分组不漏不重', () => {
     const m = buildTraceModel([
       entry({ tool: 'a', iteration: 0 }),
       entry({ tool: 'b', iteration: 1 }),
       entry({ tool: 'c', iteration: 1 }),
     ])
-    for (const [si, step] of m.steps.entries()) {
-      for (const ei of step.eventIndexes) expect(m.events[ei].stepIndex).toBe(si)
-    }
+    const claimed = m.steps
+      .filter(s => !s.synthetic)
+      .flatMap(s => s.eventIndexes)
+      .sort((x, y) => x - y)
+    expect(claimed).toEqual(m.events.map((_, i) => i))
+  })
+
+  it('编号轮按 iteration 升序，到达序不乱步序', () => {
+    const m = buildTraceModel([
+      entry({ tool: 'b', iteration: 1 }),
+      entry({ tool: 'a', iteration: 0 }),
+    ])
+    expect(m.steps.map(s => s.iteration)).toEqual([0, 1])
+    expect(m.events.map(e => e.tool)).toEqual(['b', 'a'])
+  })
+
+  it('只思考的轮补成占位步，不再跳号', () => {
+    const m = buildTraceModel([
+      entry({ tool: 'a', iteration: 0, result: 'ok', success: true }),
+      entry({ tool: 'b', iteration: 2, result: 'ok', success: true }),
+    ])
+    expect(m.steps.map(s => s.iteration)).toEqual([0, 1, 2])
+    expect(m.steps[1].synthetic).toBe(true)
+    expect(m.steps[1].eventIndexes).toEqual([])
+    expect(m.steps.map(s => s.synthetic)).toEqual([false, true, false])
+    // 占位步不认领任何事件
+    expect(m.steps.filter(s => !s.synthetic).flatMap(s => s.eventIndexes)).toEqual([0, 1])
+  })
+
+  it('给出总轮数时，末尾的仅思考轮也补齐', () => {
+    // 第 2 轮直接文字作答、没调工具：只凭事件看不到它，但 run 头部写着迭代 2/10
+    const m = buildTraceModel([
+      entry({ tool: 'a', iteration: 0, result: 'ok', success: true }),
+    ], 2)
+    expect(m.steps.map(s => s.iteration)).toEqual([0, 1])
+    expect(m.steps[1].synthetic).toBe(true)
+  })
+
+  it('观测编号不被 totalRounds 截短（记录优先）', () => {
+    const m = buildTraceModel([
+      entry({ tool: 'a', iteration: 3, result: 'ok', success: true }),
+    ], 1)
+    expect(m.steps.map(s => s.iteration)).toEqual([0, 1, 2, 3])
+  })
+
+  it('占位步不影响在途判定与计时', () => {    const m = buildTraceModel([
+      entry({ tool: 'a', iteration: 0 }),
+      entry({ tool: 'b', iteration: 2, result: 'ok', success: true, durationMs: 10 }),
+    ])
+    expect(m.activeStepIndex).toBe(0)
+    expect(m.steps[1].durationMs).toBeUndefined()
+    expect(m.steps[1].measuredCount).toBe(0)
+    expect(m.steps[2].durationMs).toBe(10)
   })
 })
 

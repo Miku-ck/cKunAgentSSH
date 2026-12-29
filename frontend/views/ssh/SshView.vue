@@ -132,8 +132,9 @@ v-show="s.id === store.activeSessionId"
 
         <!-- 运维轨迹页面 -->
         <div v-show="activeNavPage === 'audit'" class="audit-page">
-          <AuditView
+          <TraceWorkbench
             v-if="pageMounted('audit')"
+            :active="activeNavPage === 'audit'"
             :focus-run-id="auditEntry?.runId"
             :focus-seq="auditEntry?.seq"
           />
@@ -283,7 +284,7 @@ const BulkCommandModal = defineAsyncComponent(() => import('@/components/ssh/Bul
 const SftpView = defineAsyncComponent(() => import('@/components/ssh/SftpView.vue'))
 const RemoteManager = defineAsyncComponent(() => import('@/components/ssh/RemoteManager.vue'))
 const QuickCommandBar = defineAsyncComponent(() => import('@/components/ssh/QuickCommandBar.vue'))
-const AuditView = defineAsyncComponent(() => import('@/views/ssh/AuditView.vue'))
+const TraceWorkbench = defineAsyncComponent(() => import('@/components/agent/trace-workbench/TraceWorkbench.vue'))
 const SchedulesView = defineAsyncComponent(() => import('@/views/ssh/SchedulesView.vue'))
 const DashboardView = defineAsyncComponent(() => import('@/views/ssh/DashboardView.vue'))
 const TunnelView = defineAsyncComponent(() => import('@/components/ssh/TunnelView.vue'))

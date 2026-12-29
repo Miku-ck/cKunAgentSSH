@@ -58,6 +58,8 @@ export default defineConfig({
         // 稿纸书写面样式：--kb-row 的真实消费方在它里面；不放行的话「每条令牌都有
         // 消费方」这条守卫对它是空模块恒真，画布下线后就直接报错
         /knowledge-blocks\.css/,
+        // 轨迹工作台样式外提：全仓扫令牌消费方的守卫必须读到真实内容
+        /trace-workbench\.css/,
       ],
     },
   },

@@ -139,6 +139,14 @@
   --kg-shade-hi: #ffffff;
   --kg-shade-lo: #000000;
 
+  /* ── 运行轨迹（trace-workbench）专用底 ──
+     Span 类型调色板不在这里：它复用各主题的 --accent-* / --status-* 语义色，
+     四套主题自动换档，组件只引 var()。这里只收「代码块」这一处固定深色语义
+     （轨迹的请求体/结果原文展示，深底浅字在全主题都可读，同终端的处理思路）。
+     消费方：TraceWorkbench / TraceInspector / TraceTreePanel。 */
+  --trace-code-bg: #181b29;
+  --trace-code-fg: #d6dcf0;
+
   /* 圆角：xs→xl 是同一根刻度（2/4/6/8/10），pill 是「完全圆头」的语义档 */
   --radius-xs: 2px;
   --radius-sm: 4px;
