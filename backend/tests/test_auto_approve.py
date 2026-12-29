@@ -258,7 +258,7 @@ def test_非_auto_档_裁决器一次都不被调用(monkeypatch, audits):
     assert audits == []
 
 
-def test_ALLOW_放行记审计并走_emit_event(monkeypatch, audits):
+def test_ALLOW_放行只记审计不发聊天警告(monkeypatch, audits):
     _stub_judge(monkeypatch, True)
     ctx = _ctx()
     emits = _emits(ctx)
@@ -270,8 +270,7 @@ def test_ALLOW_放行记审计并走_emit_event(monkeypatch, audits):
     allow = [r for r in audits if r.get("conclusion") == "auto_allowed"]
     assert len(allow) == 1 and allow[0]["action"] == "file_write"
     assert allow[0]["result"].startswith("llm_judge_allow")
-    assert len(emits) == 1 and emits[0].kind == "warning"
-    assert "自动审批" in emits[0].payload["message"]
+    assert emits == [], "模型放行属常规路径，不得发 warning 在聊天流末尾挂常驻黄条"
 
 
 def test_DENY_不放行不记审计(monkeypatch, audits):

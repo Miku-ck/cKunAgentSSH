@@ -247,7 +247,10 @@ def test_driver_full_recovery_keeps_iteration_and_skips_startup_injection(monkey
     harness = _StubHarness(_FakeTracker(tokens=100, cost=0.0), WallClockRein())
     events = asyncio.run(_collect(harness, ctx))
     done = [e for e in events if e.kind == "done"]
-    assert done and done[-1].payload.get("iterations") == 0
+    # 快照已到第 3 轮（索引 2），恢复后直接耗尽上限不再进循环 —— done 报的是
+    # **整条 run 的已执行轮数**（3），不是本次恢复跑的相对轮数。
+    assert done and done[-1].payload.get("iterations") == 3
+    assert ctx.iteration == 2, "恢复必须接续快照索引，不得重置"
     assert done[-1].payload.get("state") == "max_reached"
     assert calls == []
     assert harness.reins.agent_failed == 0

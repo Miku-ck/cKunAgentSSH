@@ -63,6 +63,8 @@ def update_agent_run(run_id: str, status: str, iteration: Optional[int] = None,
 
     C6 修复：所有可选字段用 `is not None` 判断，避免合法的 0 值被跳过。
     iteration 改为 Optional：仅在显式传入时写入，避免仅更新 status 时被重置为 0。
+    语义统一为**已执行轮数**（循环索引 + 1），换算一律走 executed_rounds ——
+    done / 挂起 / 恢复起点三处同源，不再出现绝对索引与相对计数混写。
     审查 NIT：completed_at 仅在终态（completed/failed/human_help）时写入，
     原实现每次更新（含中间状态）都刷新 completed_at，时间字段失真。
     审查R2修复：其余统计参数的默认值同步改为 None —— 默认 0/0.0 配上
@@ -123,6 +125,20 @@ def update_agent_run(run_id: str, status: str, iteration: Optional[int] = None,
         conn.commit()
     finally:
         conn.close()
+
+
+def executed_rounds(iteration: Optional[int]) -> int:
+    """循环索引 → 已执行轮数（1-based 计数）。
+
+    agent_runs.iteration 统一存**已执行轮数**：done 事件、挂起落库、恢复起点
+    都必须换算成同一口径。原实现三处各异（done 存恢复后相对轮数、挂起存绝对
+    循环索引），同一条 run 从挂起到完成会在「迭代 X/max」里跳变，且与轨迹步号
+    （iteration + 1）对不上。缺省/负数（max_iterations=0 时索引为 -1）返回 0。
+    """
+    try:
+        return max(0, int(iteration) + 1)
+    except (TypeError, ValueError):
+        return 0
 
 
 def mark_stale_agent_runs_failed() -> int:

@@ -994,7 +994,7 @@ from db.agent_runs import (  # noqa: F401  (re-export)
     count_agent_runs,
     add_tool_call,
     update_tool_call,
-    get_tool_calls,
+    get_tool_calls, executed_rounds,
     _RUN_LIST_COLUMNS,
 )
 

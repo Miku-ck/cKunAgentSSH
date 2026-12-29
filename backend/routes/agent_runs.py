@@ -180,7 +180,8 @@ async def resume_suspended_run(run_id: str, body: ResumeRunRequest):
         set_pending, run_id, {**pending, "state": "resuming"})
     await asyncio.to_thread(
         db.update_agent_run, run_id=run_id, status="running",
-        iteration=int(ck.get("iteration") or 0))
+        # 快照里的 iteration 是绝对循环索引，落库统一换算成已执行轮数
+        iteration=db.executed_rounds(ck.get("iteration")))
 
     # 回填澄清内存态 + 记录答案（重放的 PRE_TOOL_CALL 消费答案作废原调用）
     core_pending = {
@@ -271,7 +272,7 @@ async def resume_suspended_run(run_id: str, body: ResumeRunRequest):
                         await asyncio.to_thread(
                             db.update_agent_run, run_id=run_id,
                             status="waiting_confirmation",
-                            iteration=int(ev.iteration or 0),
+                            iteration=db.executed_rounds(ev.iteration),
                         )
                     except Exception as e:
                         logger.warning(

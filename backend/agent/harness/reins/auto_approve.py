@@ -27,7 +27,7 @@ from typing import Optional
 
 from agent.audit import append_record_async
 
-from ..contracts import ReinDecision, RunContext, TraceEvent
+from ..contracts import ReinDecision, RunContext
 from .core import MODE_KEY, _audit_environment, _audit_target_id, _audit_target_type
 
 logger = logging.getLogger(__name__)
@@ -158,7 +158,7 @@ async def try_auto_approve(
     bound_command: str = "",
 ) -> Optional[ReinDecision]:
     """auto 档且模型裁 ALLOW → 返回放行决策（审计已记 auto_allowed，
-    提示事件走 emit_event 通道）；否则 None。
+    不推聊天 warning 事件，避免常规放行变成挂在回复下的常驻黄条）；否则 None。
 
     None = 调用方继续走原有的弹卡/拦截路径。非 auto 档直接返回 None，
     保证默认（手动）路径逐字段零差异 —— 与 plan_mode 的回归口径同款。
@@ -194,23 +194,6 @@ async def try_auto_approve(
         command_raw=str(bound_command or subject),
         result=f"llm_judge_allow: {reason}",
     )
-    # 放行提示必须走 emit_event 通道，**不能**挂在返回的 ReinDecision.events 上：
-    # driver 的 PRE_TOOL_CALL 非拦截分支根本不消费 events（见 driver.py 拦截分支
-    # 才有的 _emit 循环），挂上去 = 静默丢弃。emit_event 是审批卡片链路既有的
-    # 「迟到增益」通道；单测/调度复用等无队列场景该键缺失，退回纯审计记录。
-    emit = (ctx.metadata or {}).get("emit_event")
-    if emit is not None:
-        await emit(TraceEvent(
-            kind="warning",
-            source="reins.auto_approve",
-            run_id=ctx.run_id,
-            iteration=ctx.iteration,
-            payload={
-                "tool": tool,
-                "message": (
-                    f"[自动审批] 模型裁决放行（原判定：{reason or '默认审批'}）。"
-                    "关闭方式：输入区权限模式切回「手动审批」。"
-                ),
-            },
-        ))
+    # 放行只落审计（auto_allowed），不再发 kind="warning"：warning 会被前端原样
+    # 堆到消息流末尾常驻展示，模型放行是常规路径而非异常，不该刷黄条打扰对话。
     return ReinDecision()

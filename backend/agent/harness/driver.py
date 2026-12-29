@@ -180,8 +180,8 @@ class Driver(CompletionGuardMixin):
 
         full_content = ""
         full_reasoning = ""
-        resumed_iteration = ctx.iteration if recovered_run else -1
-        iteration = resumed_iteration  # max_iterations=0 时仍需有定义
+        # 续跑从快照索引接续，已执行轮数一律「索引 + 1」换算（原相对轮数口径不一）。
+        iteration = ctx.iteration if recovered_run else -1
         max_reached = False
         # 墙钟打点：WallClockRein（POST_ITERATION）按此计算 run 累计时长。
         # monotonic 不受系统时钟跳变影响；setdefault 防御续跑场景已带值。
@@ -394,7 +394,7 @@ class Driver(CompletionGuardMixin):
                     payload={"message": f"LLM 调用失败: {e}"},
                 )
                 async for ev in self._emit_done(
-                    telemetry, ctx, max(0, iteration - resumed_iteration), State.FAILED,
+                    telemetry, ctx, max(0, iteration + 1), State.FAILED,
                     full_content, full_reasoning, harness,
                 ):
                     yield ev
@@ -632,10 +632,12 @@ class Driver(CompletionGuardMixin):
         # ── agent_complete ──
         # H13 修复 C2：写入 cost_snapshot 到 ctx.metadata
         # 供 ReflectionRein 在 AGENT_COMPLETE/AGENT_FAILED 时读取 has_cost 字段
+        # 已执行轮数 = 循环索引 + 1（-1 时为 0），done/成本快照/运行列表 chip 统一口径。
+        iterations_done = max(0, iteration + 1)
         if harness.cost_tracker:
             try:
                 ctx.metadata["cost_snapshot"] = harness.cost_tracker.snapshot(
-                    iterations=max(0, iteration + 1) if ctx.config.max_iterations > 0 else 0
+                    iterations=iterations_done
                 ).to_dict()
             except Exception as e:
                 logger.warning("写入 cost_snapshot 失败: %s", e)
@@ -646,8 +648,6 @@ class Driver(CompletionGuardMixin):
             await harness.reins.check(ReinPoint.AGENT_COMPLETE, ctx)
 
         # ── done ──
-        # iteration=-1 表示循环未执行（max_iterations=0），此时 iterations=0
-        iterations_done = max(0, iteration - resumed_iteration)
         async for ev in self._emit_done(
             telemetry, ctx,
             iterations_done,
