@@ -80,3 +80,50 @@ def test_reasoning_counts_toward_estimated_completion_tokens(monkeypatch):
     assert out.completion_tokens >= expected_floor, (
         f"reasoning 未计入估算：{out.completion_tokens} < {expected_floor}"
     )
+
+
+def test_ttft_recorded_from_first_content_chunk(monkeypatch):
+    """TTFT = 发起请求到首个内容分片的墙钟耗时，须落在观测窗口内"""
+    async def stream(**_kwargs):
+        await asyncio.sleep(0.02)
+        yield _chunk(content="x")
+
+    monkeypatch.setattr(llm_adapter, "chat_stream", stream)
+    client = lc_mod.StreamLLMClient(base_url="http://x", api_key="k")
+    out = asyncio.run(client.call(
+        messages=[{"role": "user", "content": "hi"}],
+        tools=[], model="m", temperature=0.7, max_tokens=100, enable_thinking=False,
+    ))
+    assert 0 < out.ttft_ms < 5_000, f"TTFT 未如实记录: {out.ttft_ms}"
+
+
+def test_cache_tokens_accumulated_from_chunks(monkeypatch):
+    """provider 上报的缓存命中 token 需透传到 LLMOutput（不上报时为 0）"""
+    def cached_chunk():
+        c = _chunk()
+        c.cache_tokens = 1234
+        return c
+
+    async def stream(**_kwargs):
+        yield cached_chunk()
+
+    monkeypatch.setattr(llm_adapter, "chat_stream", stream)
+    client = lc_mod.StreamLLMClient(base_url="http://x", api_key="k")
+    out = asyncio.run(client.call(
+        messages=[{"role": "user", "content": "hi"}],
+        tools=[], model="m", temperature=0.7, max_tokens=100, enable_thinking=False,
+    ))
+    assert out.cache_tokens == 1234
+
+
+def test_usage_cache_tokens_reads_provider_variants():
+    """缓存字段名随 provider 而变：OpenAI details / DeepSeek 顶层 / 网关别名。
+    字段缺失一律返回 0 —— 不猜、不冒充。"""
+    obj = type("U", (), {
+        "prompt_tokens_details": type("D", (), {"cached_tokens": 77})(),
+    })()
+    assert llm_adapter._usage_cache_tokens(obj) == 77
+    assert llm_adapter._usage_cache_tokens({"prompt_cache_hit_tokens": 55}) == 55
+    assert llm_adapter._usage_cache_tokens({"cache_read_tokens": 66}) == 66
+    assert llm_adapter._usage_cache_tokens(type("U", (), {})()) == 0
+    assert llm_adapter._usage_cache_tokens(None) == 0

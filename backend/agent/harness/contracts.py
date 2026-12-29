@@ -219,6 +219,11 @@ class LLMOutput:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     raw: Any = None                            # 原始响应（调试用）
+    # 首 token 延迟（ms，从发起请求到首个内容/推理分片到达）；未记录为 0
+    ttft_ms: int = 0
+    # provider 报告的缓存命中 token（OpenAI prompt_tokens_details.cached_tokens /
+    # DeepSeek prompt_cache_hit_tokens 等）；端点不报时为 0
+    cache_tokens: int = 0
 
 
 # ──────────────────────────────────────────────────────────────────────────────

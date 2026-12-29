@@ -239,6 +239,13 @@ def delete_conversation(cid: str):
     deleted = db.delete_conversation(cid)
     if not deleted:
         raise HTTPException(status_code=404, detail="Conversation not found")
+    # 轨迹新表（trace_runs/spans/events/blobs）独立建表无外键，需显式按会话级联清理，
+    # 否则删除历史对话后轨迹页仍残留（agent_runs 旧表由外键 ON DELETE CASCADE 回收）。
+    try:
+        from agent_trace.store import delete_conversation_traces
+        delete_conversation_traces(cid)
+    except Exception:
+        logger.warning("conversation 轨迹级联清理失败（不阻塞删除）: %s", cid, exc_info=True)
     # session 授权池随会话终结回收：PermissionGate 的 session 池按 conversation_id
     # 键控且进程长驻，once/denied 池都有 run 终态清理；会话终结有两条路径 ——
     # 这里的用户删除与保留清理（prune_conversations），两处都得回收，否则已消失

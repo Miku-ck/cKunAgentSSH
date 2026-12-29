@@ -255,8 +255,16 @@ class Stirrups:
         - INVALID_ARGS (上下文超限): 触发压缩后重试（切端点解决不了，不触发回退）
         - FATAL: 直接抛出（认证/配置错误换端点无用，不触发回退）
         """
+        from agent_trace.runtime import llm_span
+
         try:
-            return await self._call_llm_with_retries(ctx, messages, tools)
+            with llm_span(ctx, messages, tools) as sp:
+                out = await self._call_llm_with_retries(
+                    ctx, messages, tools,
+                    on_messages_rebuilt=lambda m: sp.replace_input_messages(m, True),
+                )
+                sp.complete(out)
+                return out
         except Exception as e:
             cb = self._fallback_switch
             if cb is None:
@@ -275,13 +283,20 @@ class Stirrups:
                 # 里会重抛 switch_err 而不是 e —— 必须显式 raise e。
                 logger.warning("备用模型切换失败，放弃回退: %s", switch_err)
                 raise e
-            return await self._call_llm_with_retries(ctx, messages, tools)
+            with llm_span(ctx, messages, tools) as sp_fb:
+                out_fb = await self._call_llm_with_retries(
+                    ctx, messages, tools,
+                    on_messages_rebuilt=lambda m: sp_fb.replace_input_messages(m, True),
+                )
+                sp_fb.complete(out_fb)
+                return out_fb
 
     async def _call_llm_with_retries(
         self,
         ctx: RunContext,
         messages: list[dict[str, str]],
         tools: list[dict[str, Any]],
+        on_messages_rebuilt: Optional[Callable[[list[dict[str, str]]], None]] = None,
     ) -> LLMOutput:
         """
         带分类重试的 LLM 调用（单端点内）
@@ -344,6 +359,8 @@ class Stirrups:
                         # compress_attempts 耗尽后误报"压缩后仍超限"
                         if self._messages_rebuilder is not None:
                             messages = await self._messages_rebuilder(ctx)
+                            if on_messages_rebuilt is not None:
+                                on_messages_rebuilt(messages)
                         continue
                     # 压缩后仍超限 — 再压一次也是同样结果，直接失败
                     logger.error("上下文压缩后仍超限，放弃重试: %s", err_str)

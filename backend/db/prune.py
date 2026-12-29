@@ -1,5 +1,9 @@
 """保留清理（prune）— P2-3 从 database.py 拆出，函数体与入口签名不变。"""
+import logging
+
 from db import _conn as _conn_mod
+
+logger = logging.getLogger(__name__)
 
 
 def prune_agent_runs(max_count: int = 5000) -> int:
@@ -82,6 +86,14 @@ def prune_conversations(keep_count: int = 1000) -> list[str]:
         placeholders = ",".join("?" * len(ids))
         conn.execute(f"DELETE FROM conversations WHERE id IN ({placeholders})", ids)
         conn.commit()
+        # 独立存储域 trace_runs 不建外键，会话被保留清理回收时同步清轨迹（失败不阻塞
+        # 后续 PermissionGate 池回收，避免已消失会话的授权键滞留）。
+        try:
+            from agent_trace.store import delete_conversation_traces
+            for cid in ids:
+                delete_conversation_traces(cid)
+        except Exception:
+            logger.warning("prune_conversations 轨迹级联清理失败（不阻塞清理）", exc_info=True)
         return ids
     finally:
         conn.close()

@@ -12,7 +12,7 @@ import json
 import logging
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from typing import AsyncGenerator, TYPE_CHECKING
+from typing import Any, AsyncGenerator, TYPE_CHECKING
 
 if TYPE_CHECKING:
     import openai
@@ -162,8 +162,34 @@ class StreamChunk:
     # token 用量（仅最后一个 chunk 通常携带，来自 stream_options include_usage）
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    # 缓存命中 token（provider 上报时才有；见 _usage_cache_tokens）
+    cache_tokens: int = 0
     # 结束原因（stop/length/tool_calls/...；仅最后一个 choices chunk 携带）
     finish_reason: str = ""
+
+
+def _usage_cache_tokens(usage: Any) -> int:
+    """从 provider usage 提取缓存命中 token。
+
+    常见上报位置：OpenAI ``prompt_tokens_details.cached_tokens``、
+    DeepSeek ``prompt_cache_hit_tokens``，以及部分网关的 ``cached_tokens`` /
+    ``cache_read_tokens``。字段缺失或不可读时返回 0 —— 端点不上报就如实留空，不猜。
+    """
+    if usage is None:
+        return 0
+    get = (lambda k: usage.get(k)) if isinstance(usage, dict) else (lambda k: getattr(usage, k, None))
+    for key in ("prompt_cache_hit_tokens", "cache_read_tokens", "cached_tokens"):
+        v = get(key)
+        if isinstance(v, int) and not isinstance(v, bool) and v > 0:
+            return v
+    details = get("prompt_tokens_details")
+    if isinstance(details, dict):
+        v = details.get("cached_tokens")
+    else:
+        v = getattr(details, "cached_tokens", None)
+    if isinstance(v, int) and not isinstance(v, bool) and v > 0:
+        return v
+    return 0
 
 
 async def chat_stream(
@@ -346,6 +372,7 @@ async def _chat_stream_impl(
                     yield StreamChunk(
                         prompt_tokens=getattr(usage, "prompt_tokens", 0) or 0,
                         completion_tokens=getattr(usage, "completion_tokens", 0) or 0,
+                        cache_tokens=_usage_cache_tokens(usage),
                     )
                 continue
             delta = chunk.choices[0].delta

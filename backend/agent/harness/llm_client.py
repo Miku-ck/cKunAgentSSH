@@ -7,6 +7,7 @@ LLM Client Adapter — 把原 llm_adapter.chat_stream 包装成 LLMClient 协议
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any, Awaitable, Callable
 
 from .contracts import LLMOutput, ToolCall as HarnessToolCall
@@ -114,6 +115,11 @@ class StreamLLMClient:
         tool_calls: list[HarnessToolCall] = []
         prompt_tokens = 0
         completion_tokens = 0
+        cache_tokens = 0
+        # TTFT：从发起流式请求到首个内容/推理分片到达的墙钟耗时。
+        # 只记第一次（后续分片不再刷新），失败/空响应时保持 0（如实缺失）。
+        req_start = time.monotonic()
+        ttft_ms = 0
 
         # aclosing 必加：Agent 运行可被用户中止，本协程会在 async for 处被取消，
         # 生成器就只能等 GC 收尾 —— 期间 chat_stream 的 _client_in_flight 不递减，
@@ -134,6 +140,8 @@ class StreamLLMClient:
         )) as chunk_iter:
             try:
                 async for chunk in chunk_iter:
+                    if not ttft_ms and (chunk.content or chunk.reasoning or chunk.tool_calls):
+                        ttft_ms = int((time.monotonic() - req_start) * 1000)
                     if chunk.content:
                         content_parts.append(chunk.content)
                     if chunk.reasoning:
@@ -155,6 +163,8 @@ class StreamLLMClient:
                         prompt_tokens = chunk.prompt_tokens
                     if chunk.completion_tokens:
                         completion_tokens = chunk.completion_tokens
+                    if getattr(chunk, "cache_tokens", 0):
+                        cache_tokens = chunk.cache_tokens
             except Exception as e:
                 # fail-open 的代价：不支持视觉的模型要到这一步才暴露。错误文案里
                 # 有图片/视觉类标记时补一句人话提示，避免用户对着 400 原文猜。
@@ -191,4 +201,6 @@ class StreamLLMClient:
             tool_calls=tool_calls,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
+            ttft_ms=ttft_ms,
+            cache_tokens=cache_tokens,
         )

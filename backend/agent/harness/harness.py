@@ -254,6 +254,8 @@ class Harness:
         resume_checkpoint: Optional[dict] = None,
         # 完整运行安全点：恢复消息、状态、原预算与累计成本，不重放已闭合工具。
         resume_safe_point: Optional[dict] = None,
+        # 路由侧 system_prompt 段偏移清单（只进轨迹 input 快照，不进模型提示词）
+        system_prompt_manifest: Optional[list[dict]] = None,
     ) -> AsyncIterator[TraceEvent]:
         """
         主入口 — yield TraceEvent
@@ -409,6 +411,10 @@ class Harness:
             ctx.metadata["expert_skill_ids"] = list(expert_skill_ids)
         if memory_scopes is not None:
             ctx.metadata["memory_scopes"] = list(memory_scopes)
+        if system_prompt_manifest:
+            ctx.metadata["system_prompt_manifest"] = [
+                dict(m) for m in system_prompt_manifest if isinstance(m, dict)
+            ]
         ctx.metadata["saddle"] = self._saddle
         ctx.metadata["available_tool_names"] = list(self._saddle.registry.names())
         from .operation_ledger import ledger_for_run
@@ -558,6 +564,10 @@ class Harness:
         self._chunk_queue = asyncio.Queue()
         driver_task: asyncio.Task | None = None
 
+        # 新轨迹（Trace-Span-Event）旁路观测：fail-open，不改写任何事件与 SSE 契约
+        from agent_trace import runtime as _trace_rt
+        _trace_rt.on_harness_start(ctx)
+
         async def _driver_pump() -> None:
             try:
                 async for event in self.driver.drive(ctx, self):
@@ -576,8 +586,10 @@ class Harness:
                 event = await self._chunk_queue.get()
                 if event is None:
                     break
+                _trace_rt.on_harness_event(ctx, event)
                 yield event
         finally:
+            _trace_rt.on_harness_end(ctx)
             self._chunk_queue = None
             if driver_task and not driver_task.done():
                 driver_task.cancel()

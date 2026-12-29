@@ -45,6 +45,7 @@ from routes.agent_runs import router as agent_runs_router
 from routes.agent_structure import router as agent_structure_router
 from routes.agent_tool_result import router as agent_tool_result_router
 from routes.agent_trace import router as agent_trace_router
+from routes.agent_traces import router as agent_traces_router
 from routes.terminal import router as terminal_router
 from routes.audit import router as audit_router
 from routes.schedules import router as schedules_router
@@ -262,6 +263,12 @@ def _reset_stale() -> None:
     except Exception:
         logger.warning("[cKunAgentic] waiting-checkpoint 提升失败（best-effort）",
                        exc_info=True)
+    try:
+        from agent_trace import store as _trace_store
+        _trace_store.mark_interrupted_on_startup()
+        _trace_store.prune_traces(keep_last=2000)
+    except Exception:
+        logger.warning("[cKunAgentic] 轨迹中断对账失败（best-effort）", exc_info=True)
     n = db.reset_stale_in_progress_conversations()
     if n:
         logger.info("[cKunAgentic] Reset %s stale in_progress conversation(s)", n)
@@ -445,6 +452,11 @@ async def lifespan(_app: FastAPI):
             time.perf_counter() - _MODULE_T0,
         )
         await _stop_background_tasks(background)
+        try:
+            from agent_trace.collector import get_collector
+            get_collector().flush_sync()
+        except Exception as exc:
+            logger.warning("[cKunAgentic] 轨迹队列关停刷盘失败（best-effort）: %s", exc)
         _perf_mark("shutdown done")
 
 
@@ -560,6 +572,7 @@ app.include_router(agent_runs_router, prefix="/api")
 app.include_router(agent_structure_router, prefix="/api")
 app.include_router(agent_tool_result_router, prefix="/api")
 app.include_router(agent_trace_router, prefix="/api")
+app.include_router(agent_traces_router, prefix="/api")
 app.include_router(terminal_router, prefix="/api")
 app.include_router(audit_router, prefix="/api")
 app.include_router(schedules_router, prefix="/api")
