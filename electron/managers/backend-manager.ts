@@ -19,6 +19,9 @@ function bmLog(level: 'warn' | 'error', msg: string): void {
   console[level](`[BackendManager] ${msg}`)
 }
 
+// 健康就绪超时 30s：Windows 冷启动/杀软扫描实测可到 12.75s，原先 15s 会误判 fatal（提前退出仍立即失败）
+export const BACKEND_STARTUP_TIMEOUT_MS = 30_000
+
 /** whenReady 的等待者：就绪/失败/超时三选一，各自只能被唤醒一次 */
 type ReadyWaiter = {
   timer: ReturnType<typeof setTimeout>
@@ -89,9 +92,8 @@ export class BackendManager {
   private readonly readyWaiters = new Set<ReadyWaiter>()
 
   /**
-   * S-E1：最近一次启动尝试的失败原因（粘滞）。markReady(err) 时记录、成功就绪时
-   * 清空 —— whenReady 的后注册等待者据此立即拿到真实原因，而不是干等自己那 15s
-   * 通用超时（失败发生在它注册之前，在场等待者的唤醒帮不到它）。
+   * S-E1：最近一次启动尝试的失败原因（粘滞）。markReady(err) 时记录、成功就绪时清空 ——
+   * 后注册等待者据此立即拿到真实原因，而不是干等通用超时（在场等待者唤醒帮不到它）。
    */
   private lastStartError: Error | null = null
 
@@ -121,11 +123,10 @@ export class BackendManager {
    * 崩溃自动重启期间同样适用：等待者会被这一次新实例的就绪唤醒。
    * 超时/本次启动失败则 reject，调用方按普通后端错误处理，不会永久挂起。
    */
-  whenReady(timeoutMs = 15_000): Promise<number> {
+  whenReady(timeoutMs = BACKEND_STARTUP_TIMEOUT_MS): Promise<number> {
     if (this.ready) return Promise.resolve(this.port)
-    // S-E1：本次启动已确定失败、且没有新的启动尝试在进行 —— 后注册的等待者
-    // 立即拿到真实失败原因，而不是干等自己那 15s 通用超时。starting 期间不拒
-    //（新尝试的就绪/失败会唤醒），崩溃自动重启的空窗同样适用本条。
+    // S-E1：本次启动已确定失败且无新尝试 —— 后注册者立即拿真实原因，不干等通用超时。
+    // starting 期间不拒（新尝试会唤醒），崩溃自动重启空窗同样适用本条。
     if (this.lastStartError && !this.starting) return Promise.reject(this.lastStartError)
     return new Promise<number>((resolve, reject) => {
       const waiter: ReadyWaiter = {
@@ -544,7 +545,7 @@ export class BackendManager {
       // 审查 M-7 补充：进程在就绪【之前】退出时立即失败，不再干等 15s 超时。
       // 实测场景：Windows 的 Microsoft Store python 存根（App Execution Alias）
       // spawn 成功但立即 exit code=9009 且无任何有效输出 —— 原实现只能等
-      // waitForReady 15s 超时，用户看到的是“启动超时”而非真实原因。
+      // waitForReady 超时，用户看到的是“启动超时”而非真实原因。
       // 注意与下方 exit 处理器共生：它已置 pendingRestart，本 Promise 只负责
       // 让 start() 立刻带着真实错误返回，自动重启链路不受影响。
       const childExitPromise = new Promise<never>((_, reject) => {
@@ -560,7 +561,7 @@ export class BackendManager {
 
       // 等待后端就绪（与 spawn 错误/提前退出竞争：任一失败立即返回，而不是等 15s 超时）
       try {
-        await Promise.race([this.waitForReady(this.port, 15000), spawnErrorPromise, childExitPromise])
+        await Promise.race([this.waitForReady(this.port, BACKEND_STARTUP_TIMEOUT_MS), spawnErrorPromise, childExitPromise])
       } catch (err) {
         // 修复 2b：启动失败（spawn 错误或超时）时清理已 spawn 的子进程，
         // 避免留下孤儿进程占用端口；随后按原有失败语义向上抛出。

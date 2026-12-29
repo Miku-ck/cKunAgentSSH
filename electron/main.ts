@@ -7,7 +7,7 @@ import { pathToFileURL } from 'url'
 import { readdir, unlink as fsUnlink } from 'fs/promises'
 import { existsSync, mkdirSync, writeFileSync, unlinkSync } from 'fs'
 import { execFile, spawn } from 'child_process'
-import { BackendManager } from './managers/backend-manager'
+import { BACKEND_STARTUP_TIMEOUT_MS, BackendManager } from './managers/backend-manager'
 import { PtyManager, clampPtyDimension } from './managers/pty-manager'
 import { loadSsh2, SSHManager, type SSHConnectionConfig } from './managers/ssh-manager'
 import { sudoWriteRemoteFile } from './managers/ssh-sudo-write'
@@ -1180,7 +1180,7 @@ function setupSSHIPC(): void {
   // backendManager 在 whenReady 里晚于本 IPC 注册才赋值，故这里等它就位：
   // 直接 reject 会让首屏在"其实一切正常"的情况下闪一个 error 态。
   handleTrusted('backend:whenReady', async () => {
-    const deadline = Date.now() + 15_000
+    const deadline = Date.now() + BACKEND_STARTUP_TIMEOUT_MS
     while (!backendManager) {
       if (Date.now() > deadline) throw new Error('后端管理器未初始化')
       await new Promise((r) => setTimeout(r, 50))
