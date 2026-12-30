@@ -12,6 +12,7 @@ from .gate import _get_global_permission_gate_sync
 from .guards import AuditLogger, FilesystemGuard
 from .lifecycle import PostmortemRein, ReflectionRein, SkillRein
 from .plan_mode import PlanDisciplineRein, PlanModeGuard
+from .session_binding import SessionBindingRein
 
 def create_default_reins(
     config: Optional[Any] = None,
@@ -104,6 +105,7 @@ def create_default_reins(
     # 「File edits are never auto-approved in plan mode, even when an allow rule matches」）。
     interceptors.append(PlanModeGuard(saddle=saddle))   # PRE_TOOL_CALL, priority 6
     interceptors.append(PlanDisciplineRein())           # PRE_ITERATION,  priority 12
+    interceptors.append(SessionBindingRein())           # POST_TOOL_CALL, priority 25：ssh_connect 后切会话
 
     reins.register_all(interceptors)
     return reins

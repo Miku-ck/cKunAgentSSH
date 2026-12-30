@@ -120,6 +120,7 @@ _ORIGIN_PREFIX_RULES: tuple[tuple[tuple[str, ...], str, str], ...] = (
     (("[系统时间]",), "prompt_time", "基础提示词组装 · 系统时间（prompt_builder.py）"),
     (("[任务性质]",), "task_nature", "基础提示词组装 · 任务性质（prompt_builder.py）"),
     (("[目标机环境]",), "host_profile", "主机环境探测文案（host_profile.py）"),
+    (("[运行环境]",), "runtime_env", "运行环境执行面汇总（agent/runtime_env.py）"),
     (("[画像]",), "profile_blocks", "常驻画像块渲染（memory/blocks.py）"),
     (("[相关记忆]",), "memory_bridle", "检索记忆合并注入（harness/bridle.py）"),
     (("[意图引导]",), "driver_intent", "意图引导（harness/driver.py，role=user 注入）"),

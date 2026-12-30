@@ -20,6 +20,7 @@ _MANIFEST_KIND_RULES: dict[str, tuple[str, str, str]] = {
     "task_nature": ("task-context", "prompt_builder.py", "任务性质"),
     "goal_plan": ("task-context", "prompt_builder.py", "当前目标与计划"),
     "profile": ("memory", "agent/memory/blocks.py", "画像与环境上下文"),
+    "runtime_env": ("runtime-context", "agent/runtime_env.py", "运行环境"),
 }
 
 # 已核实业务模板的前缀规则：
@@ -32,6 +33,7 @@ _PREFIX_RULES: tuple[tuple[tuple[str, ...], str, str, str | None], ...] = (
     (("[系统时间]",), "time-context", "系统时间", "prompt_builder.py"),
     (("[任务性质]",), "task-context", "任务性质", "prompt_builder.py"),
     (("[目标机环境]",), "runtime-context", "目标机环境", "agent/host_profile.py"),
+    (("[运行环境]",), "runtime-context", "运行环境", "agent/runtime_env.py"),
     (("[画像]",), "memory", "画像", "agent/memory/blocks.py"),
     (("[系统拦截]",), "guard-policy", "护栏拦截", "guards.py / gate.py / flow.py / driver_completion.py"),
     (("[系统提示]",), "guard-policy", "策略提醒", "agent/harness/driver.py / agent/harness/reins/flow.py"),
@@ -91,6 +93,8 @@ def _manifest_segment_meta(mkey: str, mlabel: str, norm: str) -> tuple[str, str,
     # [目标机环境] / [相关记忆] 常作为画像块或合并记忆嵌在 system 内，按子段真实前缀细分
     if norm.startswith("[目标机环境]"):
         return "runtime-context", "目标机环境", "agent/host_profile.py"
+    if norm.startswith("[运行环境]"):
+        return "runtime-context", "运行环境", "agent/runtime_env.py"
     if norm.startswith("[相关记忆]"):
         return "memory", "相关记忆", "agent/harness/bridle.py"
     if mkey in _MANIFEST_KIND_RULES:

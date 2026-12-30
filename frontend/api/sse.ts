@@ -62,6 +62,8 @@ export interface AgentSSEEvent {
   task?: string
   /** 目标 SSH 会话 id（前端据此反查连接名/主机展示） */
   ssh_session_id?: string
+  /** 显式执行位置标签（local_shell 本机 / ssh_connect 新连接等），非空时优先于反查结果 */
+  execution_target?: string
   /** 本次 run 的目标主机（服务端从连接配置反查）。审批卡的「始终允许」只写入
    *  `@host|键` 一行；空/缺失 = 未核实，授权落全局条目。 */
   host?: string

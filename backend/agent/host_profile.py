@@ -225,3 +225,9 @@ async def ensure_host_profile(ctx) -> str:
             _CACHE.pop(oldest, None)
     _CACHE[session_id] = (now + ttl, profile)
     return profile
+
+
+async def refresh_host_profile(ctx) -> str:
+    """强制绕过缓存重探一次目标机画像（用于运行中 ssh_connect 切换到新会话后）。"""
+    clear_cache(getattr(ctx, "ssh_session_id", "") or "")
+    return await ensure_host_profile(ctx)

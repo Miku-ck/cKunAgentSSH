@@ -104,8 +104,9 @@ export interface PermissionRequest {
   task?: string
   /** 目标 SSH 会话 id（反查连接名/主机展示） */
   sshSessionId?: string
-  /** 本次 run 的目标主机（服务端从连接配置反查）。有值时「始终允许」只对该主机
-   *  生效（fallback 成 `@host|键`）；空/undefined = 未核实，授权落全局条目。 */
+  /** 后端给的显式执行位置文案（非空时优先于 sshSessionId 反查） */
+  executionTarget?: string
+  /** 本次 run 的目标主机（服务端反查，有值时「始终允许」限该主机 `@host|键`；空=未核实落全局） */
   host?: string
   /** 发起审批的 run_id（once 授权按 run 键控，防跨 run 消费） */
   runId?: string
@@ -249,7 +250,6 @@ export const useAgentStore = defineStore('agent', () => {
   const pendingPermissions = computed(() =>
     permissionRequests.value.filter(r => !r.resolved),
   )
-
 
   // ── Actions ──
 
@@ -763,11 +763,12 @@ export const useAgentStore = defineStore('agent', () => {
             explain: event.explain || undefined,
             explainSource: event.explain_source || undefined,
             environment: event.environment || undefined,
-            // 环境标签是谁定的：prod 降级尝试在卡片上就能看见（未核实时如实标注）
+            // 环境标签是谁定的：未核实时如实标注
             environmentSource: event.environment_source || undefined,
             environmentSourceLabel: event.environment_source_label || undefined,
             task: event.task || undefined,
             sshSessionId: event.ssh_session_id || undefined,
+            executionTarget: event.execution_target || undefined,
             // 主机限域：卡片要能说清「始终允许」到底对哪台机器生效
             host: event.host || undefined,
             // once 授权按 run 键控 / session 按会话键控：创建时捕获上下文，

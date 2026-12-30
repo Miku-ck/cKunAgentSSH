@@ -6,6 +6,7 @@ import type { SSHManager } from './ssh-manager'
 import type { SSHStore } from '../stores/ssh-store'
 import type { SSHErrorCode } from '../../shared/ssh-error-core'
 import { isSSHErrorCode, toFriendlyZh } from '../../shared/ssh-error-core'
+import { LocalExecManager } from './local-exec-manager'
 
 // 桥接错误持久化日志，便于排查"WS 通道不通/命令执行失败"类环境问题
 // 写到 userData 目录（与其他持久化数据同处，不污染代码目录）。
@@ -51,6 +52,8 @@ interface ElectronBridgeConfig {
   sshManager: SSHManager
   /** 用于按连接 ID 反查 SSH 连接配置，实现定时任务的自动建会话 */
   sshStore?: SSHStore
+  /** 本机受控执行管理器（可选注入便于单测；默认在构造时实例化） */
+  localExec?: LocalExecManager
 }
 
 interface BridgeEnv {
@@ -58,7 +61,7 @@ interface BridgeEnv {
 }
 
 /** 桥接业务操作：与 WS req 帧（bridge-ws-client）共用同一实现（dispatch） */
-export type BridgeOp = 'ssh_exec' | 'ssh_connect' | 'ssh_disconnect' | 'ssh_list_connections' | 'ssh_session_info' | 'ssh_kill'
+export type BridgeOp = 'ssh_exec' | 'ssh_connect' | 'ssh_disconnect' | 'ssh_list_connections' | 'ssh_session_info' | 'ssh_kill' | 'local_exec' | 'local_probe' | 'local_kill'
 /** dispatch 结果：status 为 HTTP 风格状态码，body 与后端预期的响应体同构 */
 export interface DispatchResult {
   status: number
@@ -85,10 +88,12 @@ export class ElectronBridge {
   private token = ''
   private sshManager: SSHManager
   private sshStore: SSHStore | undefined
+  private localExec: LocalExecManager
 
   constructor(config: ElectronBridgeConfig) {
     this.sshManager = config.sshManager
     this.sshStore = config.sshStore
+    this.localExec = config.localExec ?? new LocalExecManager()
   }
 
   /** 生成桥接 token。start() 不再监听任何端口，不会失败。 */
@@ -261,6 +266,39 @@ export class ElectronBridge {
           }
           this.sshManager.disconnect(sessionId)
           return { status: 200, body: { success: true } }
+        }
+
+        case 'local_probe': {
+          // 纯 Node os 模块读取本机 OS 事实，不执行任何 shell 命令
+          return { status: 200, body: { success: true, ...this.localExec.probe() } }
+        }
+
+        case 'local_exec': {
+          if (typeof data.command !== 'string' || !data.command.trim()) {
+            return { status: 400, body: { success: false, error: 'Missing command' } }
+          }
+          let execId: string | undefined
+          if (data.execId !== undefined) {
+            if (typeof data.execId !== 'string' || !/^[0-9a-f]{32}$/.test(data.execId)) {
+              return { status: 400, body: { success: false, error: 'Invalid execId' } }
+            }
+            execId = data.execId
+          }
+          const timeoutRaw = typeof data.timeout === 'number' ? data.timeout : 30
+          // 本机命令上限 120s（比 ssh_exec 的 300s 更严，避免无头进程长时间挂起）
+          const timeout = Math.max(1, Math.min(120, timeoutRaw))
+          const shellRaw = typeof data.shell === 'string' ? data.shell : undefined
+          const result = await this.localExec.exec(data.command, timeout, execId, shellRaw)
+          return { status: 200, body: result }
+        }
+
+        case 'local_kill': {
+          const execId = data.execId
+          if (typeof execId !== 'string' || !/^[0-9a-f]{32}$/.test(execId)) {
+            return { status: 400, body: { success: false, error: 'Invalid execId' } }
+          }
+          const outcome = this.localExec.kill(execId)
+          return { status: 200, body: { success: true, ...outcome } }
         }
 
         default:

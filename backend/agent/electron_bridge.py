@@ -276,3 +276,34 @@ class ElectronBridge:
             self._raise_unavailable()
 
         return await self._send("ssh_disconnect", {"sessionId": session_id}, timeout)
+
+    # ── 用户桌面端本机执行通道（local_shell 专用，与 SSH 远端严格分离）─────────
+
+    async def local_probe(self, timeout: float = 3.0) -> dict:
+        """读取用户桌面端 OS/shell 画像（Electron 侧走 Node os 模块，不执行 shell）。"""
+        if not self.is_available():
+            self._raise_unavailable()
+        return await self._send("local_probe", {}, timeout)
+
+    async def exec_local_command(
+        self,
+        command: str,
+        timeout: float = 30.0,
+        exec_id: str | None = None,
+        shell: str | None = None,
+    ) -> dict:
+        """在用户本机 Electron 主进程执行一条非交互命令；bridge 不可用直接抛 BridgeError。"""
+        if not self.is_available():
+            self._raise_unavailable()
+        payload: dict = {"command": command, "timeout": timeout}
+        if exec_id:
+            payload["execId"] = exec_id
+        if shell:
+            payload["shell"] = shell
+        return await self._send("local_exec", payload, timeout)
+
+    async def kill_local_exec(self, exec_id: str, timeout: float = 5.0) -> dict:
+        """按 exec_id 终止本机在途命令进程树。"""
+        if not self.is_available():
+            self._raise_unavailable()
+        return await self._send("local_kill", {"execId": exec_id}, timeout)

@@ -84,3 +84,34 @@ def register_plugin_tools(registry, tools) -> list[str]:
     for tool in tools:
         registry.register(tool)
     return []
+
+
+def capability_tool_allowed(name: str, policy, enable_tools: bool) -> bool:
+    """能力型工具（ssh_connect / ssh_list_saved / local_shell）是否允许下发。"""
+    if not enable_tools:
+        return False
+    return policy.tool_names is None or name in policy.tool_names
+
+
+def register_capability_tools(tool_registry, policy, enable_tools: bool, surfaces=None) -> list[str]:
+    """按专家策略与实际探测可用性注册 ssh_list_saved / ssh_connect / local_shell。
+
+    local_shell 严格以 ``surfaces.local_exec_ready`` 为前提（与提示词 [运行环境] 段
+    使用同一个 ExecutionSurfaces 快照），保证「提示词说有」与「工具列表里有」一致。
+    """
+    registered: list[str] = []
+    if not enable_tools:
+        return registered
+    from agent.tools.builtin.ssh_connect import SshConnectTool, SshListSavedTool
+    from agent.tools.builtin.local_shell import LocalShellTool
+
+    for tool in (SshListSavedTool(), SshConnectTool()):
+        if capability_tool_allowed(tool.name, policy, enable_tools) and tool.name not in tool_registry.names():
+            tool_registry.register(tool)
+            registered.append(tool.name)
+    if surfaces is not None and surfaces.local_exec_ready:
+        lt = LocalShellTool()
+        if capability_tool_allowed(lt.name, policy, enable_tools) and lt.name not in tool_registry.names():
+            tool_registry.register(lt)
+            registered.append(lt.name)
+    return registered

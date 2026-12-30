@@ -33,6 +33,8 @@ class ShellExecTool(BaseTool):
         "&& 会中断后续段；exit 非零不等于连接异常，先看已捕获的输出再下结论。"
         "注意退出码是整行最后一条命令的：探测/统计类命令链可结尾追加 ; true 收敛为 0，"
         "避免权限噪声误报失败；关键命令不要追加。"
+        "本工具仅在已连接的 SSH 远程主机执行；若用户说的「本机」指用户电脑且当前提供 "
+        "local_shell 工具，请改用 local_shell。"
     )
     parameters = {
         "type": "object",

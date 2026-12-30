@@ -107,8 +107,8 @@ PLAN_READ_ONLY_TOOLS: frozenset[str] = frozenset({
     "sys_overview", "process_inspect", "network_probe",
     # 作业观测
     "job_list", "job_output",
-    # 外部只读
-    "web_search", "web_fetch",
+    # 外部只读（ssh_list_saved 只列连接元数据不含凭据；ssh_connect 建连不在白名单）
+    "web_search", "web_fetch", "ssh_list_saved",
     # 自身只读 / 计划表示
     "load_skill", "memory_search", "todo_write",
     # goal/plan 结构化（M3 取代旧 spec_write/plan_write/goal_write）：三只工具写的

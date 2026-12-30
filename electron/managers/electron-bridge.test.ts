@@ -179,3 +179,37 @@ describe('桥接日志轮转（S-E2）', () => {
     expect(fsMock.rename).not.toHaveBeenCalled()
   })
 })
+
+describe('local_* 本机执行 op（Agent local_shell 通道）', () => {
+  function bridgeWithLocal(localExec: Record<string, Mock>) {
+    return new ElectronBridge({
+      sshManager: { execCommandWithExitCode: vi.fn() } as never,
+      sshStore: undefined,
+      localExec: localExec as never,
+    })
+  }
+
+  it('local_probe 透传管理器画像', async () => {
+    const localExec = { probe: vi.fn(() => ({ platform_label: 'Windows', shell_label: 'cmd.exe' })) }
+    const r = await bridgeWithLocal(localExec).dispatch('local_probe', {})
+    expect(r.status).toBe(200)
+    expect(r.body).toMatchObject({ success: true, platform_label: 'Windows' })
+  })
+
+  it('local_exec 校验 execId 格式并把 timeout 钳制到 120s', async () => {
+    const localExec = { exec: vi.fn(async () => ({ success: true, output: 'ok', error: '', exit_code: 0, timed_out: false })) }
+    const b = bridgeWithLocal(localExec)
+    const bad = await b.dispatch('local_exec', { command: 'echo hi', execId: 'bad' })
+    expect(bad.status).toBe(400)
+    const r = await b.dispatch('local_exec', { command: 'echo hi', timeout: 999, execId: 'a'.repeat(32), shell: 'cmd' })
+    expect(r.status).toBe(200)
+    expect(localExec.exec).toHaveBeenCalledWith('echo hi', 120, 'a'.repeat(32), 'cmd')
+  })
+
+  it('local_kill 透传 kill 结果且未知 execId 返回 found:false（200）', async () => {
+    const localExec = { kill: vi.fn(() => ({ found: false, signaled: false })) }
+    const r = await bridgeWithLocal(localExec).dispatch('local_kill', { execId: 'c'.repeat(32) })
+    expect(r.status).toBe(200)
+    expect(r.body).toMatchObject({ success: true, found: false })
+  })
+})

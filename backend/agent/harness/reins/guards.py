@@ -100,6 +100,10 @@ class FilesystemGuard:
         if bound:
             level, reason = (classify_command if is_free_form
                              else classify_constructed_command)(bound)
+            if is_free_form:
+                # Windows rmdir /s 在 POSIX 分类器里是 safe 空目录删除，需补抬为审批/阻断
+                from ..windows_command_policy import assess_windows_rmdir
+                level, reason = assess_windows_rmdir(bound, level, reason)
             if level == "hardline":
                 # 无条件阻断，不询问 PermissionGate；纠偏注入落在消息列表末尾，
                 # 故角色取 user 而非 system（400 约束口径见 bridle._build）

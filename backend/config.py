@@ -77,5 +77,12 @@ class Settings:
     # 后端版本 — /api/health 与诊断面板（G10）共用同一个源，别再各处抄 "0.1.0" 字面量
     version: str = field(default_factory=lambda: os.getenv("CKUN_APP_VERSION", "0.1.0"))
 
+    # 用户本机命令通道（local_shell）总开关：默认关闭，需显式开启；
+    # 命令仍在用户桌面端 Electron 主进程执行并过安全分级审批，绝不落到 Python 后端本机。
+    agent_local_shell_enabled: bool = field(
+        default_factory=lambda: os.getenv("AGENT_LOCAL_SHELL_ENABLED", "false").strip().lower()
+        in ("1", "true", "yes", "on"),
+    )
+
 
 settings = Settings()

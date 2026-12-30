@@ -44,7 +44,8 @@ const { approve: grantPermission, deny: denyRequest } = useApprovalActions()
 
 const req = computed(() => props.req)
 const targetLabel = computed(() =>
-  approvalTargetLabel(props.req, sshStore.sessions, sshStore.connections, '本机'))
+  props.req.executionTarget
+  || approvalTargetLabel(props.req, sshStore.sessions, sshStore.connections, '本机'))
 const writePreview = computed(() => approvalWritePreview(props.req))
 // 构造型写入的 command 是分类占位模板，不是要执行的命令；留给预览区表达
 const command = computed(() => (writePreview.value ? '' : approvalCommand(props.req)))
@@ -116,7 +117,7 @@ const expiredTitle = computed(() => onceBlocked.value
         <span class="ap-v">{{ req.explain }}</span>
       </div>
       <div v-if="targetLabel" class="ap-keyval">
-        <span class="ap-k">目标主机</span>
+        <span class="ap-k">{{ req.executionTarget ? '执行位置' : '目标主机' }}</span>
         <code class="ap-code">{{ targetLabel }}</code>
       </div>
       <!-- 环境标签的来源：服务端按主机连接配置判定的不显示（默认可信）；

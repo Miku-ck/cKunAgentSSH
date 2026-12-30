@@ -546,6 +546,7 @@ class Saddle:
             governance=ctx.metadata.get("governance"),
             # 专家策略限定的记忆 scope：None 表示不干预，[] 表示明确禁用记忆检索
             memory_scopes=ctx.metadata.get("memory_scopes"),
+            env_binding=ctx.metadata.setdefault("env_binding", {}),
         )
 
     def schemas(self) -> list[dict[str, Any]]:

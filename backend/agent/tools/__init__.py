@@ -121,6 +121,10 @@ class ToolContext:
     # 专家限定的记忆可见范围。None = 沿用 context_scopes 的既有口径；
     # [] = 明确不读任何记忆（与 None 语义不同，不能被 `or` 合并掉）。
     memory_scopes: list[str] | None = None
+    # run 级共享环境绑定状态（与 RunContext.metadata["env_binding"] 同一个 dict 引用）：
+    # ssh_connect 等改变执行目标会话的工具写入 pending_session，由 POST_TOOL_CALL 的
+    # SessionBindingRein 消费并原地更新 RunContext.ssh_session_id / environment。
+    env_binding: Optional[dict] = None
 
 
 def _schema_type_ok(schema_type: str, value) -> bool:

@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 # 本集合是「模型自由输入命令」的入口清单，不要往里加工具名来扩展内容级判定 —
 # 自身拼命令的工具（file_write/file_edit/schedule_op）实现 BaseTool.bound_command
 # 即可，由 extract_bound_command 统一取出，口径区分见该函数 docstring。
-_COMMAND_EXEC_TOOLS = {"shell_exec", "job_run"}
+_COMMAND_EXEC_TOOLS = {"shell_exec", "job_run", "local_shell"}
 
 # run 请求经 ctx.metadata 传入的权限模式键。harness 写入、plan_mode/auto_approve
 # 读取，三处共用同一字面量——单一来源以防写侧与读侧漂移导致权限模式静默失效
@@ -130,7 +130,25 @@ def permission_display_fields(ctx: "RunContext", command: str = "") -> dict[str,
         "task": str(getattr(ctx, "task", "") or "")[:200],
         "ssh_session_id": getattr(ctx, "ssh_session_id", "") or "",
         "command": command,
+        "execution_target": _execution_target_label(ctx),
     }
+
+
+def _execution_target_label(ctx: "RunContext") -> str:
+    """审批卡「目标主机」行的显式覆盖标签（空串 = 走前端按 ssh_session_id 反查）。"""
+    last = getattr(ctx, "active_tool_call", None)
+    if not isinstance(last, dict):
+        return ""
+    tool = str(last.get("tool") or "")
+    args = last.get("args") if isinstance(last.get("args"), dict) else {}
+    if tool == "local_shell":
+        return "用户本机桌面（本机命令，非 SSH 远端）"
+    if tool == "ssh_connect":
+        cid = str(args.get("connection_id") or "")[:20]
+        return f"新建 SSH 连接（连接配置 {cid}）"
+    if tool in ("shell_exec", "job_run") and not (getattr(ctx, "ssh_session_id", "") or ""):
+        return "未连接 SSH（命令将被拒绝，不在本机执行）"
+    return ""
 
 
 # 「装命令」的参数键。原本按 command→shell→cmd 取**第一个非空**，于是

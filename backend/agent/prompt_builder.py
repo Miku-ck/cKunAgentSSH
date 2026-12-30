@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 # manifest 中属于动态上下文而非静态系统指令的段 key（前端「仅静态提示」过滤用）
-DYNAMIC_SECTION_KEYS = frozenset({"time", "task_nature", "profile"})
+DYNAMIC_SECTION_KEYS = frozenset({"time", "task_nature", "profile", "runtime_env"})
 
 
 def _assemble_with_manifest(items: list[tuple[str, str, str]]) -> tuple[str, list[dict[str, Any]]]:
@@ -35,6 +35,7 @@ def build_system_prompt_sections(
     goal_text: str = "",
     identity_section: str = "",
     include_plugin_policy: bool = False,
+    runtime_env_text: str = "",
 ) -> tuple[str, list[dict[str, Any]]]:
     """返回 ``(system_prompt, manifest)``。
 
@@ -64,6 +65,8 @@ def build_system_prompt_sections(
         items.append(("expert_identity", "专家身份设定", identity_section))
     if goal_text:
         items.append(("goal_plan", "当前目标与计划", goal_text))
+    if runtime_env_text and not is_conversation_task:
+        items.append(("runtime_env", "运行环境", runtime_env_text))
     if profile_text and not is_conversation_task:
         items.append(("profile", "画像与环境上下文", profile_text))
     if req.system_prompt:

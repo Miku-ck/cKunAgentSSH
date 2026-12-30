@@ -953,59 +953,57 @@ async def agent_run(req: AgentRunRequest, request: Request):
             settings=mem_settings,
         )
 
-    async def _setup_profile():
-        # ── 画像（常驻上下文）：目标机探测 → host-profile 块 → [画像] 段 ──
-        # 探测是一条只读、免审命令（ops_obs.host_profile_cmd ↔ 远端 host_profile 模板），
-        # 失败/超时/目标机未部署该模板一律降级为"环境未知"文案，绝不影响 run
-        # （见 agent/host_profile.py 硬约束）。
-        # 只有真实环境事实才写进画像块；降级文案是"本轮没探到"的说明而非机器事实，
-        # 写进块会让一次失败常驻到下次成功，读起来像确凿结论 —— 故只在当轮直接注入。
-        # 对话型任务跳过：纯寒暄不需要一次远程往返，也不需要环境事实。
-        if is_conversation_task:
-            return ""
-        from agent.harness.contracts import RunContext as _RunContext
-        from agent.host_profile import ensure_host_profile, is_known_profile
-        from agent.memory import blocks as memory_blocks
+    # 插件工具（MCP）与工具注册表先装配完，保证 [运行环境] 与插件安全提示
+    # 说的「已加载插件工具」就是专家过滤、命名冲突整批拒绝之后真正注册的工具。
+    from agent.run_assembly import (
+        build_plugin_tools, register_plugin_tools, register_capability_tools, capability_tool_allowed,
+    )
+    from agent.prompt_builder import build_system_prompt_sections
+    from config import settings as _app_settings
+    from agent.runtime_env import setup_profile_and_runtime
+    from agent.tools.builtin.ssh_connect import resolve_conversation_session
 
-        _host_ctx = _RunContext.new(
-            task=req.task or "",
-            ssh_session_id=req.ssh_session_id or "",
-        )
-        host_profile_text = await ensure_host_profile(_host_ctx)
+    plugin_tools, plugin_warnings = await build_plugin_tools(
+        policy, selected_plugin_ids=req.selected_plugin_ids)
+    for _warning in plugin_warnings:
+        logger.warning("插件装配: %s", _warning)
 
-        _profile_text = ""
-        if memory_enabled:
-            if req.ssh_session_id and is_known_profile(host_profile_text):
-                try:
-                    await memory_blocks.put(
-                        memory_blocks.host_key(req.ssh_session_id),
-                        host_profile_text, updated_by="probe",
-                    )
-                except Exception as e:
-                    logger.warning("主机画像块写入失败（不影响 run）: %s", e)
-                # 写完顺手裁剪：块键每次连接都是新的，不裁就只增不减，而每轮 run 的
-                # render_for_context 会把这张表全量扫一遍（S14-06）
-                try:
-                    await memory_blocks.prune_host_profiles()
-                except Exception as e:
-                    logger.warning("主机画像块裁剪失败（不影响 run）: %s", e)
-            try:
-                _profile_text = await memory_blocks.render_for_context(
-                    req.ssh_session_id or "", mem_settings["blocks_budget_tokens"],
-                )
-            except Exception as e:
-                logger.warning("画像块渲染失败，降级为本轮探测文案: %s", e)
-        # 记忆关闭时退回本轮探测文案；本轮未探到环境事实而块也为空时同样兜底，
-        # 否则"工具不在本机执行""先探测再假设"这两条安全提示会整体消失。
-        return _profile_text or host_profile_text
+    effective_enable_tools = bool(req.enable_tools and not is_conversation_task)
+    tool_registry = create_registry() if effective_enable_tools else ToolRegistry()
+    if policy.tool_names is not None and effective_enable_tools:
+        _allowed_tools = set(filter_tool_names(tool_registry.names(), policy.tool_names))
+        for _tool in list(tool_registry.names()):
+            if _tool not in _allowed_tools:
+                tool_registry.unregister(_tool)
+    if plugin_tools and effective_enable_tools:
+        if policy.tool_names is not None:
+            plugin_tools = [t for t in plugin_tools if t.name in policy.tool_names]
+        _names_before_plugins = set(tool_registry.names())
+        _conflicts = register_plugin_tools(tool_registry, plugin_tools)
+        if _conflicts:
+            logger.warning("插件工具名冲突，整批未载入: %s", _conflicts)
+        _added_plugin_names = set(tool_registry.names()) - _names_before_plugins
+        plugin_tools = [t for t in plugin_tools if t.name in _added_plugin_names]
+    elif not effective_enable_tools:
+        plugin_tools = []
 
-    _profile_results = await asyncio.gather(
-        _setup_memory_contents(), _setup_profile(), return_exceptions=True)
-    for _r in _profile_results:
-        if isinstance(_r, BaseException):
-            raise _r
-    memory_contents: list[str] = _profile_results[0] or []
-    profile_text = _profile_results[1] or ""
+    # 未显式传新会话时，沿用上轮 ssh_connect 建立且仍存活的会话（详见 ssh_connect.py）
+    run_ssh_session_id = await resolve_conversation_session(req.conversation_id, req.ssh_session_id or "")
+    _profile_pair, _mem_contents = await asyncio.gather(
+        setup_profile_and_runtime(
+            req, is_conversation_task, memory_enabled, mem_settings,
+            plugin_tools, plugin_warnings,
+            local_shell_enabled=(
+                _app_settings.agent_local_shell_enabled
+                and capability_tool_allowed("local_shell", policy, effective_enable_tools)
+            ),
+            ssh_connect_tool_ready=capability_tool_allowed("ssh_connect", policy, effective_enable_tools),
+            ssh_session_id=run_ssh_session_id,
+        ),
+        _setup_memory_contents(),
+    )
+    profile_text, runtime_env_text, exec_surfaces = _profile_pair
+    memory_contents: list[str] = _mem_contents or []
 
     # 批准门服务端推导（M1，取代 _paired_permission_mode）：存在等待批准 /
     # 已批准 / 执行中的结构化 plan 时，本次 run 强制只读档 —— HTTP 边界不信任
@@ -1020,16 +1018,6 @@ async def agent_run(req: AgentRunRequest, request: Request):
     # 会算在已被降级的旧值上；也绝不把 plan 抬回 normal/auto。
     permission_mode = clamp_permission_mode(permission_mode, policy.permission_ceiling)
 
-    # ── 插件工具装配（MCP）──
-    # 只加载「已启用 + 已确认」且被专家允许的插件；单个插件失败只记 warning，
-    # 不阻断整个 run。工具实例此刻先备好，注册放到 tool_registry 创建之后。
-    from agent.run_assembly import build_plugin_tools, register_plugin_tools
-    from agent.prompt_builder import build_system_prompt_sections
-    plugin_tools, plugin_warnings = await build_plugin_tools(
-        policy, selected_plugin_ids=req.selected_plugin_ids)
-    for _warning in plugin_warnings:
-        logger.warning("插件装配: %s", _warning)
-
     # M3 修复：提取 system prompt 构建为独立函数；段偏移清单随轨迹记录供系统提示词视图切段。
     # 插件安全约束只在真正下发工具的非对话任务注入（对话任务 tools=[]，不再误称「存在外部工具」）。
     final_system_prompt, prompt_manifest = build_system_prompt_sections(
@@ -1040,6 +1028,7 @@ async def agent_run(req: AgentRunRequest, request: Request):
         goal_text=goal_text,
         identity_section=build_identity_section(policy),
         include_plugin_policy=bool(plugin_tools),
+        runtime_env_text=runtime_env_text,
     )
 
     # 应用演化配置（仅覆盖用户未显式传入的字段）
@@ -1086,26 +1075,8 @@ async def agent_run(req: AgentRunRequest, request: Request):
         base_url=model_cfg["base_url"],
         api_key=model_cfg["api_key"],
     )
-    # 工具注册表（按模式创建；enable_tools=False 时用空注册表）
-    # 对话型任务强制禁用工具 schema：用户问"你是什么模型"时不应看到 shell_exec/web_search 等工具
-    # 否则 LLM 会被工具 schema 引导去调用工具，产生无关内容
-    effective_enable_tools = req.enable_tools and not is_conversation_task
-    tool_registry = create_registry() if effective_enable_tools else ToolRegistry()
-    # 专家工具集与「已按全局/SSH 模式过滤后」的注册表求交：
-    # 顺序上必须是 create_registry 之后，专家才无法复活被禁用的工具。
-    if policy.tool_names is not None and effective_enable_tools:
-        _allowed_tools = set(filter_tool_names(tool_registry.names(), policy.tool_names))
-        for _tool in list(tool_registry.names()):
-            if _tool not in _allowed_tools:
-                tool_registry.unregister(_tool)
-    # 插件工具：专家显式工具集对它们同样生效；命名冲突时整批不载入，
-    # 绝不覆盖内置工具（register_plugin_tools 内部先查重再注册）。
-    if plugin_tools and effective_enable_tools:
-        if policy.tool_names is not None:
-            plugin_tools = [t for t in plugin_tools if t.name in policy.tool_names]
-        _conflicts = register_plugin_tools(tool_registry, plugin_tools)
-        if _conflicts:
-            logger.warning("插件工具名冲突，整批未载入: %s", _conflicts)
+    # tool_registry 与插件工具已在构建 system prompt 前创建并完成过滤注册
+    register_capability_tools(tool_registry, policy, effective_enable_tools, exec_surfaces)
     # 成本追踪器
     cost_tracker = CostTracker(model_id=model_cfg.get("model_id") or model_cfg["id"])
     # 组装
@@ -1172,7 +1143,7 @@ async def agent_run(req: AgentRunRequest, request: Request):
     # test —— 否则一次请求就能把生产强化的「危险命令仅预登记 allowlist」整条绕开。
     # 拿不到主机信息时不拦 run，但 source 会一路带到审批卡与审计记录（未核实）。
     env_resolution = await resolve_run_environment(
-        req.environment, req.ssh_session_id or "")
+        req.environment, run_ssh_session_id or "")
     _remember_run_environment(run_id, env_resolution)
     # 图片附件：在落 run 记录之前解析（400 早退，不留孤儿 run 记录）。
     # 解析在 try: 之外、占位获取之后 —— 400/413 直抛会绕过 finally 清理，
@@ -1305,7 +1276,7 @@ async def agent_run(req: AgentRunRequest, request: Request):
                     # 意图识别/记忆检索等上游环节仍用原始 req.task
                     task=effective_task,
                     conversation_id=req.conversation_id,
-                    ssh_session_id=req.ssh_session_id,
+                    ssh_session_id=run_ssh_session_id,
                     environment=env_resolution.effective,
                     environment_source=env_resolution.source,
                     target_host=env_resolution.host,
