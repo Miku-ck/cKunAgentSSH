@@ -509,8 +509,8 @@ function onTreeSelect(spanId: string) {
 
 function switchCenterView(view: 'stream' | 'tree' | 'stats') {
   centerView.value = view
-  // 进入「统计」即收起详情；统计页内任何点击都不会再打开右侧详情
-  if (view === 'stats') inspOpen.value = false
+  // 切换中栏页签（消息流/树与瀑布/统计）一律收起右侧详情并清掉行选中，由目标页签点击重新联动
+  closeInspector()
 }
 
 function onStatsNavSelect(spanId: string) {
@@ -634,8 +634,6 @@ function onEscClose(e: KeyboardEvent) {
   if (document.querySelector('[aria-modal="true"]')) return
   closeInspector()
 }
-
-watch(centerView, v => { if (v === 'stats') inspOpen.value = false })
 
 onMounted(() => {
   window.addEventListener('keydown', onEscClose)

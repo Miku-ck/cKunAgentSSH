@@ -201,7 +201,10 @@ async function fetchTrace(silent: boolean) {
 
 function switchCenterView(view: 'stream' | 'tree' | 'stats') {
   centerView.value = view
-  if (view === 'stats') inspOpen.value = false
+  // 切换页签即收起右侧详情并清掉行选中，避免跨页签残留旧消息详情
+  inspOpen.value = false
+  selectedRowId.value = ''
+  hlCtxId.value = null
 }
 
 function onStatsRowSelect(spanId: string) {

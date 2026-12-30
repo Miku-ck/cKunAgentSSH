@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fullTraceSrc from '@/components/agent/AgentFullTrace.vue?raw'
 import inspectorSrc from './TraceInspector.vue?raw'
 import workbenchSrc from './TraceWorkbench.vue?raw'
+import workbenchCss from './trace-workbench.css?raw'
 import streamSrc from './TraceStreamPanel.vue?raw'
 import sshViewSrc from '@/views/ssh/SshView.vue?raw'
 import {
@@ -221,16 +222,30 @@ describe('轨迹工作台与检查器源码契约守卫', () => {
     expect(workbenchSrc).toContain('@click="closeInspector"')
   })
 
-  it('统计视图不联动右侧详情：切到统计收起详情，统计表与统计导航点击只定位表格行', () => {
+  it('切换中栏页签收起右侧详情：消息流/树/统计互不残留详情，统计表与统计导航点击只定位表格行', () => {
     for (const src of [workbenchSrc, fullTraceSrc]) {
       expect(src).toContain('const inspOpen = ref(false)')
-      expect(src).toContain("if (view === 'stats') inspOpen.value = false")
+      expect(src).toMatch(/function switchCenterView\(view: 'stream' \| 'tree' \| 'stats'\) \{[\s\S]*?inspOpen\.value = false[\s\S]*?\n\}/)
+      expect(src).not.toContain("if (view === 'stats') inspOpen.value = false")
       expect(src).toContain('onStatsRowSelect')
       expect(src).toContain('@select="onStatsRowSelect"')
     }
     expect(workbenchSrc).toContain('@select="onStatsNavSelect"')
     expect(workbenchSrc).toContain(':selected-span-id="statsFocusSpanId"')
     expect(fullTraceSrc).toContain("v-if=\"inspOpen && centerView !== 'stats'\"")
+  })
+
+  it('中右栏紧贴只留一条发丝分隔线：手柄同色底，不叠中栏右边框与检查器左边框', () => {
+    const rule = (sel: string) => {
+      const m = workbenchCss.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}'))
+      return m?.[1] || ''
+    }
+    expect(rule('.tw-center-pane')).not.toContain('border-right')
+    expect(rule('.tw-inspector-col')).not.toContain('border-left')
+    expect(rule('.tw-inspector-col')).toContain('background: var(--bg-elevated)')
+    expect(rule('.tw-resize-handle')).toContain('background: var(--bg-elevated)')
+    expect(rule('.tw-resize-handle:hover')).not.toContain('background: transparent')
+    expect(workbenchCss).not.toContain('.tw-center-pane:has(')
   })
 
   it('消息流每行单行省略，完整内容由原生 title 提示承载，不叠自制卡片浮层', () => {
