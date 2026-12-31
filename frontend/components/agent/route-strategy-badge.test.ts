@@ -1,22 +1,21 @@
 /**
- * T4 策略拓扑徽标守卫：AgentRunPanel 必须消费 intentionInfo.route 并展示
- * 直接执行 / 只读规划中 / 并行巡检等中文标签（无组件测试环境，按 ?raw 源码守卫）。
+ * 运行通知区边界守卫（2026-12-31）：任务规划（意图等级/任务类型/思考预算/策略相位）
+ * 属内部运行记录，后端已落成轨迹 span（thought / intention.classify，含 route），
+ * 用户对话页的 AgentRunPanel 不再渲染这张卡。
  */
 import { describe, expect, it } from 'vitest'
 import agentRunPanel from '@/components/agent/AgentRunPanel.vue?raw'
+import agentStore from '@/stores/agent.ts?raw'
 
-describe('AgentRunPanel 策略拓扑徽标（T4）', () => {
-  it('消费 intentionInfo.route 并映射三策略与关键相位', () => {
-    expect(agentRunPanel).toContain('agentStore.intentionInfo?.route')
-    expect(agentRunPanel).toContain('react_direct')
-    expect(agentRunPanel).toContain('plan_replan')
-    expect(agentRunPanel).toContain('parallel_fanout')
-    expect(agentRunPanel).toContain('只读规划中')
-    expect(agentRunPanel).toContain('并行巡检')
-    expect(agentRunPanel).toContain('data-testid="route-strategy-badge"')
+describe('AgentRunPanel 不再渲染任务规划（内部记录归轨迹页）', () => {
+  it('不消费 intentionInfo，也不渲染任务规划卡/策略徽标', () => {
+    expect(agentRunPanel).not.toContain('agentStore.intentionInfo')
+    expect(agentRunPanel).not.toContain('>任务规划<')
+    expect(agentRunPanel).not.toContain('route-strategy-badge')
+    expect(agentRunPanel).not.toContain('ap-level')
   })
 
-  it('没有 route 时不渲染徽标（旧 run 保持原样）', () => {
-    expect(agentRunPanel).toContain("if (!route) return ''")
+  it('hasRunNotice 不再因 intention 单独挂载通知区', () => {
+    expect(agentStore).not.toContain('!!intentionInfo.value')
   })
 })

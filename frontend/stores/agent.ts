@@ -228,18 +228,15 @@ export const useAgentStore = defineStore('agent', () => {
   const hasHumanHelpRequest = computed(() => humanHelpRequests.value.length > 0)
 
   // 「运行通知区有东西要显示」的唯一判定：逐项对齐 AgentRunPanel 实际渲染的区块
-  // （任务规划 / 警告 / 人工介入 / 错误）。
-  // 权限审批与终端交付不在这份判定里：两者都是阻塞决策，归输入区上方的
-  // ApprovalDock（常驻），不靠消息流末尾的面板给入口，也不会跟着历史滚走。
-  // 原先这份条件是抄在侧栏宿主 SshAiPanel.vue 的 v-if 里的，而那份漏了任务规划与
-  // 澄清向导：后端发 clarification_needed 时面板压根没挂载，向导渲染不出来，
-  // 用户只看到一条 toast，运行干等到后端 TTL 超时。面板加区块而宿主忘记同步必然复发，
-  // 所以条件搬回数据侧，宿主（首页任务台）只负责无条件挂载。
+  // （警告 / 人工介入 / 错误）。任务规划（意图/预算/策略相位）是内部运行记录，
+  // 已归运维轨迹页（intention.classify span），不参与本判定；权限审批与终端交付是
+  // 阻塞决策，归输入区上方常驻的 ApprovalDock，不靠消息流末尾面板给入口。
+  // 条件曾抄在侧栏宿主 v-if 里且漏了澄清向导，导致需要决策时面板未挂载、运行干等 TTL；
+  // 故搬回数据侧，宿主（首页任务台）无条件挂载。
   const hasRunNotice = computed(() =>
-    !!intentionInfo.value
-    || warnings.value.length > 0
+    warnings.value.length > 0
     || hasHumanHelpRequest.value
-    // 错误只在运行中由本面板显示；结束后已固化进消息流（"错误: …"），再挂空面板就是冗余
+    // 错误只在运行中显示；结束后已固化进消息流（"错误: …"），再挂空面板冗余
     || (isRunning.value && !!errorMessage.value)
   )
 

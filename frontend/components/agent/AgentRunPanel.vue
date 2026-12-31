@@ -9,7 +9,6 @@
  *
  * 实际包含的区块（均为条件渲染，无内容时整块隐藏）:
  * - （意图澄清已并入输入区上方 ApprovalDock 的澄清卡，不在此面板）
- * - 任务规划（意图分类：级别/任务类型/思考预算）
  * - 警告（warnings）
  * - 人工介入求助卡片（AI 请求帮助，可忽略）
  * - 错误（errorMessage）
@@ -19,58 +18,14 @@
  *
  * 注：常规运行状态（thinking/acting、迭代计数、工具调用流）不在本面板展示 —
  * 执行过程与工具调用明细归运维轨迹页，按 run_id 回放。
+ * 任务规划（意图等级/任务类型/思考预算/策略相位）同样属于内部运行记录：
+ * 后端已把同一份 payload 落成轨迹 span（thought / intention.classify，含 route），
+ * 用户对话页不再重复渲染这张「任务规划」卡（2026-12-31 按用户口径移除）。
  */
 import { computed } from 'vue'
 import { useAgentStore } from '@/stores/agent'
 
 const agentStore = useAgentStore()
-
-function levelLabel(level: string): string {
-  const map: Record<string, string> = {
-    trivial: '简单',
-    simple: '单步',
-    moderate: '多步',
-    complex: '复杂',
-    debug: '调试',
-  }
-  return map[level] || level
-}
-
-function taskTypeLabel(type: string): string {
-  const map: Record<string, string> = {
-    query: '查询',
-    implement: '实现',
-    modify: '修改',
-    refactor: '重构',
-    debug: '调试',
-    research: '调研',
-    conversation: '对话',
-  }
-  return map[type] || type
-}
-
-// 策略拓扑徽标（T4）：让用户知道当前 run 走的是直接执行/只读规划/并行巡检
-const ROUTE_LABELS: Record<string, string> = {
-  react_direct: '直接执行',
-  plan_replan: '计划与执行',
-  parallel_fanout: '并行巡检',
-}
-const PHASE_LABELS: Record<string, string> = {
-  planning: '只读规划中',
-  planning_review: '只读复盘',
-  executing: '按计划执行',
-  awaiting_approval: '等待批准计划',
-}
-const routeLabelText = computed(() => {
-  const route = agentStore.intentionInfo?.route
-  if (!route) return ''
-  if (route.phase && PHASE_LABELS[route.phase]) return PHASE_LABELS[route.phase]
-  return ROUTE_LABELS[route.strategy] ?? route.strategy
-})
-const routeTitle = computed(() => {
-  const route = agentStore.intentionInfo?.route
-  return route ? (route.reason_codes || []).join(' · ') : ''
-})
 
 // ── 人工介入提示（Task 3：降级为顶部细条通知，只显示最近一条） ──
 const latestHelp = computed(() =>
@@ -81,26 +36,6 @@ const latestHelp = computed(() =>
 
 <template>
   <div v-if="agentStore.hasRunNotice" class="agent-run-panel">
-    <!-- 规划/意图信息 -->
-    <div class="intention-section" v-if="agentStore.intentionInfo">
-      <div class="ap-card ap-intention">
-        <div class="ap-head">
-          <span class="ap-ttl">任务规划</span>
-          <span class="ap-level" :class="`level-${agentStore.intentionInfo.level}`">
-            {{ levelLabel(agentStore.intentionInfo.level) }}
-          </span>
-        </div>
-        <div class="ap-intention-details">
-          <span class="ap-tag">{{ taskTypeLabel(agentStore.intentionInfo.task_type) }}</span>
-          <span class="ap-tag" v-if="routeLabelText" :title="routeTitle" data-testid="route-strategy-badge">
-            {{ routeLabelText }}
-          </span>
-          <span class="ap-tag" v-if="agentStore.intentionInfo.allow_planning_phase">含规划阶段</span>
-          <span class="ap-tag" v-if="agentStore.intentionInfo.reasoning_budget">思考预算 {{ agentStore.intentionInfo.reasoning_budget }} tokens</span>
-        </div>
-      </div>
-    </div>
-
     <!-- 警告 -->
     <div class="warnings-section" v-if="agentStore.warnings.length > 0">
       <div v-for="(w, index) in agentStore.warnings" :key="`warn-${index}`" class="ap-warning">
@@ -159,33 +94,7 @@ const latestHelp = computed(() =>
  * 那一份现在由 ApprovalCard 与本面板共同消费，抄回 scoped 就是两处漂移的开始。
  * 这里只留下面板自己的布局与覆盖规则。 */
 
-/* ── 规划/意图卡片 ── */
-.ap-intention { background: var(--bg-elevated); border-color: var(--status-info-border); }
-.ap-level {
-  font-size: 0.8462rem;
-  padding: var(--spacing-2) 9px;
-  border-radius: var(--radius-pill);
-  font-weight: 600;
-}
-.ap-level.level-trivial,
-.ap-level.level-simple { background: var(--status-success-bg); color: var(--status-success-text); }
-.ap-level.level-moderate { background: var(--status-warn-bg); color: var(--status-warn-text); }
-.ap-level.level-complex { background: var(--status-error-bg); color: var(--accent-orange); }
-.ap-level.level-debug { background: var(--status-debug-bg); color: var(--status-debug-text); }
-.ap-intention-details {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-6);
-  padding: var(--spacing-8) var(--spacing-12) var(--spacing-10);
-}
-.ap-tag {
-  font-size: 0.8462rem;
-  padding: var(--spacing-2) var(--spacing-8);
-  border-radius: var(--radius-md);
-  background: var(--status-tag-bg);
-  color: var(--status-tag-text);
-  border: 1px solid var(--status-tag-border);
-}
+/* ── 规划/意图卡片样式随卡片一并移除（信息归轨迹页） ── */
 
 /* ── 警告 ── */
 .ap-warning {

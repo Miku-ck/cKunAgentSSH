@@ -57,7 +57,7 @@
               />
             </div>
           </template>
-          <!-- 运行通知（任务规划 / 警告 / 人工介入 / 错误）长在消息流末尾，
+          <!-- 运行通知（文档交付物 / 警告 / 人工介入 / 错误）长在消息流末尾，
                紧跟这一轮回答。两个决定别拆开看：
                ① 宿主不写挂载条件 —— hasRunNotice 是数据侧的唯一判定，面板加区块而这里
                   忘记同步，就是「需要决策时面板根本没挂载、用户只看到一条 toast」；
@@ -273,7 +273,7 @@ watch(() => sshAi.currentConvId, () => {
 void goalPlan.attach(currentBackendCid())
 watch(() => agentStore.content, () => { if (agentStore.isRunning) requestFollow() })
 watch(() => agentStore.reasoning, () => { if (agentStore.isRunning) requestFollow() })
-// 运行通知区块（任务规划/警告/人工介入/错误）是消息流之外的另一段高度变化，
+// 运行通知区块（文档交付物/警告/人工介入/错误）是消息流之外的另一段高度变化，
 // 出现时同样要跟到底 —— 否则提示停在视野下方。
 watch(() => agentStore.hasRunNotice, () => { scheduleScrollToBottom() })
 
