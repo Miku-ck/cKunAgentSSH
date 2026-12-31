@@ -16,6 +16,11 @@ from routes._goal_plan_setup import load_goal_plan_state
 
 logger = logging.getLogger(__name__)
 
+# 单次自动推进（一次 headless run）的 token 硬上限（T2）：此前只靠 max_iterations=8
+# 隐含约束，上下文大时仍可单轮烧出可观 token；触顶由 CostBudgetRein 终止并落
+# stop_reason='budget' 暂停（用户可手动 resume），不触发自动重规划。
+GOAL_ATTEMPT_MAX_TOKENS = 200_000
+
 
 def _fingerprint(snapshot: dict[str, Any]) -> str:
     goal = snapshot.get("goal") or {}
@@ -36,6 +41,25 @@ def _has_open_steps(snapshot: dict[str, Any]) -> bool:
                for step in snapshot.get("steps") or [])
 
 
+def auto_replan_trigger_reason(
+    after: dict[str, Any], *, progressed: bool, prev_no_progress: int,
+    stop_reason: str, enabled: bool,
+) -> str:
+    """纯函数：判断是否应触发自动重规划提案（审批/人工求助/计划已完成时不抢跑）。"""
+    if not enabled or progressed or stop_reason:
+        return ""
+    if not _has_open_steps(after):
+        return ""
+    steps = after.get("steps") or []
+    blocked = sum(1 for s in steps if s.get("status") == "blocked")
+    no_progress_next = prev_no_progress + 1
+    if blocked > 0:
+        return f"存在 {blocked} 个受阻步骤且本轮无进展"
+    if no_progress_next >= 2:
+        return f"连续 {no_progress_next} 轮推进计划指纹无变化"
+    return ""
+
+
 class GoalContinuationEngine:
     """短轮询 + SQLite 租约；无进展或权限阻塞时暂停等用户处理。"""
 
@@ -44,9 +68,14 @@ class GoalContinuationEngine:
         self._task: asyncio.Task | None = None
         self._tasks: set[asyncio.Task] = set()
         self._running_conversations: set[str] = set()
+        # 用户批准/恢复/重置后立即唤醒 tick，不必干等下一轮 poll_seconds（默认 60s）
+        self._wake_event = asyncio.Event()
 
     def ensure_started(self) -> None:
         if self._task is None or self._task.done():
+            from agent.replan_service import resolve_replan_budgets
+            logger.info("Goal 持续推进启动：poll=%ds 自动重规划预算=%s",
+                        self.poll_seconds, resolve_replan_budgets())
             self._task = asyncio.create_task(self._run_loop())
 
     async def stop(self) -> None:
@@ -62,6 +91,18 @@ class GoalContinuationEngine:
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
 
+    def notify_changed(self) -> None:
+        """用户侧变更后唤醒轮询循环立即执行下一轮 tick（幂等，可在事件循环内同步调用）。"""
+        self._wake_event.set()
+
+    async def _wait_next_tick(self) -> None:
+        try:
+            await asyncio.wait_for(self._wake_event.wait(), timeout=self.poll_seconds)
+        except asyncio.TimeoutError:
+            # 常规轮询节拍到期，不是异常降级
+            return
+        self._wake_event.clear()
+
     async def _run_loop(self) -> None:
         while True:
             try:
@@ -70,7 +111,7 @@ class GoalContinuationEngine:
                 raise
             except Exception:
                 logger.warning("Goal 持续推进 tick 失败", exc_info=True)
-            await asyncio.sleep(self.poll_seconds)
+            await self._wait_next_tick()
 
     async def tick_once(self) -> int:
         now = int(time.time())
@@ -162,6 +203,7 @@ class GoalContinuationEngine:
                 task=str(goal.get("statement") or "继续推进当前目标计划"),
                 run_id=run_id, conversation_id=cid, max_iterations=8,
                 system_prompt=prompt, history=history, log_tag=f"goal:{goal_id}",
+                max_total_tokens=GOAL_ATTEMPT_MAX_TOKENS,
             )
             status = result.state if result.state in (
                 "completed", "failed", "human_help", "max_reached", "cancelled",
@@ -180,19 +222,61 @@ class GoalContinuationEngine:
                 tool_call_count=int(cost.get("tool_call_count") or 0),
                 duration_ms=int(cost.get("duration_ms") or 0),
             )
-            if result.content or result.error:
+            budget_stopped = bool(getattr(result, "budget_exceeded", False))
+            reply_text = result.content or result.error or (
+                "本次自动推进触及单次 token 预算上限，已暂停后续自动执行；可手动恢复后继续。"
+                if budget_stopped else ""
+            )
+            if reply_text:
                 await asyncio.to_thread(
-                    db.add_message, cid, "assistant", result.content or result.error,
+                    db.add_message, cid, "assistant", reply_text,
                     run_id=run_id, agent_trace={"status": status, "currentState": "goal_continuation"},
                 )
             await asyncio.to_thread(db.update_conversation_status, cid, "completed")
             await asyncio.to_thread(cleanup_terminal_safe_point, run_id, status)
             after = await asyncio.to_thread(goal_plan_store.get_snapshot, cid)
             progressed = _fingerprint(after) != before
-            stop_reason = "permission" if result.permission_requested else (
-                "human_help" if status == "human_help" else
-                "steps_complete" if not _has_open_steps(after) else ""
+            stop_reason = "budget" if budget_stopped else (
+                "permission" if result.permission_requested else (
+                    "human_help" if status == "human_help" else
+                    "steps_complete" if not _has_open_steps(after) else ""
+                )
             )
+            from config import settings as _app_settings
+            replan_reason = auto_replan_trigger_reason(
+                after, progressed=progressed,
+                prev_no_progress=int(claimed.get("no_progress") or 0),
+                stop_reason=stop_reason,
+                enabled=bool(getattr(_app_settings, "agent_auto_replan_enabled", False)),
+            )
+            if replan_reason:
+                from agent import replan_service
+                exhausted = await asyncio.to_thread(
+                    replan_service.replan_budget_exhausted, goal_id)
+                stop_reason = "awaiting_replan_approval"
+                if exhausted:
+                    stop_reason = await asyncio.to_thread(
+                        replan_service.replan_block_reason, goal_id)
+                await asyncio.to_thread(
+                    goal_continuation.finish, goal_id,
+                    expected_attempt=claimed["attempts"], fingerprint=_fingerprint(after),
+                    progressed=progressed, next_run_at=int(time.time()) + self.poll_seconds,
+                    stop_reason=stop_reason,
+                    resumed_by_user=bool(claimed.get("resumed_by_user")),
+                )
+                if not exhausted:
+                    # 暂停态已落库（paused=1），提案期间 list_due 不会再捞起本目标；
+                    # 提案失败时把原因从「待批准」纠正为 replan_failed，避免界面误导（无提案却显示待批）
+                    proposal = None
+                    try:
+                        proposal = await replan_service.propose_replan(
+                            cid, goal_id, str(after["plan"]["plan_id"]), replan_reason)
+                    except Exception as e:
+                        logger.warning("Goal 自动重规划提案异常（保持暂停）goal=%s: %s", goal_id, e)
+                    if proposal is None:
+                        await asyncio.to_thread(
+                            goal_continuation.set_stop_reason, goal_id, "replan_failed")
+                return
             await asyncio.to_thread(
                 goal_continuation.finish, goal_id,
                 expected_attempt=claimed["attempts"], fingerprint=_fingerprint(after),
@@ -237,3 +321,9 @@ def get_goal_continuation_engine() -> GoalContinuationEngine:
     if _engine is None:
         _engine = GoalContinuationEngine()
     return _engine
+
+
+def notify_goal_continuation_changed() -> None:
+    """REST 入口通知：引擎已启动则立即唤醒；未启动则不为此单独建实例。"""
+    if _engine is not None:
+        _engine.notify_changed()

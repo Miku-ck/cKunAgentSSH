@@ -48,7 +48,7 @@ class GoalProposeTool(BaseTool):
         "properties": {
             "title": {"type": "string", "description": "目标短标题（一句话，≤60 字）"},
             "statement": {"type": "string", "description": "目标陈述：达成什么、边界、怎么算成功"},
-            "context": {"type": "string", "description": "可选：需求背景 / 约束 / 范围说明（会作为目标的 context 字段）"},
+            "background": {"type": "string", "description": "可选：需求背景 / 约束 / 范围说明（会写入目标的背景字段）"},
             "criteria": {
                 "type": "array",
                 "items": {"type": "string"},
@@ -221,6 +221,13 @@ class StepTransitionTool(BaseTool):
             return ToolResult(False, "",
                               "step_id 不属于当前活动计划。请核对系统提示中的步骤列表。",
                               priority="high")
+        from agent.plan_evidence import validate_step_evidence
+        ok, gate_reason = validate_step_evidence(
+            to_status, evidence, getattr(context, "run_observations", None))
+        if not ok:
+            logger.info(
+                "step_transition 观测证据校验未过 run=%s: %s", context.agent_run_id, gate_reason)
+            return ToolResult(False, "", f"状态更新被拒绝：{gate_reason}", priority="high")
         step, reason = await asyncio.to_thread(
             goal_plan_store.update_step_status,
             step_id, to_status, evidence, blocked_reason,

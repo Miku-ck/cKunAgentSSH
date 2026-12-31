@@ -47,6 +47,7 @@ __all__ = [
     "get_active_plan",
     "get_plan",
     "get_steps",
+    "replace_plan_steps",
     "approve_plan",
     "supersede_plan",
     "abandon_plan",
@@ -465,6 +466,75 @@ def get_steps(plan_id: str) -> list[dict[str, Any]]:
     finally:
         conn.close()
     return [_row_to_step(row) for row in rows]
+
+
+MAX_PLAN_STEPS = 30
+MAX_STEP_TITLE_LEN = 120
+MAX_STEP_DETAIL_LEN = 1000
+
+
+def replace_plan_steps(plan_id: str, steps: list[dict[str, Any]]
+                       ) -> tuple[list[dict[str, Any]] | None, str]:
+    """用户批准前手动编辑步骤：整表替换，仅 awaiting_approval 且步骤全 pending 可编辑。
+
+    返回 ``(新步骤列表, 拒绝原因)``；拒绝时列表为 None。单事务：先带状态条件
+    更新 plan.updated_at（rowcount!=1 即不在待批准态），校验旧步骤未开跑后
+    删旧插新；任何异常 rollback，绝不留下半截步骤表。
+    """
+    if not plan_id:
+        return None, "plan_id 为空"
+    normalized: list[dict[str, str]] = []
+    for idx, raw in enumerate(steps or [], start=1):
+        item = raw or {}
+        title = str(item.get("title") or "").strip()
+        detail = str(item.get("detail") or "").strip()
+        if not title:
+            return None, f"第 {idx} 步标题不能为空"
+        if len(title) > MAX_STEP_TITLE_LEN:
+            return None, f"第 {idx} 步标题超过 {MAX_STEP_TITLE_LEN} 字"
+        if len(detail) > MAX_STEP_DETAIL_LEN:
+            return None, f"第 {idx} 步说明超过 {MAX_STEP_DETAIL_LEN} 字"
+        normalized.append({"title": title, "detail": detail})
+    if not normalized:
+        return None, "计划至少需要一步"
+    if len(normalized) > MAX_PLAN_STEPS:
+        return None, f"计划步骤不能超过 {MAX_PLAN_STEPS} 步"
+    ensure_tables()
+    now = _now()
+    conn = _get_conn()
+    try:
+        cur = conn.execute(
+            "UPDATE goal_plan_plans SET updated_at = ?"
+            " WHERE plan_id = ? AND status = 'awaiting_approval'",
+            (now, plan_id),
+        )
+        if cur.rowcount != 1:
+            conn.rollback()
+            return None, "计划不存在或已不在待批准状态（批准后不可再编辑）"
+        started = conn.execute(
+            "SELECT COUNT(*) AS n FROM goal_plan_steps"
+            " WHERE plan_id = ? AND status != 'pending'",
+            (plan_id,),
+        ).fetchone()
+        if int(started["n"]) > 0:
+            conn.rollback()
+            return None, "计划已有步骤开始执行，不可再编辑"
+        conn.execute("DELETE FROM goal_plan_steps WHERE plan_id = ?", (plan_id,))
+        for ordinal, step in enumerate(normalized, start=1):
+            conn.execute(
+                "INSERT INTO goal_plan_steps"
+                " (step_id, plan_id, ordinal, title, detail, status, updated_at)"
+                " VALUES (?, ?, ?, ?, ?, 'pending', ?)",
+                (_new_id(), plan_id, ordinal, step["title"], step["detail"], now),
+            )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    logger.info("[goal_plan] 用户编辑计划步骤 plan=%s steps=%d", plan_id, len(normalized))
+    return get_steps(plan_id), ""
 
 
 def approve_plan(plan_id: str) -> dict[str, Any] | None:

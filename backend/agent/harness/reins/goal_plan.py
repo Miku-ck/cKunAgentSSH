@@ -73,21 +73,72 @@ class GoalPlanSnapshotRein:
 
 
 class GoalPlanDeltaRein:
-    """POST_TOOL_CALL：step_transition 落库后把最新进度推给前端。"""
+    """POST_TOOL_CALL：goal/plan 写入后把最新进度推给前端。
+
+    step_transition 发 delta（前端按 id 归并单步）；goal_propose / plan_propose
+    改变的是目标或整份计划/步骤集，必须发 snapshot 信号让前端拉全量，否则前端
+    只归并 step 而保留旧 steps 列表。
+    """
 
     point = ReinPoint.POST_TOOL_CALL
     priority = _PRIORITY
 
     async def check(self, ctx: RunContext) -> ReinDecision:
         last = ctx.active_tool_call or {}
-        if str(last.get("tool") or "") != "step_transition":
+        tool = str(last.get("tool") or "")
+        if tool not in ("step_transition", "goal_propose", "plan_propose"):
             return ReinDecision()
         snap = _load_snapshot(ctx.conversation_id)
         if snap is None:
             return ReinDecision()
+        # 同步 run 内指针缓存：run 中途新建 goal/plan 时，done 事件才能带上真实 id/version
+        goal, plan = snap.get("goal") or {}, snap.get("plan") or {}
+        if goal.get("goal_id"):
+            ctx.metadata["_gp_goal_id"] = goal["goal_id"]
+            if not ctx.metadata.get("_goal_text"):
+                ctx.metadata["_goal_text"] = goal.get("statement") or ""
+        if plan.get("plan_id"):
+            ctx.metadata["_gp_plan_id"] = plan["plan_id"]
+            ctx.metadata["_gp_plan_version"] = int(plan.get("version") or 0)
+        if tool != "step_transition":
+            return ReinDecision(events=[_progress_event(ctx, "snapshot", snap)])
         event = _progress_event(ctx, "delta", snap)
         event.payload["step"] = _latest_step(snap)
         return ReinDecision(events=[event])
+
+
+def build_snapshot_event(ctx: RunContext) -> TraceEvent | None:
+    """构造一次 snapshot 刷新信号（供策略引擎在 run 中途兜底推送，无 goal 时 None）。"""
+    snap = _load_snapshot(ctx.conversation_id)
+    return _progress_event(ctx, "snapshot", snap) if snap is not None else None
+
+
+def ensure_goal_plan_reins(reins: Any) -> bool:
+    """幂等确保 goal/plan 三个进度 Rein 已挂载（run 中途新建 goal 时 Harness 事前未注册）。
+
+    通过 _interceptors 已有类型名去重；不支持 register 的测试桩返回 False（调用方
+    仍可走 build_snapshot_event 兜底发进度信号），绝不抛异常阻断主流程。
+    """
+    if reins is None or not callable(getattr(reins, "register", None)):
+        return False
+    marker = "_goal_plan_reins_ensured"
+    if getattr(reins, marker, False):
+        return True
+    existing: set[str] = set()
+    buckets = getattr(reins, "_interceptors", None)
+    if isinstance(buckets, dict):
+        for items in buckets.values():
+            for it in items or []:
+                existing.add(type(it).__name__)
+    try:
+        for cls in (GoalPlanSnapshotRein, GoalPlanDeltaRein, GoalPlanStepContextRein):
+            if cls.__name__ not in existing:
+                reins.register(cls())
+        setattr(reins, marker, True)
+    except Exception as e:  # 进度可见性是增强：注册失败只降级
+        logger.debug("[goal_plan] 动态注册进度 Rein 失败（跳过）: %s", e)
+        return False
+    return True
 
 
 def _latest_step(snap: dict[str, Any]) -> dict[str, Any] | None:

@@ -523,10 +523,8 @@ class ScheduleEngine:
             prompt = "对当前环境执行一次例行检查，输出结构化报告。"
         host = (sched.get("target_host") or "").strip() or None
 
-        # ── 自动建立 SSH 会话 ──
-        # 定时任务为无头执行，主进程没有为该主机预建会话。这里临时按连接 ID
-        # 建立一条轻量 SSH 会话，把真实会话 ID 交给 Agent 使用；任务结束后
-        # 在 finally 中关闭，避免连接资源泄漏。
+        # ── 自动建立 SSH 会话：无头执行无预建会话，按连接 ID 临时建轻量会话 ──
+        # 把真实会话 ID 交给 Agent 使用；任务结束后在 finally 中关闭，避免连接泄漏。
         from agent.electron_bridge import BridgeError, BridgeErrorCode, classify_bridge_error
         bridge = ElectronBridge()
         ssh_session_id = ""
@@ -552,9 +550,7 @@ class ScheduleEngine:
                 # ElectronBridge 从不暴露 port（连接端口在 bridge_relay 侧），
                 # 曾在此读 bridge.port → AttributeError 顶掉 BridgeError，
                 # 把「桥不可达」的诊断信息换成一条属性错误
-                logger.warning(
-                    "schedule=%s 桥接探活失败 [%s]", sched["id"], probe_error.value,
-                )
+                logger.warning("schedule=%s 桥接探活失败 [%s]", sched["id"], probe_error.value)
                 raise BridgeError(probe_error)
             # 3. 正式建连
             try:
@@ -571,10 +567,8 @@ class ScheduleEngine:
             except Exception as e:
                 # 非结构化异常 — 反向推断桥接错误码
                 code = classify_bridge_error(e)
-                logger.warning(
-                    "schedule=%s 为目标主机建会话失败（connection=%s）: [%s] %s",
-                    sched["id"], host, code, e,
-                )
+                logger.warning("schedule=%s 为目标主机建会话失败（connection=%s）: [%s] %s",
+                               sched["id"], host, code, e)
                 raise BridgeError(code, str(e), original=e if isinstance(e, Exception) else None)
 
         # ── 环境与目标主机：与交互式 /agent/run 同源（服务端按连接配置判定）──
@@ -584,11 +578,8 @@ class ScheduleEngine:
         # 这条路径等于失效。
         resolution = await resolve_run_environment("test", ssh_session_id)
         schedule_environment = _schedule_environment(resolution)
-        logger.info(
-            "schedule=%s 环境判定: %s（source=%s, host=%s）",
-            sched["id"], schedule_environment, resolution.source,
-            resolution.host or "-",
-        )
+        logger.info("schedule=%s 环境判定: %s（source=%s, host=%s）", sched["id"],
+                    schedule_environment, resolution.source, resolution.host or "-")
 
         # 输出 token 上限不能设得等于/接近上下文上限，否则一旦带入输入就必然
         # 超过模型上下文窗口 → vLLM 返回 400，任务瞬时失败且无输出。
@@ -623,6 +614,12 @@ class ScheduleEngine:
         )
         conversation_id = _SCHEDULE_CONVERSATION_PREFIX + (sched["id"] or "")
 
+        # T5：无人值守多主机只读 → parallel_fanout（永禁 plan_replan，其余保持原拓扑）
+        from agent.intent_router import headless_readonly_route
+        from agent.host_sessions import collect_host_session_map
+        route_decision = await asyncio.to_thread(headless_readonly_route, prompt, ssh_session_id)
+        host_session_map = (await collect_host_session_map(prompt, ssh_session_id) if route_decision else {})
+
         done_content = ""
         done_state = ""
         error_msg = ""
@@ -634,6 +631,8 @@ class ScheduleEngine:
                 environment=schedule_environment,
                 # 主机限域授权的匹配维度：必须是连接配置里的 host，不是连接 ID
                 target_host=resolution.host,
+                host_session_map=host_session_map or None,
+                route_decision=route_decision,
                 system_prompt=system_prompt,
                 history=[],
                 memories=[],

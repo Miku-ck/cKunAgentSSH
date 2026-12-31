@@ -34,6 +34,7 @@ from agent.intention import (
     reclassify,
 )
 from agent.intent_resolver import resolve_intention
+from agent.intent_router import apply_initial_intention, build_reclassified_payload, maybe_runtime_reroute
 
 from .contracts import (
     FILE_MUTATION_TOOLS,
@@ -59,6 +60,7 @@ from .reins.core import (
     tool_call_signature,
 )
 from .safety import classify_command
+from .strategy_engine import StrategyController
 from .telemetry import TelemetryBus
 
 if TYPE_CHECKING:
@@ -94,16 +96,10 @@ class Driver(CompletionGuardMixin):
         # 三态语义见 AgentConfig.supports_tool_calling；None/True 维持现状。
         if tools_schema and ctx.config.supports_tool_calling is False:
             tools_schema = []
-            yield TraceEvent(
-                kind="warning",
-                source="driver",
-                run_id=ctx.run_id,
-                iteration=0,
-                payload={
-                    "message": "当前模型标记不支持工具调用，本轮将以纯文本模式运行（不会执行命令）",
-                    "code": "tool_calling_disabled",
-                },
-            )
+            yield TraceEvent(kind="warning", source="driver", run_id=ctx.run_id, iteration=0, payload={
+                "message": "当前模型标记不支持工具调用，本轮将以纯文本模式运行（不会执行命令）",
+                "code": "tool_calling_disabled",
+            })
 
         # C-review M8 修复：once 授权在消费时移除（check_permission 计数递减），
         # run 终态由 ReflectionRein.cleanup_run_once 回收。此处只防御性清理
@@ -132,6 +128,7 @@ class Driver(CompletionGuardMixin):
         # 模型配置的 reasoning_tokens 作为上限，意图识别的预算不能超过该值
         intention = None
         model_max_reasoning = ctx.config.max_reasoning_tokens  # 保存模型配置的上限
+        strategy = StrategyController(ctx, harness.reins)  # 无 route_decision 时 active=False 零干预
         if ctx.config.enable_intention_guide and resume_round is None and not recovered_run:
             try:
                 # Phase 1 意图级联：规则分类 → 低置信 LLM 校准 → 任务级澄清。
@@ -140,27 +137,11 @@ class Driver(CompletionGuardMixin):
                 # 外层 try 保留为最后防线（预算钳制等后续步骤的意外）。
                 intention = await resolve_intention(
                     ctx, telemetry=telemetry, max_budget=model_max_reasoning)
-                # 意图识别的预算不能超过模型配置的上限
-                if intention.reasoning_budget is not None and model_max_reasoning is not None:
-                    ctx.config.max_reasoning_tokens = min(intention.reasoning_budget, model_max_reasoning)
-                elif model_max_reasoning is not None:
-                    ctx.config.max_reasoning_tokens = model_max_reasoning
-                else:
-                    ctx.config.max_reasoning_tokens = intention.reasoning_budget
-                ctx.config.allow_planning_phase = intention.allow_planning_phase
-                ctx.metadata["intention"] = intention.to_dict()
-                logger.info(
-                    "意图识别 (run_id=%s): %s",
-                    ctx.run_id, intention.to_dict(),
-                )
-                # 发 trace 事件让前端可见（TraceViewer 可展示）
-                await telemetry.emit(TraceEvent(
-                    kind="intention",
-                    source="driver",
-                    run_id=ctx.run_id,
-                    iteration=0,
-                    payload=intention.to_dict(),
-                ))
+                payload = apply_initial_intention(ctx, intention, model_max_reasoning)
+                strategy.sync_route(ctx)
+                if strategy.phase and isinstance(payload.get("route"), dict): payload["route"]["phase"] = strategy.phase
+                logger.info("意图识别 (run_id=%s): %s", ctx.run_id, payload)
+                await telemetry.emit(TraceEvent(kind="intention", source="driver", run_id=ctx.run_id, iteration=0, payload=payload))
 
                 # 根据意图动态调整可用工具列表（如 CONVERSATION 禁用工具）
                 tools_schema = self._filter_tools_by_intention(tools_schema, intention)
@@ -171,12 +152,7 @@ class Driver(CompletionGuardMixin):
         # ── INIT → THINKING ──
         await ctx.transition(State.THINKING, event="skip_plan")
         await telemetry.emit(TraceEvent(
-            kind="state",
-            source="driver",
-            run_id=ctx.run_id,
-            iteration=0,
-            payload={"state": "thinking"},
-        ))
+            kind="state", source="driver", run_id=ctx.run_id, iteration=0, payload={"state": "thinking"}))
 
         full_content = ""
         full_reasoning = ""
@@ -207,31 +183,32 @@ class Driver(CompletionGuardMixin):
             if _replay_calls:
                 await ctx.transition(State.THINKING, event="resume_replay")
                 await telemetry.emit(TraceEvent(
-                    kind="state", source="driver", run_id=ctx.run_id,
-                    iteration=ctx.iteration,
-                    payload={"state": "thinking", "resumed": True},
-                ))
+                    kind="state", source="driver", run_id=ctx.run_id, iteration=ctx.iteration,
+                    payload={"state": "thinking", "resumed": True}))
                 async for ev in self._execute_tool_calls(
-                    LLMOutput(content="", tool_calls=_replay_calls),
-                    ctx, harness, telemetry, ctx.iteration,
-                ):
+                        LLMOutput(content="", tool_calls=_replay_calls), ctx, harness, telemetry, ctx.iteration):
                     yield ev
                 # 重放中再次触发澄清（模型重发同一条模糊命令且题目仍 pending）
                 # → 再次挂起收流；否则迭代号接续快照，进入正常 THINK 循环。
                 iteration = ctx.iteration
                 if ctx.metadata.get("run_suspended"):
-                    await ctx.transition(State.WAITING_CONFIRMATION,
-                                         event="waiting_confirmation")
-                    yield TraceEvent(
-                        kind="state", source="driver", run_id=ctx.run_id,
-                        iteration=max(0, iteration),
-                        payload={
-                            "state": "waiting_confirmation",
-                            "pending": dict(ctx.metadata.get(
-                                "clarification_pending_payload") or {}),
-                        },
-                    )
+                    await ctx.transition(State.WAITING_CONFIRMATION, event="waiting_confirmation")
+                    yield TraceEvent(kind="state", source="driver", run_id=ctx.run_id, iteration=max(0, iteration), payload={
+                        "state": "waiting_confirmation",
+                        "pending": dict(ctx.metadata.get("clarification_pending_payload") or {}),
+                    })
                     return
+
+        # ── parallel_fanout：主引擎确定性预扇出一次只读 Worker，结果进消息流供综合 ──
+        _fanout_tc = strategy.initial_fanout_call(ctx, tools_schema)
+        if _fanout_tc is not None:
+            ctx.messages.append({"role": "assistant", "content": "", "tool_calls": [{"id": _fanout_tc.id, "type": "function", "function": {"name": _fanout_tc.name, "arguments": _args_to_json(_fanout_tc.args)}}]})
+            async for ev in self._execute_tool_calls(LLMOutput(content="", tool_calls=[_fanout_tc]), ctx, harness, telemetry, 0):
+                yield ev
+            if ctx.metadata.get("run_suspended") or ctx.metadata.get("force_terminated"):
+                if ctx.metadata.get("run_suspended"):
+                    yield TraceEvent(kind="state", source="driver", run_id=ctx.run_id, iteration=0, payload={"state": "waiting_confirmation"})
+                return
 
         # while 循环（而非 for range）以支持运行时动态调整 max_iterations
         while iteration + 1 < ctx.config.max_iterations:
@@ -267,25 +244,22 @@ class Driver(CompletionGuardMixin):
                         old_level = intention.level.value
                         intention = new_intention
                         ctx.config.max_reasoning_tokens = intention.reasoning_budget
-                        ctx.metadata["intention"] = intention.to_dict()
-                        logger.info(
-                            "意图重分类 (run=%s, iter=%d): %s → %s",
-                            ctx.run_id, iteration, old_level, intention.level.value,
-                        )
-                        # 发 trace 事件让前端可见
-                        await telemetry.emit(TraceEvent(
-                            kind="intention",
-                            source="driver_reclassify",
-                            run_id=ctx.run_id,
-                            iteration=iteration,
-                            payload={
-                                **intention.to_dict(),
-                                "reclassified": True,
-                                "previous_level": old_level,
-                            },
-                        ))
+                        payload = build_reclassified_payload(ctx, intention, old_level)
+                        strategy.sync_route(ctx)
+                        if strategy.phase and isinstance(payload.get("route"), dict): payload["route"]["phase"] = strategy.phase
+                        logger.info("意图重分类 (run=%s, iter=%d): %s → %s", ctx.run_id, iteration, old_level, intention.level.value)
+                        await telemetry.emit(TraceEvent(kind="intention", source="driver_reclassify", run_id=ctx.run_id, iteration=iteration, payload=payload))
                 except Exception as e:
                     logger.warning("意图重分类失败（保持原意图）: %s", e)
+            # 运行期策略升级（连败/迭代超支）：非重分类轮同样生效，切换后立刻改拓扑与权限档
+            if strategy.active:
+                _rp = maybe_runtime_reroute(ctx)
+                strategy.sync_route(ctx)
+                if _rp is not None:
+                    if strategy.phase and isinstance(_rp.get("route"), dict): _rp["route"]["phase"] = strategy.phase
+                    _rev = TraceEvent(kind="intention", source="driver_reclassify", run_id=ctx.run_id, iteration=iteration, payload=_rp)
+                    await telemetry.emit(_rev)
+                    yield _rev
 
             # 当剩余迭代数不多时，提醒 Agent 准备生成最终总结，
             # 避免把最后一次迭代浪费在工具调用上，导致最终 content 为空。
@@ -311,10 +285,7 @@ class Driver(CompletionGuardMixin):
             # 调用，工作密度分不再增长，不会再触发追加。
             # 连续参数错误熔断与末轮收敛共用同一条禁工具通道（不新增终态/事件类型）。
             arg_circuit_tripped = bool(ctx.metadata.get("arg_error_circuit_tripped"))
-            forced_convergence = (
-                (ctx.config.forced_convergence_enabled and remaining == 0)
-                or arg_circuit_tripped
-            )
+            forced_convergence = ((ctx.config.forced_convergence_enabled and remaining == 0) or arg_circuit_tripped)
             if forced_convergence:
                 reason = "连续多次工具参数错误已熔断" if arg_circuit_tripped else "本轮是最后一轮"
                 # user 角色（末尾注入的 400 约束，口径见 bridle._build）
@@ -325,13 +296,7 @@ class Driver(CompletionGuardMixin):
                 )})
                 # 复用 state kind（不新增事件类型，避开 harness kind 字面量守卫）
                 # TelemetryBus.emit 不会把事件带回调用方，必须 yield 才进入 run trace
-                converge_ev = TraceEvent(
-                    kind="state",
-                    source="driver",
-                    run_id=ctx.run_id,
-                    iteration=iteration,
-                    payload={"state": "converging"},
-                )
+                converge_ev = TraceEvent(kind="state", source="driver", run_id=ctx.run_id, iteration=iteration, payload={"state": "converging"})
                 await telemetry.emit(converge_ev)
                 yield converge_ev
 
@@ -373,6 +338,7 @@ class Driver(CompletionGuardMixin):
                         messages.append({"role": "user", "content": f"[意图引导] {guide}"})
                 except Exception as e:
                     logger.warning("意图引导注入失败（跳过）: %s", e)
+            strategy.inject_guidance(ctx, messages)
 
             # ── pre_llm_call ──
             await harness.reins.check(ReinPoint.PRE_LLM_CALL, ctx)
@@ -381,7 +347,7 @@ class Driver(CompletionGuardMixin):
             try:
                 # 收敛轮传空工具表：物理禁用工具调用（模型侧无法选择 function）
                 llm_out = await harness.stirrups.call_llm(
-                    ctx, messages, [] if forced_convergence else tools_schema)
+                    ctx, messages, [] if forced_convergence else strategy.filter_tools(ctx, tools_schema))
             except Exception as e:
                 logger.exception("LLM 调用最终失败 (iteration=%d)", iteration)
                 await ctx.transition(State.FAILED, event="llm_failed")
@@ -454,6 +420,18 @@ class Driver(CompletionGuardMixin):
 
             # ── 判断是否结束 ──
             if not llm_out.tool_calls:
+                _sd = strategy.check_turn_end(ctx, after_tools=False)
+                if _sd.action != "continue":
+                    for _ev in _sd.events:
+                        await telemetry.emit(_ev)
+                        yield _ev
+                    if _sd.action == "retry":
+                        ctx.messages.append({"role": "user", "content": _sd.prompt})
+                        continue
+                    if _sd.action == "stop":
+                        full_content += _sd.content_extra
+                    await ctx.transition(State.COMPLETED, event=_sd.reason)
+                    break
                 # goal 验收锚：agent 声称完成时先对照成功标准自检一轮 —— 注入自检
                 # 提示并 continue（未达成则继续干）；自检过或本无 goal → 正常收尾。
                 goal_text = ctx.metadata.get("_goal_text", "")
@@ -523,22 +501,26 @@ class Driver(CompletionGuardMixin):
             # completed_at）后结束生成器；SSE 由路由层收尾，恢复由
             # POST /runs/{id}/resume 开新流重放本轮剩余调用。
             if ctx.metadata.get("run_suspended"):
-                await ctx.transition(State.WAITING_CONFIRMATION,
-                                     event="waiting_confirmation")
-                yield TraceEvent(
-                    kind="state", source="driver", run_id=ctx.run_id,
-                    iteration=max(0, iteration),
-                    payload={
-                        "state": "waiting_confirmation",
-                        "pending": dict(
-                            ctx.metadata.get("clarification_pending_payload") or {}),
-                    },
-                )
+                await ctx.transition(State.WAITING_CONFIRMATION, event="waiting_confirmation")
+                yield TraceEvent(kind="state", source="driver", run_id=ctx.run_id, iteration=max(0, iteration), payload={
+                    "state": "waiting_confirmation",
+                    "pending": dict(ctx.metadata.get("clarification_pending_payload") or {}),
+                })
                 return
 
             # C-review M6：工具阶段拦截器要求终止（force_terminated）→ 退出主循环，
             # 走下方 _emit_done（ctx.state 已是 FAILED）
             if ctx.metadata.pop("force_terminated", False):
+                break
+            # 策略分叉工具后轮控：本次 run 新提交待批准计划即停循环（跳过 CompletionGuard）
+            _sd = strategy.check_turn_end(ctx, after_tools=True)
+            if _sd.action != "continue":
+                for _ev in _sd.events:
+                    await telemetry.emit(_ev)
+                    yield _ev
+                if _sd.action == "stop":
+                    full_content += _sd.content_extra
+                await ctx.transition(State.COMPLETED, event=_sd.reason)
                 break
 
             # ── 裁剪提示注入（必须在 tool 结果消息之后，保证 assistant.tool_calls
@@ -609,25 +591,13 @@ class Driver(CompletionGuardMixin):
                 summary = _build_run_summary(ctx)
                 if summary:
                     full_content = summary
-                    yield TraceEvent(
-                        kind="content",
-                        source="driver",
-                        run_id=ctx.run_id,
-                        iteration=max(0, iteration),
-                        payload={"content": summary},
-                    )
+                    yield TraceEvent(kind="content", source="driver", run_id=ctx.run_id, iteration=max(0, iteration), payload={"content": summary})
 
-            yield TraceEvent(
-                kind="warning",
-                source="driver",
-                run_id=ctx.run_id,
-                iteration=max(0, iteration),
-                payload={
-                    "message": f"达到最大迭代数 {ctx.config.max_iterations}，Agent 终止",
-                    "max_iterations": ctx.config.max_iterations,
-                    "hint": "可在 Agent 设置中调高 maxIterations，或检查任务是否过复杂",
-                },
-            )
+            yield TraceEvent(kind="warning", source="driver", run_id=ctx.run_id, iteration=max(0, iteration), payload={
+                "message": f"达到最大迭代数 {ctx.config.max_iterations}，Agent 终止",
+                "max_iterations": ctx.config.max_iterations,
+                "hint": "可在 Agent 设置中调高 maxIterations，或检查任务是否过复杂",
+            })
 
         # ── agent_complete ──
         # H13 修复 C2：写入 cost_snapshot 到 ctx.metadata

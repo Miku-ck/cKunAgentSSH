@@ -20,6 +20,8 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from agent.plan_evidence import record_tool_observation
+
 from .contracts import NoOpUndo, RunContext, ToolCall, ToolResult, UndoAction
 
 logger = logging.getLogger(__name__)
@@ -465,6 +467,10 @@ class Saddle:
                 retryable=getattr(raw_result, "retryable", None),
             )
         result.duration_ms = int((time.time() - start) * 1000)
+        record_tool_observation(
+            tool_ctx.run_observations, call.name, result.success,
+            result.output, result.error, bool(result.pending_delivery),
+        )
 
         if operation is not None:
             if result.pending_delivery:
@@ -547,6 +553,7 @@ class Saddle:
             # 专家策略限定的记忆 scope：None 表示不干预，[] 表示明确禁用记忆检索
             memory_scopes=ctx.metadata.get("memory_scopes"),
             env_binding=ctx.metadata.setdefault("env_binding", {}),
+            run_observations=ctx.metadata.setdefault("_recent_tool_observations", []),
         )
 
     def schemas(self) -> list[dict[str, Any]]:

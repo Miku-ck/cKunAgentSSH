@@ -235,6 +235,8 @@ class Harness:
         environment: str = "test",
         environment_source: str = "",
         target_host: str = "",
+        host_session_map: Optional[dict[str, str]] = None,
+        route_decision: Optional[dict] = None,
         enable_visible_terminal: bool = False,
         system_prompt: str = "",
         history: Optional[list[dict[str, str]]] = None,
@@ -435,7 +437,9 @@ class Harness:
         # 只读观测工具，PRE/POST 检查与 Saddle 执行必须复用主 run 的同一套拦截器
         # 实例（PermissionGate 进程单例 + FilesystemGuard 内容级判定 + AuditLogger
         # 审计链）—— 经 ToolContext.governance 透传给工具，不复制第二套判定。
-        ctx.metadata["governance"] = SimpleNamespace(reins=self.reins, saddle=self._saddle)
+        # run_metadata 共享引用供 Worker 工具继承 permission_mode / target_host
+        ctx.metadata["governance"] = SimpleNamespace(
+            reins=self.reins, saddle=self._saddle, run_metadata=ctx.metadata)
         # 环境标签的判定来源（服务端按连接配置判定 / 客户端声明未核实）。
         # 与 saddle 同属 per-run 元数据：审批卡片的展示字段据此如实标注，
         # 让审批人看得见「这个 test 是不是服务端核实过的」。
@@ -445,6 +449,19 @@ class Harness:
         # 与 environment_source 同属「服务端反查结果」，不信任客户端字段。
         if target_host:
             ctx.metadata["target_host"] = target_host
+        # 多主机只读扇出映射：host -> 已在线 ssh_session_id（仅交互式多机任务由路由层采集）。
+        # 只供 parallel_fanout 预扇出按机派单；未绑定的主机由策略层如实列为「未探测」。
+        if host_session_map:
+            ctx.metadata["host_session_map"] = {
+                str(h).strip(): str(s).strip()
+                for h, s in dict(host_session_map).items()
+                if str(h).strip() and str(s).strip()
+            }
+        # 无人值守只读扇出（T5）：仅显式传入合法 route_decision 才启用策略分叉；
+        # 交互式 run 的 route_decision 由 Driver 内 apply_initial_intention 写入，不传本参数。
+        if route_decision and str(route_decision.get("strategy") or ""):
+            ctx.metadata["route_decision"] = dict(route_decision)
+            ctx.metadata.setdefault("route_switch_count", 0)
         # 交互式 run：审批卡片弹出后 Driver 阻塞等用户点击（见 reins.approval_wait）。
         # 只有 routes/agent.py 的 /agent/run 会置位；定时任务、测试等无人值守入口
         # 不传 ⇒ 不阻塞，行为与引入之前一致。
@@ -524,7 +541,8 @@ class Harness:
             ctx.metadata["safe_point"] = writer
             ctx.metadata["operation_ledger"] = run_ledger
             ctx.metadata["saddle"] = self._saddle
-            ctx.metadata["governance"] = SimpleNamespace(reins=self.reins, saddle=self._saddle)
+            ctx.metadata["governance"] = SimpleNamespace(
+                reins=self.reins, saddle=self._saddle, run_metadata=ctx.metadata)
             ctx.metadata["emit_event"] = emit_event
             if self.cost_tracker is not None:
                 ctx.metadata["cost_tracker"] = self.cost_tracker

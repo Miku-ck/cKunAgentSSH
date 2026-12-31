@@ -157,6 +157,22 @@ def finish(
         conn.close()
 
 
+def set_stop_reason(goal_id: str, reason: str) -> bool:
+    """仅在暂停态改写停止原因（如自动提案失败后落 replan_failed），不动 no_progress/attempts/paused。"""
+    ensure_tables()
+    conn = _get_conn()
+    try:
+        cur = conn.execute(
+            "UPDATE goal_continuations SET stop_reason = ?, updated_at = ?"
+            " WHERE goal_id = ? AND paused = 1",
+            (str(reason or "")[:64], _now(), goal_id),
+        )
+        conn.commit()
+        return cur.rowcount == 1
+    finally:
+        conn.close()
+
+
 def get(goal_id: str) -> dict[str, Any] | None:
     ensure_tables()
     conn = _get_conn()
@@ -167,6 +183,49 @@ def get(goal_id: str) -> dict[str, Any] | None:
     finally:
         conn.close()
     return dict(row) if row else None
+
+
+def ensure_scheduled(goal_id: str) -> bool:
+    """幂等补齐目标调度行：仅对库中真实存在的 goal 在无行时 INSERT，已有行保持原状。
+
+    与 resume() 区分：resume 只 UPDATE 已有行（无行时 rowcount=0 返回 False）；
+    本函数只负责「建行」，不重置已有暂停/计数，也不修改 Goal 状态或裁决。
+    返回值：本次是否新建了行。
+    """
+    if not goal_id:
+        return False
+    ensure_tables()
+    conn = _get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO goal_continuations"
+            " (goal_id, next_run_at, last_attempt_at, attempts, no_progress,"
+            "  fingerprint, paused, stop_reason, updated_at)"
+            " SELECT goal_id, 0, 0, 0, 0, '', 0, '', ? FROM goal_plan_goals"
+            " WHERE goal_id = ?"
+            " ON CONFLICT(goal_id) DO NOTHING",
+            (_now(), goal_id),
+        )
+        conn.commit()
+        return cur.rowcount == 1
+    finally:
+        conn.close()
+
+
+def pause(goal_id: str, reason: str = "user_paused") -> bool:
+    """用户显式暂停自动推进：置 paused=1 并记录原因，不改 Goal 裁决与计划状态。"""
+    ensure_tables()
+    conn = _get_conn()
+    try:
+        cur = conn.execute(
+            "UPDATE goal_continuations SET paused = 1, stop_reason = ?, updated_at = ?"
+            " WHERE goal_id = ?",
+            (str(reason or "user_paused")[:64], _now(), goal_id),
+        )
+        conn.commit()
+        return cur.rowcount == 1
+    finally:
+        conn.close()
 
 
 def resume(goal_id: str) -> bool:

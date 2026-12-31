@@ -42,6 +42,7 @@ class _FakeIntention:
         self.reasoning_budget = None     # → 预算调整路径提前返回，不改动配置
         self.allow_planning_phase = False
         self.guide_prompt = ""           # 引导语为空 → driver 不注入 [意图引导]
+        self.confidence = 0.9            # M0 路由 route_task 读取置信度（缺它会让意图段异常降级）
 
     def to_dict(self):
         return {"level": self.level.value}

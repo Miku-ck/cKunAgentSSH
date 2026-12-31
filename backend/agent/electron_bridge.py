@@ -265,6 +265,22 @@ class ElectronBridge:
         connections = result.get("connections") if isinstance(result, dict) else None
         return connections if isinstance(connections, list) else []
 
+    async def list_sessions(self, timeout: float = 1.5) -> list[dict]:
+        """列出主进程当前在线的 SSH 会话（只读投影：sessionId / host / name，不含凭据）。
+
+        供多主机只读并行巡检组装 host_session_map；桥不可用/旧版主进程无该 op（404）/
+        超时一律降级为空列表，绝不阻断或拖垮 run，也不自动建立新连接。
+        """
+        if not self.is_available():
+            return []
+        try:
+            result = await self._send("ssh_list_sessions", {}, timeout)
+        except Exception as e:
+            logger.debug("列出在线 SSH 会话失败（降级为空）: %s", e)
+            return []
+        sessions = result.get("sessions") if isinstance(result, dict) else None
+        return [dict(s) for s in sessions if isinstance(s, dict)] if isinstance(sessions, list) else []
+
     async def disconnect_ssh(self, session_id: str, timeout: float = 15.0) -> dict:
         """关闭由 connect_ssh 建立的 SSH 会话，释放连接资源。
 

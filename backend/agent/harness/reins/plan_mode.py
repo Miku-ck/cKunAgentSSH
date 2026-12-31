@@ -118,6 +118,10 @@ PLAN_READ_ONLY_TOOLS: frozenset[str] = frozenset({
     # （模型照命令再调一次被拒，重复调用第三次被 LoopDetector terminate）。
     # 批准门不在工具面：goal/plan 的批准/裁决只经 REST 用户侧入口。
     "goal_propose", "plan_propose", "step_transition",
+    # fanout_recon 内部仅构造 kind='recon' 任务，内核强制 allowed_tools ⊆ READONLY_TOOLS
+    #（10 个工具全部落在本白名单内），且子上下文继承 permission_mode 仍过本 Guard；
+    # 与 spawn_subagent 不同，它没有任何非只读参数面，故可进入只读白名单。
+    "fanout_recon",
 })
 
 # ── 命令级白名单：严格子集，逐项都是「读了不会改」 ──────────────────────────

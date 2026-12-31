@@ -38,6 +38,18 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 
+def _env_int(name: str, default: int) -> int:
+    """读取整数环境变量；非数字时告警并回落默认值，绝不阻塞后端启动。"""
+    raw = os.getenv(name, "")
+    if not raw.strip():
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        logger.warning("环境变量 %s=%r 不是整数，回落默认值 %d", name, raw, default)
+        return default
+
+
 # 应用级共享路径常量（此前 reins.py 两处字面量复制，收敛单一源）
 ALLOWLIST_PATH = os.path.expanduser("~/.ckunagentic/allowlist.txt")
 
@@ -82,6 +94,24 @@ class Settings:
     agent_local_shell_enabled: bool = field(
         default_factory=lambda: os.getenv("AGENT_LOCAL_SHELL_ENABLED", "false").strip().lower()
         in ("1", "true", "yes", "on"),
+    )
+    # 长任务受阻自动生成修订计划草案（恒 awaiting_approval，绝不自动批准；设 false 关闭）
+    agent_auto_replan_enabled: bool = field(
+        default_factory=lambda: os.getenv("AGENT_AUTO_REPLAN_ENABLED", "true").strip().lower()
+        in ("1", "true", "yes", "on"),
+    )
+    # 自动提案预算（改 .env 后需重启后端生效）：
+    # max_per_window = 滑动窗口内最多自动提案次数（0 = 只暂停等人、不自动提案）；
+    # window_s = 滑动窗口秒数（<=0 回落默认 1800，1~59 钳制到最小 60）；
+    # max_per_goal = 单 goal 终身提案硬顶（<=0 回落默认 12；手动恢复可按窗口额度累加宽限）。
+    agent_auto_replan_max_per_window: int = field(
+        default_factory=lambda: _env_int("AGENT_AUTO_REPLAN_MAX_PER_WINDOW", 3),
+    )
+    agent_auto_replan_window_s: int = field(
+        default_factory=lambda: _env_int("AGENT_AUTO_REPLAN_WINDOW_S", 1800),
+    )
+    agent_auto_replan_max_per_goal: int = field(
+        default_factory=lambda: _env_int("AGENT_AUTO_REPLAN_MAX_PER_GOAL", 12),
     )
 
 

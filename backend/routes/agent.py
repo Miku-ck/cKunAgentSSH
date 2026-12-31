@@ -1145,6 +1145,11 @@ async def agent_run(req: AgentRunRequest, request: Request):
     env_resolution = await resolve_run_environment(
         req.environment, run_ssh_session_id or "")
     _remember_run_environment(run_id, env_resolution)
+    # 多主机只读并行巡检：任务涉及 ≥2 台主机时采集「主机 → 已在线 SSH 会话」映射
+    # （只读清单，不自动建连；桥接不可用/超时降级为空，不阻断 run）。
+    from agent.host_sessions import collect_host_session_map
+    host_session_map = await collect_host_session_map(
+        req.task, run_ssh_session_id, enable_intention_guide=req.enable_intention_guide)
     # 图片附件：在落 run 记录之前解析（400 早退，不留孤儿 run 记录）。
     # 解析在 try: 之外、占位获取之后 —— 400/413 直抛会绕过 finally 清理，
     # 而 DB run 行尚不存在、自愈逻辑永不触发，占位泄漏 = 该会话永久 409。
@@ -1280,6 +1285,7 @@ async def agent_run(req: AgentRunRequest, request: Request):
                     environment=env_resolution.effective,
                     environment_source=env_resolution.source,
                     target_host=env_resolution.host,
+                    host_session_map=host_session_map,
                     enable_visible_terminal=req.visible_terminal,
                     system_prompt=final_system_prompt,
                     system_prompt_manifest=prompt_manifest,

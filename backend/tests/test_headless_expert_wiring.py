@@ -60,6 +60,8 @@ def _stub_assembly(monkeypatch, hr, captured):
         async def run(self, **kw):
             captured["system_prompt"] = kw.get("system_prompt", "")
             captured["history"] = kw.get("history", [])
+            captured["route_decision"] = kw.get("route_decision")
+            captured["host_session_map"] = kw.get("host_session_map")
             yield type("Ev", (), {
                 "kind": "done",
                 "payload": {"content": "ok", "state": "completed", "iterations": 4,
@@ -107,6 +109,39 @@ async def test_headless_preserves_done_iterations_and_cost(base_db, monkeypatch)
     result = await hr.run_headless_once("t", run_id="r-cost", conversation_id="c")
     assert result.iterations == 4
     assert result.cost == {"total_tokens": 9, "cost_usd": 0.2}
+
+
+@pytest.mark.asyncio
+async def test_headless_multi_host_readonly_enables_fanout_with_session_map(base_db, monkeypatch):
+    """T5：无人值守多机只读 → parallel_fanout + 在线会话映射；变更类任务保持原无头拓扑。"""
+    import agent.headless_run as hr
+    import agent.host_sessions as host_sessions
+
+    captured: dict = {}
+    _stub_assembly(monkeypatch, hr, captured)
+    map_calls: list[tuple] = []
+
+    async def _fake_map(task_text, ssh_session_id="", *, enable_intention_guide=True, bridge=None):
+        map_calls.append((task_text, ssh_session_id, enable_intention_guide))
+        return {"10.0.0.1": "sess-a", "10.0.0.2": "sess-b"}
+
+    monkeypatch.setattr(host_sessions, "collect_host_session_map", _fake_map)
+
+    await hr.run_headless_once(
+        "巡检 10.0.0.1、10.0.0.2、10.0.0.3 三台服务器的负载、内存和磁盘",
+        run_id="r-fanout", conversation_id="c-fanout", ssh_session_id="ssh-cur",
+    )
+    assert captured["route_decision"]["strategy"] == "parallel_fanout"
+    assert captured["host_session_map"] == {"10.0.0.1": "sess-a", "10.0.0.2": "sess-b"}
+    assert map_calls and map_calls[0][1] == "ssh-cur"
+
+    captured.clear()
+    await hr.run_headless_once(
+        "在 10.0.0.1 10.0.0.2 10.0.0.3 三台服务器上部署并重启 nginx",
+        run_id="r-change", conversation_id="c-change", ssh_session_id="ssh-cur",
+    )
+    assert captured["route_decision"] is None, "变更类任务不得进入无人值守计划/扇出策略"
+    assert captured["host_session_map"] is None
 
 
 @pytest.mark.asyncio

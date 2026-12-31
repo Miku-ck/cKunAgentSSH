@@ -180,6 +180,66 @@ async def test_explicit_resume_endpoint_does_not_adjudicate_goal(goal_db):
 
 
 @pytest.mark.asyncio
+async def test_explicit_pause_blocks_then_resume_restores(goal_db):
+    """T3：用户可随时暂停自动推进（不改裁决/计划），恢复后继续可领取。"""
+    from fastapi import HTTPException
+    from routes.goal_plan import (
+        get_goal_plan_state, pause_goal_continuation, resume_goal_continuation,
+    )
+    goal, _, cid = _goal()
+    claimed = goal_continuation.claim(goal["goal_id"], now=100, interval=60)
+    goal_continuation.finish(
+        goal["goal_id"], expected_attempt=claimed["attempts"], fingerprint="x",
+        progressed=True, next_run_at=160,
+    )
+    assert [r["goal_id"] for r in goal_continuation.list_due(200, 10)] == [goal["goal_id"]]
+
+    assert await pause_goal_continuation(goal["goal_id"]) == {
+        "paused": True, "goal_id": goal["goal_id"],
+    }
+    state = goal_continuation.get(goal["goal_id"])
+    assert state["paused"] == 1 and state["stop_reason"] == "user_paused"
+    assert goal_continuation.list_due(200, 10) == []
+    snap = await get_goal_plan_state(conversation_id=cid)
+    assert snap["continuation"]["paused"] is True
+    assert snap["continuation"]["stop_reason"] == "user_paused"
+    current = goal_plan_store.get_goal_by_conversation(cid)
+    assert current["status"] == "active" and current["adjudication"] == "pending"
+
+    assert await resume_goal_continuation(goal["goal_id"]) == {
+        "resumed": True, "goal_id": goal["goal_id"],
+    }
+    assert [r["goal_id"] for r in goal_continuation.list_due(200, 10)] == [goal["goal_id"]]
+
+    with pytest.raises(HTTPException) as exc:
+        await pause_goal_continuation("missing-goal")
+    assert exc.value.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_state_route_exposes_continuation_poll_gate(goal_db):
+    """后台回显（#1）：快照附带调度态，前端据此判断是否轮询拉取后台消息。"""
+    from routes.goal_plan import get_goal_plan_state
+    goal, _, cid = _goal()
+    # 无调度行：continuation 为 null（引擎不会接手，前端不轮询）
+    snap = await get_goal_plan_state(conversation_id=cid)
+    assert snap["continuation"] is None
+    # 批准后建行：paused=False，前端开始轮询回显
+    goal_continuation.ensure_scheduled(goal["goal_id"])
+    snap = await get_goal_plan_state(conversation_id=cid)
+    assert snap["continuation"]["paused"] is False
+    assert snap["continuation"]["attempts"] == 0
+    # 引擎暂停（待批准重规划等）后前端应停止轮询
+    claimed = goal_continuation.claim(goal["goal_id"], now=100, interval=60)
+    goal_continuation.finish(
+        goal["goal_id"], expected_attempt=claimed["attempts"], fingerprint="x",
+        progressed=False, next_run_at=160, stop_reason="awaiting_replan_approval",
+    )
+    paused = (await get_goal_plan_state(conversation_id=cid))["continuation"]
+    assert paused["paused"] is True and paused["stop_reason"] == "awaiting_replan_approval"
+
+
+@pytest.mark.asyncio
 async def test_engine_runs_approved_goal_without_adjudicating_it(goal_db, monkeypatch):
     from agent import goal_continuation_engine as engine_mod
     goal, plan, cid = _goal()
@@ -254,6 +314,41 @@ async def test_engine_pauses_on_permission_block(goal_db, monkeypatch):
     state = goal_continuation.get(goal["goal_id"])
     assert state["paused"] == 1 and state["stop_reason"] == "permission"
     assert goal_plan_store.get_goal_by_conversation(cid)["status"] == "active"
+
+
+@pytest.mark.asyncio
+async def test_engine_pauses_with_budget_reason_when_headless_hits_token_cap(goal_db, monkeypatch):
+    from agent import goal_continuation_engine as engine_mod
+    goal, _, cid = _goal()
+    calls = []
+
+    async def fake_run(task, **kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(
+            content="", state="failed", error="", permission_requested=False,
+            budget_exceeded=True, iterations=2,
+            cost={"total_tokens": 200000, "prompt_tokens": 150000,
+                  "completion_tokens": 50000, "cost_usd": 0.1, "tool_call_count": 1},
+        )
+
+    async def global_slot():
+        return True
+    async def run_slot(cid, rid):
+        return False
+    monkeypatch.setattr(engine_mod, "run_headless_once", fake_run)
+    monkeypatch.setattr("routes.agent._acquire_global_run_slot", global_slot)
+    monkeypatch.setattr("routes.agent._acquire_run_slot", run_slot)
+    monkeypatch.setattr("routes.agent._release_global_run_slot_sync", lambda: None)
+    monkeypatch.setattr("routes.agent._release_run_slot_sync", lambda *args: None)
+    engine = engine_mod.GoalContinuationEngine(poll_seconds=60)
+    await engine.tick_once()
+    await asyncio.gather(*list(engine._tasks))
+
+    assert calls[0]["max_total_tokens"] == engine_mod.GOAL_ATTEMPT_MAX_TOKENS
+    state = goal_continuation.get(goal["goal_id"])
+    assert state["paused"] == 1 and state["stop_reason"] == "budget"
+    assert goal_plan_store.get_goal_by_conversation(cid)["status"] == "active"
+    assert "预算上限" in db.get_messages(cid)[-1]["content"]
 
 
 @pytest.mark.asyncio

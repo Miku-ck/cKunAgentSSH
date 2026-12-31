@@ -65,6 +65,9 @@ class HeadlessRunResult:
     host: str = ""
     environment: str = ""
     permission_requested: bool = False
+    # 触及单次 run 的 token/成本硬熔断（CostBudgetRein 终止）：调用方据此落
+    # stop_reason='budget' 暂停自动推进，而不是按无进展误触发自动重规划。
+    budget_exceeded: bool = False
     iterations: int = 0
     cost: dict[str, float | int] = field(default_factory=dict)
 
@@ -192,6 +195,7 @@ async def run_headless_once(
     history: list[dict[str, str]] | None = None,
     expert_slug: str = "general",
     log_tag: str = "",
+    max_total_tokens: int | None = None,
 ) -> HeadlessRunResult:
     """组装 Harness 无头运行一次，返回 HeadlessRunResult。
 
@@ -282,12 +286,26 @@ async def run_headless_once(
             fallback_model_cfg=db.resolve_fallback_model_cfg(model_cfg),
             enable_intention_guide=False,
             enable_dynamic_budget=False,
+            # 单次无头 run 的 token 上限（None → CostBudgetRein 内置默认）；
+            # 0 为既有语义「显式禁用」，调用方按需传入有限值。
+            max_total_tokens=max_total_tokens,
         )
+
+        # T5：无人值守只读多主机巡检 → 规则路由为 parallel_fanout 时开启只读扇出；
+        # 永不启用 plan_replan（无人可批准计划），其余任务保持原无头路径零差异。
+        from agent.intent_router import headless_readonly_route
+        route_decision = await asyncio.to_thread(headless_readonly_route, task, ssh_session_id)
+        host_session_map: dict[str, str] = {}
+        if route_decision is not None:
+            from agent.host_sessions import collect_host_session_map
+            host_session_map = await collect_host_session_map(
+                task, ssh_session_id, enable_intention_guide=True)
 
         done_content = ""
         done_state = ""
         error_msg = ""
         permission_requested = False
+        budget_exceeded = False
         async for ev in harness.run(
             task=task,
             conversation_id=conversation_id,
@@ -295,6 +313,8 @@ async def run_headless_once(
             environment=environment,
             # 主机限域授权的匹配维度：连接配置里的 host，不是连接 ID
             target_host=resolution.host,
+            host_session_map=host_session_map or None,
+            route_decision=route_decision,
             system_prompt=system_prompt,
             history=history or [],
             memories=[],
@@ -304,6 +324,8 @@ async def run_headless_once(
             if ev.kind == "error":
                 # harness 内部错误（如 LLM 调用失败）回传，不让调用方拿到「无输出」
                 error_msg = ((ev.payload or {}).get("message") or "") or error_msg
+            elif ev.kind == "warning" and ev.source == "reins.cost_budget":
+                budget_exceeded = True
             elif _is_deny_signal(ev.kind, ev.payload):
                 # headless（await_approval=False）下卡片无人可点：命令被拦截即返回。
                 # 这是「本次 run 出现过拦截」的确定性信号，调用方按 blocked 处理。
@@ -320,6 +342,7 @@ async def run_headless_once(
         result.error = error_msg
         result.state = done_state
         result.permission_requested = permission_requested
+        result.budget_exceeded = budget_exceeded
         return result
     finally:
         # finally 覆盖 open_session 成功之后的全部路径（成功 return 与任何异常）：

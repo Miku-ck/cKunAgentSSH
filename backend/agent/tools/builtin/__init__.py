@@ -19,6 +19,7 @@ from agent.tools.builtin.web_tools import WebSearchTool, WebFetchTool
 from agent.tools.builtin.todo_write import TodoWriteTool
 from agent.tools.builtin.load_skill import LoadSkillTool
 from agent.tools.builtin.spawn_subagent import SpawnSubagentTool
+from agent.workers.tool import FanoutReconTool
 # 运维智能工具（只读观测 / 日志 / 服务生命周期 / 计划定时）
 from agent.tools.builtin.ops_obs import (
     SysOverviewTool,
@@ -75,6 +76,7 @@ _ALL_TOOL_CLASSES: list[type[BaseTool]] = [
     TodoWriteTool,
     LoadSkillTool,
     SpawnSubagentTool,
+    FanoutReconTool,
     # 运维智能
     SysOverviewTool,
     ProcessInspectTool,

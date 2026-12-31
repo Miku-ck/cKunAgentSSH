@@ -125,6 +125,10 @@ class ToolContext:
     # ssh_connect 等改变执行目标会话的工具写入 pending_session，由 POST_TOOL_CALL 的
     # SessionBindingRein 消费并原地更新 RunContext.ssh_session_id / environment。
     env_binding: Optional[dict] = None
+    # run 级近期非记账工具观测列表（Saddle 注入共享引用并追加，供 step_transition
+    # 校验 completed 是否有真实成功观测支撑）。None = 未注入（直连工具/老单测），
+    # step_transition 据此保持原行为跳过观测校验。
+    run_observations: Optional[list[dict]] = None
 
 
 def _schema_type_ok(schema_type: str, value) -> bool:

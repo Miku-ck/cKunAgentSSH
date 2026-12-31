@@ -37,6 +37,30 @@ def test_环境以主机连接配置为准():
         source="connection", host="prod-db", tightening=True)) == "prod"
 
 
+def test_多机只读定时巡检开启只读扇出且变更任务保持原拓扑(monkeypatch):
+    """T5：定时多机只读巡检走 parallel_fanout + 在线会话映射；变更类永不进等待批准。"""
+    import agent.host_sessions as host_sessions
+    calls: list[tuple] = []
+
+    async def _fake_map(task_text, ssh_session_id="", *, enable_intention_guide=True, bridge=None):
+        calls.append((task_text, ssh_session_id))
+        return {"10.0.0.1": "ssh-a", "10.0.0.2": "ssh-b"}
+
+    monkeypatch.setattr(host_sessions, "collect_host_session_map", _fake_map)
+    res = EnvironmentResolution(effective="test", requested="test", source="connection", host="10.0.0.1")
+    sched_read = {"id": "s-fanout", "name": "多机巡检", "target_host": "conn-1",
+                  "task_prompt": "巡检 10.0.0.1、10.0.0.2、10.0.0.3 三台服务器的负载、内存和磁盘"}
+    seen = dict(_run_once(monkeypatch, res, sched=sched_read))
+    assert seen["route_decision"]["strategy"] == "parallel_fanout"
+    assert seen["host_session_map"] == {"10.0.0.1": "ssh-a", "10.0.0.2": "ssh-b"}
+    assert calls and calls[0][1] == "ssh-9"
+
+    sched_change = {"id": "s-change", "name": "批量变更", "target_host": "conn-1",
+                    "task_prompt": "在 10.0.0.1 10.0.0.2 10.0.0.3 三台服务器上部署并重启 nginx"}
+    seen2 = dict(_run_once(monkeypatch, res, sched=sched_change))
+    assert seen2["route_decision"] is None and seen2["host_session_map"] is None
+
+
 @pytest.mark.parametrize("source", [
     "bridge_unavailable", "connection_unknown", "client",
 ])
@@ -92,7 +116,7 @@ class _FakeBridge:
         return None
 
 
-def _run_once(monkeypatch, resolution: EnvironmentResolution):
+def _run_once(monkeypatch, resolution: EnvironmentResolution, sched: dict | None = None):
     engine = ScheduleEngine()
     monkeypatch.setattr(engine, "_resolve_model", lambda: {
         "id": "m1", "model_id": "m1", "base_url": "http://x",
@@ -114,7 +138,7 @@ def _run_once(monkeypatch, resolution: EnvironmentResolution):
 
     monkeypatch.setattr(se, "resolve_run_environment", _resolve)
     _SEEN.clear()
-    content, error, state, host = asyncio.run(engine._run_agent_once(SCHED, "run-1"))
+    content, error, state, host = asyncio.run(engine._run_agent_once(sched or SCHED, "run-1"))
     assert (content, error, state) == ("ok", "", "completed")
     assert host == resolution.host
     return _SEEN

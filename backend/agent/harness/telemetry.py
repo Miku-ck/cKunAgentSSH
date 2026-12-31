@@ -264,6 +264,8 @@ class SSEAdapter:
                 "reasoning_budget": payload.get("reasoning_budget"),
                 "allow_planning_phase": payload.get("allow_planning_phase", False),
                 "confidence": payload.get("confidence", 0.0),
+                # 执行策略路由（M0）：无路由时保持 None，老前端忽略该可选键
+                "route": payload.get("route"),
             }
         elif kind == "budget_extended":
             # S1-06：原投影读 `reason` —— 生产者（DynamicBudgetRein）从来没写过这个键，
