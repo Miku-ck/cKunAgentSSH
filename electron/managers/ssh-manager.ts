@@ -140,11 +140,7 @@ interface ReconnectEntry {
 const RECONNECT_MAX_ATTEMPTS = 12
 /** 单次退避延迟的上限（秒基数）—— 防止指数退避在长窗口内拖到数百秒 */
 const RECONNECT_MAX_DELAY_MS = 30000
-/**
- * 断连修复：重连退避 1s/3s/9s/27s…，单次封顶 30s，共 12 次=累计约 4~5 分钟窗前
- * 才 give-up。对齐开源方案（Tabby 等）：大多数路径级抖动在前几秒内恢复，
- * 拉长窗口让终端在网络恢复后自己续上，而不是短暂断网即判死。
- */
+/** 断连修复：退避 1s/3s/9s…封顶 30s，共 12 次≈4~5 分钟窗口才 give-up（对齐 Tabby 等，不短暂断网即判死）。 */
 function reconnectDelayMs(attempt: number): number {
   return Math.min(1000 * Math.pow(3, attempt - 1), RECONNECT_MAX_DELAY_MS)
 }
@@ -557,6 +553,13 @@ export class SSHManager {
    */
   getSessionConnectionId(id: string): string | null {
     return this.sessions.get(id)?.connectionId ?? null
+  }
+
+  /** 在线会话只读清单（桥接 ssh_list_sessions 用）：仅 sessionId / connectionId / 名称，不含凭据。 */
+  listActiveSessions(): Array<{ sessionId: string; connectionId: string; name: string }> {
+    return [...this.sessions.values()]
+      .filter((s) => Boolean(s.connectionId))
+      .map((s) => ({ sessionId: s.id, connectionId: s.connectionId, name: s.name || '' }))
   }
 
   /**

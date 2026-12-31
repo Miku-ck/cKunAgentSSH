@@ -213,3 +213,52 @@ describe('local_* 本机执行 op（Agent local_shell 通道）', () => {
     expect(r.body).toMatchObject({ success: true, found: false })
   })
 })
+
+/**
+ * T1：多主机只读并行巡检的 host_session_map 生产接线。
+ * 桥接只回会话定位字段（sessionId / host / name），绝不回凭据、用户名或连接配置密文；
+ * 连接配置已删除的孤儿会话跳过；SSH store 未配置时返回 500 而不是抛错。
+ */
+describe('ssh_list_sessions（T1 多机映射）', () => {
+  it('只投影 sessionId/host/name 且跳过孤儿会话', async () => {
+    const conns = [
+      { id: 'c1', name: 'web-01', host: '10.0.0.1', port: 22, username: 'root', authType: 'password', password: 'secret-pw' },
+      { id: 'c2', name: 'db-01', host: '10.0.0.2', port: 22, username: 'root', authType: 'key' },
+    ]
+    const bridge = new ElectronBridge({
+      sshManager: {
+        execCommandWithExitCode: vi.fn(),
+        connectSftp: vi.fn(),
+        disconnect: vi.fn(),
+        listActiveSessions: () => [
+          { sessionId: 'ssh-1', connectionId: 'c1', name: 'web-01' },
+          { sessionId: 'ssh-2', connectionId: 'c2', name: 'db-01' },
+          { sessionId: 'ssh-orphan', connectionId: 'gone', name: 'old' },
+        ],
+      } as never,
+      sshStore: { list: async () => conns } as never,
+    })
+    const r = await bridge.dispatch('ssh_list_sessions', {})
+    expect(r.status).toBe(200)
+    const body = r.body as { success: boolean; sessions: Array<Record<string, unknown>> }
+    expect(body.success).toBe(true)
+    expect(body.sessions).toEqual([
+      { sessionId: 'ssh-1', host: '10.0.0.1', name: 'web-01' },
+      { sessionId: 'ssh-2', host: '10.0.0.2', name: 'db-01' },
+    ])
+    const plain = JSON.stringify(body)
+    expect(plain).not.toContain('secret-pw')
+    expect(plain).not.toContain('username')
+    expect(plain).not.toContain('connectionId')
+  })
+
+  it('SSH store 未配置返回 500 而不是抛错', async () => {
+    const bridge = new ElectronBridge({
+      sshManager: { execCommandWithExitCode: vi.fn(), connectSftp: vi.fn(), disconnect: vi.fn() } as never,
+      sshStore: undefined,
+    })
+    const r = await bridge.dispatch('ssh_list_sessions', {})
+    expect(r.status).toBe(500)
+    expect(r.body).toMatchObject({ success: false })
+  })
+})

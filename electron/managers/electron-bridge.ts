@@ -61,7 +61,7 @@ interface BridgeEnv {
 }
 
 /** 桥接业务操作：与 WS req 帧（bridge-ws-client）共用同一实现（dispatch） */
-export type BridgeOp = 'ssh_exec' | 'ssh_connect' | 'ssh_disconnect' | 'ssh_list_connections' | 'ssh_session_info' | 'ssh_kill' | 'local_exec' | 'local_probe' | 'local_kill'
+export type BridgeOp = 'ssh_exec' | 'ssh_connect' | 'ssh_disconnect' | 'ssh_list_connections' | 'ssh_list_sessions' | 'ssh_session_info' | 'ssh_kill' | 'local_exec' | 'local_probe' | 'local_kill'
 /** dispatch 结果：status 为 HTTP 风格状态码，body 与后端预期的响应体同构 */
 export interface DispatchResult {
   status: number
@@ -213,6 +213,21 @@ export class ElectronBridge {
               })),
             },
           }
+        }
+
+        case 'ssh_list_sessions': {
+          if (!this.sshStore) {
+            return { status: 500, body: { success: false, error: 'SSH store 未配置' } }
+          }
+          const active = this.sshManager.listActiveSessions?.() ?? []
+          const all = await this.sshStore.list()
+          const hostById = new Map(all.map((c) => [c.id, c.host]))
+          // 与 ssh_list_connections 同一投影口径：只回定位字段（sessionId / host / name），
+          // 不含凭据与用户名；连接配置已删除的孤儿会话跳过。
+          const sessions = active
+            .map((s) => ({ sessionId: s.sessionId, host: hostById.get(s.connectionId) ?? '', name: s.name }))
+            .filter((s) => s.sessionId && s.host)
+          return { status: 200, body: { success: true, sessions } }
         }
 
         case 'ssh_session_info': {
