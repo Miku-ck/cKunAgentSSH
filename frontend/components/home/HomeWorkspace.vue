@@ -110,6 +110,7 @@ import AgentRunPanel from '@/components/agent/AgentRunPanel.vue'
 import ApprovalDock from '@/components/agent/ApprovalDock.vue'
 import GoalPlanProgress from '@/components/home/GoalPlanProgress.vue'
 import { useGoalPlanStore } from '@/stores/goal-plan'
+import { useBackgroundEcho } from '@/composables/useBackgroundEcho'
 
 const emit = defineEmits<{
   bulk: []
@@ -121,6 +122,8 @@ const agentStore = useAgentStore()
 const settingsStore = useSettingsStore()
 const toast = useToastStore()
 const goalPlan = useGoalPlanStore()
+// 后台持续引擎无 SSE 流：计划已批准且仍在推进时轮询回显后台消息（#1）
+useBackgroundEcho()
 
 const scrollRef = ref<HTMLElement | null>(null)
 

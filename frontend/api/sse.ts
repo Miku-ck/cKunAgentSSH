@@ -148,6 +148,19 @@ export interface AgentCostSnapshot {
   iterations: number
 }
 
+/** 执行策略路由决策（后端 agent/intent_router.py RouteDecision 同源） */
+export type AgentExecutionStrategy = 'react_direct' | 'plan_replan' | 'parallel_fanout'
+export interface AgentExecutionRoute {
+  strategy: AgentExecutionStrategy
+  confidence: number
+  reason_codes: string[]
+  estimated_steps: number
+  host_count: number
+  is_change: boolean
+  /** 策略引擎内部相位（如 planning / executing / awaiting_approval），由 StrategyController 写入 */
+  phase?: string
+}
+
 /** H14: 意图识别结果（后端 intention.py classify() 输出） */
 export interface AgentIntentionInfo {
   level: 'trivial' | 'simple' | 'moderate' | 'complex' | 'debug'
@@ -155,6 +168,7 @@ export interface AgentIntentionInfo {
   reasoning_budget: number | null
   allow_planning_phase: boolean
   confidence: number
+  route?: AgentExecutionRoute | null
 }
 
 /**

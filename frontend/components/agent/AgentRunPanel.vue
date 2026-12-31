@@ -49,6 +49,29 @@ function taskTypeLabel(type: string): string {
   return map[type] || type
 }
 
+// 策略拓扑徽标（T4）：让用户知道当前 run 走的是直接执行/只读规划/并行巡检
+const ROUTE_LABELS: Record<string, string> = {
+  react_direct: '直接执行',
+  plan_replan: '计划与执行',
+  parallel_fanout: '并行巡检',
+}
+const PHASE_LABELS: Record<string, string> = {
+  planning: '只读规划中',
+  planning_review: '只读复盘',
+  executing: '按计划执行',
+  awaiting_approval: '等待批准计划',
+}
+const routeLabelText = computed(() => {
+  const route = agentStore.intentionInfo?.route
+  if (!route) return ''
+  if (route.phase && PHASE_LABELS[route.phase]) return PHASE_LABELS[route.phase]
+  return ROUTE_LABELS[route.strategy] ?? route.strategy
+})
+const routeTitle = computed(() => {
+  const route = agentStore.intentionInfo?.route
+  return route ? (route.reason_codes || []).join(' · ') : ''
+})
+
 // ── 人工介入提示（Task 3：降级为顶部细条通知，只显示最近一条） ──
 const latestHelp = computed(() =>
   agentStore.humanHelpRequests[agentStore.humanHelpRequests.length - 1] ?? null,
@@ -69,6 +92,9 @@ const latestHelp = computed(() =>
         </div>
         <div class="ap-intention-details">
           <span class="ap-tag">{{ taskTypeLabel(agentStore.intentionInfo.task_type) }}</span>
+          <span class="ap-tag" v-if="routeLabelText" :title="routeTitle" data-testid="route-strategy-badge">
+            {{ routeLabelText }}
+          </span>
           <span class="ap-tag" v-if="agentStore.intentionInfo.allow_planning_phase">含规划阶段</span>
           <span class="ap-tag" v-if="agentStore.intentionInfo.reasoning_budget">思考预算 {{ agentStore.intentionInfo.reasoning_budget }} tokens</span>
         </div>

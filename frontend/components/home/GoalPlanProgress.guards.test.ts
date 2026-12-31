@@ -67,6 +67,23 @@ describe('GoalPlanProgress 挂载边界', () => {
     expect(panel).toContain("editCriteria.value.split('\\n')")
   })
 
+  it('批准前可编辑步骤（T6）：入口门控 awaitingApproval，保存经 confirm 走 store 动作', () => {
+    expect(panel).toContain('data-testid="goal-plan-edit-steps"')
+    expect(panel).toContain('v-if="gp.awaitingApproval && !editingSteps"')
+    expect(panel).toContain('onBeginEditSteps')
+    expect(panel).toContain('data-testid="goal-plan-steps-editor"')
+    expect(panel).toContain('gp.savePlanSteps(')
+    expect(panel).toContain('onSaveSteps')
+    // 编辑态之外仍消费服务端步骤投影；编辑草稿可增删/上下移动
+    expect(panel).toContain('v-for="s in gp.snapshot.steps"')
+    expect(panel).toContain('v-for="(d, i) in stepDrafts"')
+    expect(panel).toContain('moveStep(i, -1)')
+    expect(panel).toContain('removeStep(i)')
+    expect(panel).toContain('addStep')
+    // 红线不松动：不向用户暴露模型侧工具名
+    expect(panel).not.toMatch(/plan_propose|goal_propose/)
+  })
+
   it('进度条与步骤列表消费 store 投影，不自行计算业务状态', () => {
     expect(panel).toContain('gp.snapshot.progress.completed')
     expect(panel).toContain('v-for="s in gp.snapshot.steps"')

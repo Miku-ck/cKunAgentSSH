@@ -158,7 +158,7 @@ export type {
   StepInfo,
 } from '@/utils/goal-plan-core'
 
-import type { GoalPlanSnapshot } from '@/utils/goal-plan-core'
+import type { GoalPlanSnapshot, PlanInfo, StepInfo } from '@/utils/goal-plan-core'
 
 /** goal/plan 结构化 API —— 对接 backend/routes/goal_plan.py */
 export const goalPlanApi = {
@@ -192,9 +192,25 @@ export const goalPlanApi = {
   adjudicateGoal: (goalId: string, payload: { adjudication: string; achieved: boolean }) =>
     request(`/goal-plan/goal/${goalId}/adjudicate`, { method: 'POST', body: JSON.stringify(payload) }),
 
+  /** 暂停自动推进（置 paused=1；不改目标裁决与计划步骤） */
+  pauseContinuation: (goalId: string) =>
+    request<{ paused: boolean; goal_id: string }>(
+      `/goal-plan/goal/${goalId}/continuation/pause`, { method: 'POST' }),
+
+  /** 恢复自动推进（清暂停并重置尝试计数；重规划窗口配额宽限由后端处理） */
+  resumeContinuation: (goalId: string) =>
+    request<{ resumed: boolean; goal_id: string }>(
+      `/goal-plan/goal/${goalId}/continuation/resume`, { method: 'POST' }),
+
   /** 批准计划（awaiting_approval → approved；只能批准一次） */
   approvePlan: (planId: string) =>
     request(`/goal-plan/plan/${planId}/approve`, { method: 'POST' }),
+
+  /** 批准前编辑计划步骤（整表替换；仅 awaiting_approval 可编辑，批准后 409） */
+  savePlanSteps: (planId: string, steps: Array<{ title: string; detail?: string }>) =>
+    request<{ plan: PlanInfo | null; steps: StepInfo[] }>(
+      `/goal-plan/plan/${planId}/steps`,
+      { method: 'POST', body: JSON.stringify({ steps }) }),
 
   /** 重置计划（旧 plan 归档为 superseded，返回已完成步骤与证据供重新规划参考） */
   replanPlan: (planId: string) =>

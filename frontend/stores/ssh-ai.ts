@@ -23,6 +23,7 @@ import { api, type ChatAttachment } from '@/api/client'
 import { useChatPersistence } from '@/composables/useChatPersistence'
 import { useModelsStore } from './models'
 import { finalizeAgentMessage, type AgentMessage } from '@/utils/finalize-agent-message'
+import { mapBackendRows, mergeBackendMessages, type BackendMessageRow } from '@/utils/background-echo'
 import { resolveRunModes, type ApprovalKey } from '@/utils/run-modes'
 import type { IntentKind } from '@/utils/intent-core'
 import type { ModeConversation, ModeMessage } from '@/types/chat'
@@ -130,12 +131,7 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     return list[0]?.id
   }
 
-  // P2 修复：store 初始化时合并后端会话列表。
-  // 历史原仅靠 localStorage 恢复，换设备/清本地后丢失；后端保存了已同步的完整列表。
-  // fire-and-forget：store 工厂在 pinia setup 内执行，不阻塞面板渲染。
-  // 启动可靠性：gate 在 appStore.readyPromise 上 —— 后端通过健康检查才发这次 GET，
-  // 消除首屏 port=0 的抢跑 warn。闸门仅在真正就绪（含崩溃重启后）时 resolve；后端
-  // 始终不起则它永不 open，这次 GET 自然不发 —— 本地列表即权威（同原失败语义）。
+  // 初始化合并后端会话列表（fire-and-forget；闸门在 readyPromise，后端始终不起则本地列表即权威）。
   void useAppStore().readyPromise
     .then(() => persistence.syncBackendConversations())
     .catch(() => { /* 防御位：readyPromise 设认不 reject，留作意外失败的兜底 */ })
@@ -164,14 +160,9 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
 
   // ── 附到下一条消息的技能 ──
 
-  /** 附到下一条消息的技能。只给"覆写整份"这一个动作：chip 的 ×、发送后清空若各配
-   *  一个 add/remove，去重逻辑就会被抄成三份。技能本身在后端有真消费者
-   *  （按 id 装进技能目录），不是前端装饰。 */
+  /** 附到下一条消息的技能（只提供覆写整份：chip × 与发送后清空共用，避免三份去重逻辑）。 */
   const selectedSkillIds = ref<string[]>([])
-  /** 「意图先行」三 chip（plan/spec/goal）本轮意图：发送时按 intent-core 拼
-   *  用户口吻意图句进消息（纯 prompt 注入，不下发执行参数 —— 模型不提就
-   *  无事发生，提了照样待批）。消费一次即清（与技能/附件同语义）：意图
-   *  属于那一轮，不跨轮悬挂。 */
+  /** 「意图先行」三 chip（prompt 注入）本轮意图；消费一次即清，不跨轮悬挂。 */
   const intentPending = ref<Record<IntentKind, boolean>>({
     plan: false, spec: false, goal: false,
   })
@@ -186,8 +177,7 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     selectedSkillIds.value = ids
   }
 
-  /** 技能的两个动作，去重/移除的算法只在这里有一份：首页技能菜单点一下是
-   *  "加上或摘掉"，组合留在调用方，算法在这。 */
+  /** 技能加/摘算法只此一份，组合留给调用方。 */
   function addSelectedSkill(id: string) {
     if (!selectedSkillIds.value.includes(id)) selectedSkillIds.value = [...selectedSkillIds.value, id]
   }
@@ -197,9 +187,7 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
   }
 
   // ── 附到下一条消息的专家 ──
-  /** 与 selectedSkillIds 同层：属于「下一次发送带什么」，不是单轮 run 执行态。
-   *  空串 = 不指定专家（后端走原装配链）。刻意不在发送后清空 —— 专家与目标
-   *  chip、审批档一样是常驻选择；但每条消息都可改，所以逐条消息生效。 */
+  /** 空串 = 不指定专家；与技能/插件不同，专家是常驻选择（发送后不清空），逐条消息可改。 */
   const selectedExpertId = ref<string>('')
 
   function setSelectedExpert(id: string) {
@@ -207,10 +195,7 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
   }
 
   // ── 附到下一条消息的插件收紧 ──
-  /** 默认 []（用户 2026-11-16：不预选，与技能同语义 —— 勾了才随消息带上）；
-   *  null 保留为「继承全部已授权插件」的 API 兼容态（headless/定时任务走这条，
-   *  UI 不再产生 null）。常驻选择：发送后不清空，逐条消息可改。
-   *  授权本身仍在设置同意流 —— 这里只是逐 run 收紧，不是第二授权入口。 */
+  /** 默认 []（不预选）；null 仅保留给 headless/定时任务的「继承全部已授权插件」兼容态。 */
   const selectedPluginIds = ref<string[] | null>([])
 
   function setSelectedPluginIds(ids: string[] | null) {
@@ -221,15 +206,11 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
    *  uploadFiles 早已存在，/chat/upload 也是后端真读真返的那条。 */
   const pendingAttachments = ref<ChatAttachment[]>([])
 
-  /** 图片附件的本地缩略图（objectURL，按 file_id 键控）。上传/粘贴都经过
-   *  uploadFiles，File 对象就在手上 —— createObjectURL 生成预览比向后端
-   *  再取一遍便宜且无鉴权问题。revoke 收口在 setPendingAttachments 一处。 */
+  /** 图片附件缩略图（objectURL；revoke 收口在 setPendingAttachments）。 */
   const attachmentPreviews = ref<Record<string, string>>({})
 
   function setPendingAttachments(list: ChatAttachment[]) {
-    // 被摘掉的附件缩略图必须同步 revoke：部分移除只 revoke 缺的那几个，
-    // 全清（发送成功 / 换会话）一次 revoke 干净。收口在这一个函数，
-    // removePendingAttachment / _clearStagedInput 走它就都免费获得。
+    // 被摘掉的附件缩略图同步 revoke（收口在此，removePendingAttachment/_clearStagedInput 免费获得）。
     const keep = new Set(list.map(f => f.file_id))
     const orphans = Object.keys(attachmentPreviews.value).filter(id => !keep.has(id))
     if (orphans.length) {
@@ -243,19 +224,15 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     pendingAttachments.value = list
   }
 
-  /** 摘掉一个附件。与技能同一理由：移除的算法（按 file_id 过滤）只该有一份，
-   *  首页 chip 的 × 与上传失败回滚各写一遍就会漂。 */
+  /** 摘掉一个附件（按 file_id 过滤只此一份，chip × 与上传失败回滚共用）。 */
   function removePendingAttachment(fileId: string) {
     setPendingAttachments(pendingAttachments.value.filter(f => f.file_id !== fileId))
   }
 
-  /** 上传中锁只有这一把。首页挂的是 pendingAttachments，上传若能并发，后完成的那个
-   *  会拿陈旧副本覆盖，把前一个刚挂上的文件抹掉。 */
+  /** 上传中锁只此一把：并发上传会用陈旧副本覆盖刚挂上的文件。 */
   const uploadingAttachments = ref(false)
 
-  /** 远端文件选择器当前浏览的目录。放 store 而不是组件 ref：＋菜单是 v-if 挂载，
-   *  关一次菜单组件就销毁 —— 状态放组件里的话重开永远从 '/' 开始，用户浏览到
-   *  一半的目录整个丢掉（这正是"点返回跳回标准页面"观感的另一半成因）。 */
+  /** 远端文件选择器浏览目录（放 store：＋菜单 v-if 挂载，组件内 ref 重开会丢目录）。 */
   const remotePickerCwd = ref('/')
 
   /** 上传并追加到待发送附件；返回挂上的个数。单文件失败由 uploadFiles 内部逐个
@@ -294,10 +271,8 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     return att
   }
 
-  /** 换会话（切/建/删后落到另一条）时必须清掉的暂存输入。
-   *  这份状态是 store 级的，留着就等于把上一会话挑的技能与文件发进当前会话。
-   *  附件更硬一层：/chat/upload 按 backendConvId 归档（见 uploadFiles 的注释），
-   *  A 会话上传的文件挂在 B 会话头上既落不进 B 的目录，也不会随 B 的删除被清理。 */
+  /** 换会话（切/建/删）时必须清掉的暂存输入：store 级状态留着会把上一会话的技能与文件发进当前会话。
+   *  附件尤其如此：/chat/upload 按 backendConvId 归档，A 会话的文件挂到 B 上既落不进 B 的目录也不会随 B 删除清理。 */
   function _clearStagedInput() {
     selectedSkillIds.value = []
     setPendingAttachments([])
@@ -312,12 +287,15 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     return conv
   }
 
+  /** 后端转录 → 前端消息（agent_trace snake_case 归一为 agentTrace；历史回填与后台回显共用）。 */
+  async function loadBackendMessages(cid: string, limit = 100): Promise<ModeMessage[]> {
+    return mapBackendRows(await api.getMessages(cid, limit) as unknown as BackendMessageRow[])
+  }
+
   /**
    * 从后端转录回填本地会话（切到空会话 / 修复被吞掉的回复共用）。
-   *
-   * `requireReply`：只有后端真的带回助手回复才覆盖 —— 「run 跑到一半就断了」的
-   * 会话本地也只有用户消息，用后端那份（同样没回复、还可能更短）覆盖，等于把
-   * 本地仅存的现场抹掉。
+   * `requireReply`：只有后端真的带回助手回复才覆盖 —— 「run 跑到一半就断了」的会话
+   * 用更短的后端转录覆盖，等于把本地仅存的现场抹掉。
    */
   async function hydrateFromBackend(
     conv: ModeConversation,
@@ -325,16 +303,9 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
   ): Promise<boolean> {
     if (!conv.backendConvId) return false
     try {
-      // Message[] → ModeMessage[]：后端行是 snake_case 的 agent_trace，UI 读的是
-      // camelCase 的 agentTrace —— 原实现直接断言，重载后的历史消息既没有执行过程
-      // 卡片也没有轨迹回放入口（数据在库里，只是没接到渲染层）
-      const rows = (await api.getMessages(conv.backendConvId)) as unknown as Array<
-        ModeMessage & { agent_trace?: ModeMessage['agentTrace'] }
-      >
+      const rows = await loadBackendMessages(conv.backendConvId)
       if (opts.requireReply && !rows.some((r) => r.role === 'assistant')) return false
-      conv.messages = rows.map(({ agent_trace, ...rest }) =>
-        agent_trace ? { ...rest, agentTrace: agent_trace } : rest,
-      )
+      conv.messages = rows
       persistence.save()
       notifyConversationsChanged()
       return true
@@ -344,15 +315,31 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     }
   }
 
+  /** 后台持续引擎回显：拉取会话最新消息与本地对齐；无变化不写回也不持久化。 */
+  async function syncBackgroundMessages(cid: string): Promise<boolean> {
+    const conv = persistence.conversations.value.find((c) => c.id === persistence.currentConvId.value)
+    if (!conv || conv.backendConvId !== cid) return false
+    try {
+      const current = conv.messages
+      const merged = mergeBackendMessages(current, await loadBackendMessages(cid, 30))
+      if (merged === current) return false
+      conv.messages = merged
+      persistence.save()
+      notifyConversationsChanged()
+      return true
+    } catch (e) {
+      logWarn('ssh', '后台消息同步失败（保留本地消息）:', e)
+      return false
+    }
+  }
+
   async function switchConversation(id: string) {
     persistence.switchConversation(id)
     // 上一轮 run 的通知（含黄色告警）属于被切走的那条会话，不能跟到新会话上
     agentStore.clearRunNotice()
     _clearStagedInput()
-    // P2 修复：启动合并进来的后端会话本地无消息缓存（messages:[]），
-    // 切到时按需从后端拉取一次并固化到本地，避免"选中了却是空对话"。
-    // 同一入口也接「回复被吞」的旧账：本地有消息却一条助手回复都没有时回填，
-    // 但要求后端确实带回回复（S9-18 之前固化不换 id，回复全被当占位丢了）。
+    // P2 修复：后端合并进来的会话本地无消息缓存，切到时按需拉取固化，避免"选中却是空对话"。
+    // 同一入口也接「回复被吞」旧账：本地有消息却无助手回复时回填，但要求后端确实带回回复（S9-18 固化不换 id）。
     const conv = persistence.currentConversation.value
     if (!conv) return
     if (conv.messages.length === 0) await hydrateFromBackend(conv, { requireReply: false })
@@ -823,11 +810,8 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     if (!conv) return false
 
     try {
-      // S9-05：这一支刚用本地派生的 30 字摘要建了会话，紧接着就把**同一个串**当
-      // 标题写进后端 ⇒ 后端那行「生下来就带着非默认标题」，而 post_processor 起
-      // 标题的门槛是 title ∈ _DEFAULT_TITLES，LLM 与规则兜底两条路就此永久早退
-      // （对照：「+」新建走的是 'New Chat'，所以那条路径的标题生成能跑）。
-      // 本地列表继续显示摘要（即时反馈），后端那行送占位标题、把命名交给生成器。
+      // S9-05：这一支刚用本地派生的 30 字摘要建了会话，不能再把同一个串当标题写进后端 ——
+      // post_processor 对 title ∈ _DEFAULT_TITLES 才生成标题，否则永久早退。本地留摘要，后端送 'New Chat'。
       await persistence.ensureBackendConversation(conv, implicitCreate ? 'New Chat' : undefined)
     } catch {
       toast.error('创建会话失败')
@@ -961,6 +945,7 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     switchConversation,
     deleteConversation,
     beginNewTask,
+    syncBackgroundMessages,
     // ── 首页可见性与未读 ──
     homeVisible,
     setHomeVisible,

@@ -30,6 +30,13 @@ export const useGoalPlanStore = defineStore('goal-plan', () => {
   const planActionable = computed(() =>
     snapshot.value.plan != null
     && ACTIVE_PLAN_STATUSES.includes(snapshot.value.plan.status))
+  const replanProposal = computed(() => snapshot.value.replan_proposal ?? null)
+  /** 仅当最新自动提案对应的待批计划正是当前计划时露出 diff 横幅（批准后自动消失） */
+  const activeReplanProposal = computed(() => {
+    const p = replanProposal.value
+    if (!p || !awaitingApproval.value) return null
+    return snapshot.value.plan?.plan_id === p.new_plan_id ? p : null
+  })
 
   function clear(): void {
     loadSeq += 1
@@ -111,8 +118,23 @@ export const useGoalPlanStore = defineStore('goal-plan', () => {
       goalPlanApi.createGoal({ ...payload, conversation_id: conversationId.value }))
   }
 
+  /** 用户显式暂停后台自动推进（计划与目标状态保持不变）。 */
+  function pauseContinuation(goalId: string): Promise<void> {
+    return _runAction('暂停自动推进', () => goalPlanApi.pauseContinuation(goalId))
+  }
+
+  /** 用户恢复后台自动推进（清暂停、重置尝试计数与无进展计数）。 */
+  function resumeContinuation(goalId: string): Promise<void> {
+    return _runAction('恢复自动推进', () => goalPlanApi.resumeContinuation(goalId))
+  }
+
   function approvePlan(planId: string): Promise<void> {
     return _runAction('批准计划', () => goalPlanApi.approvePlan(planId))
+  }
+
+  /** 批准前编辑步骤：整表替换（顺序即新 ordinal），保存后重新拉快照。 */
+  function savePlanSteps(planId: string, steps: Array<{ title: string; detail?: string }>): Promise<void> {
+    return _runAction('保存计划步骤', () => goalPlanApi.savePlanSteps(planId, steps))
   }
 
   function replanPlan(planId: string): Promise<void> {
@@ -150,12 +172,17 @@ export const useGoalPlanStore = defineStore('goal-plan', () => {
     hasContent,
     awaitingApproval,
     planActionable,
+    replanProposal,
+    activeReplanProposal,
     clear,
     attach,
     loadSnapshot,
     handleProgressEvent,
     createGoal,
+    pauseContinuation,
+    resumeContinuation,
     approvePlan,
+    savePlanSteps,
     replanPlan,
     abandonPlan,
     adjudicateGoal,

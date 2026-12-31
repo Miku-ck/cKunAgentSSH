@@ -88,11 +88,47 @@ export interface GoalPlanProgress {
   skipped: number
 }
 
+export interface ReplanProposalDiff {
+  added: string[]
+  removed: string[]
+  modified: Array<{ old: string; new: string }>
+  old_hosts?: string[]
+  new_hosts?: string[]
+  host_scope_expanded?: boolean
+  unexpected_hosts?: string[]
+}
+
+export interface ReplanProposal {
+  id: string
+  goal_id: string
+  conversation_id: string
+  old_plan_id: string
+  new_plan_id: string
+  reason: string
+  replan_seq: number
+  created_at: string
+  diff: ReplanProposalDiff
+}
+
 export interface GoalPlanSnapshot {
   goal: GoalInfo | null
   plan: PlanInfo | null
   steps: StepInfo[]
   progress: GoalPlanProgress
+  /** 最近一次自动重规划提案（GET /goal-plan/state 附带；无则缺省或为 null） */
+  replan_proposal?: ReplanProposal | null
+  /** 自动推进调度态（GET /goal-plan/state 只读附带；无调度行时为 null） */
+  continuation?: GoalContinuationInfo | null
+}
+
+/** 与后端 goal_continuations 表同源（paused/stop_reason/attempts/...）。 */
+export interface GoalContinuationInfo {
+  paused: boolean
+  stop_reason: string
+  attempts: number
+  no_progress: number
+  next_run_at: number
+  last_attempt_at: number
 }
 
 /** SSE `goal_plan_progress` 事件 payload。mode=snapshot 是「重新拉 REST 全量」
@@ -175,6 +211,9 @@ export function applyDelta(
     plan: delta.plan !== undefined ? delta.plan : snapshot.plan,
     steps: snapshot.steps,
     progress: delta.progress !== undefined ? delta.progress : snapshot.progress,
+    // 保留已拉到的提案 diff / 调度态；入参原本没带该键时不新增键，保持旧调用方形状不变
+    ...(snapshot.replan_proposal !== undefined ? { replan_proposal: snapshot.replan_proposal } : {}),
+    ...(snapshot.continuation !== undefined ? { continuation: snapshot.continuation } : {}),
   }
   if (delta.step) {
     const incoming = delta.step

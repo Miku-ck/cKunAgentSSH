@@ -17,6 +17,9 @@ vi.mock('@/api/client', () => ({
     state: vi.fn(),
     createGoal: vi.fn(async () => ({})),
     approvePlan: vi.fn(async () => ({})),
+    savePlanSteps: vi.fn(async (planId: string) => ({ plan: { plan_id: planId }, steps: [] })),
+    pauseContinuation: vi.fn(async (goalId: string) => ({ paused: true, goal_id: goalId })),
+    resumeContinuation: vi.fn(async (goalId: string) => ({ resumed: true, goal_id: goalId })),
     replanPlan: vi.fn(async () => ({ superseded_plan_id: 'p1', archived_steps: [] })),
     abandonPlan: vi.fn(async () => ({ abandoned: true, plan_id: 'p1' })),
     adjudicateGoal: vi.fn(async () => ({})),
@@ -180,6 +183,36 @@ describe('goal-plan 用户侧动作', () => {
     await store.approvePlan('p1')
     expect(goalPlanApi.approvePlan).toHaveBeenCalledWith('p1')
     expect(store.awaitingApproval).toBe(false)
+  })
+
+  it('批准前编辑步骤：整表保存转发 REST 并刷新快照；失败不清空快照', async () => {
+    vi.mocked(goalPlanApi.state).mockResolvedValue({
+      goal: goalFixture(), plan: planFixture(), steps: [], progress: emptyProgress(),
+    })
+    const store = useGoalPlanStore()
+    await store.attach('c1')
+    await store.savePlanSteps('p1', [{ title: '检查磁盘', detail: 'df -h' }, { title: '修复' }])
+    expect(goalPlanApi.savePlanSteps).toHaveBeenCalledWith('p1', [
+      { title: '检查磁盘', detail: 'df -h' }, { title: '修复' },
+    ])
+    expect(goalPlanApi.state).toHaveBeenCalledTimes(2)
+
+    vi.mocked(goalPlanApi.savePlanSteps).mockRejectedValueOnce(new Error('已不在待批准状态'))
+    await store.savePlanSteps('p1', [{ title: '迟到编辑' }])
+    expect(store.hasContent).toBe(true)
+  })
+
+  it('暂停/恢复自动推进转发 REST 并刷新快照', async () => {
+    vi.mocked(goalPlanApi.state).mockResolvedValue({
+      goal: goalFixture(), plan: planFixture('active'), steps: [], progress: emptyProgress(),
+    })
+    const store = useGoalPlanStore()
+    await store.attach('c1')
+    await store.pauseContinuation('g1')
+    expect(goalPlanApi.pauseContinuation).toHaveBeenCalledWith('g1')
+    await store.resumeContinuation('g1')
+    expect(goalPlanApi.resumeContinuation).toHaveBeenCalledWith('g1')
+    expect(goalPlanApi.state).toHaveBeenCalledTimes(3)
   })
 
   it('动作失败给 toast 且不清空快照', async () => {
