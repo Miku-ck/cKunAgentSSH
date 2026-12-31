@@ -219,6 +219,39 @@ def record_grant(
     return get_grant(goal_id) or {"goal_id": goal_id, "granted_at": granted, "bonus": inc}
 
 
+def get_by_new_plan(new_plan_id: str) -> dict[str, Any] | None:
+    """按新计划 id 反查自动提案（编辑/批准后重算 diff 用）。"""
+    if not new_plan_id:
+        return None
+    ensure_tables()
+    conn = _get_conn()
+    try:
+        row = conn.execute(
+            "SELECT * FROM goal_replan_proposals WHERE new_plan_id = ?"
+            " ORDER BY rowid DESC LIMIT 1", (new_plan_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    return _row_to_dict(row) if row else None
+
+
+def update_diff(proposal_id: str, diff: dict[str, Any]) -> bool:
+    """覆盖提案审计行的 diff（仅 diff_json，不改提案状态与配额计数）。"""
+    if not proposal_id:
+        return False
+    ensure_tables()
+    conn = _get_conn()
+    try:
+        cur = conn.execute(
+            "UPDATE goal_replan_proposals SET diff_json = ? WHERE id = ?",
+            (json.dumps(diff, ensure_ascii=False), proposal_id),
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
 def latest_for_conversation(conversation_id: str) -> dict[str, Any] | None:
     """取会话最近一次自动提案（供 GET /goal-plan/state 附带，前端据此渲染 diff 横幅）。"""
     if not conversation_id:

@@ -197,6 +197,9 @@ async def approve_plan(plan_id: str):
         raise HTTPException(
             status_code=409, detail="计划不存在或不处于等待批准状态（只能批准一次）")
     logger.info("[goal_plan] 用户批准计划 plan=%s", plan_id)
+    # 批准前可能经 /steps 编辑过步骤：以最终批准版本为准确认提案 diff（无提案时为空操作）
+    from agent.replan_service import refresh_proposal_diff_for_plan
+    await asyncio.to_thread(refresh_proposal_diff_for_plan, plan_id)
     await asyncio.to_thread(_activate_approved_goal_plan, plan)
     _wake_engine()
     return plan
@@ -216,6 +219,9 @@ async def replace_plan_steps(plan_id: str, req: PlanStepsRequest):
         status_code = 409 if ("待批准" in reason or "开始执行" in reason) else 400
         raise HTTPException(status_code=status_code, detail=reason)
     plan = await asyncio.to_thread(goal_plan_store.get_plan, plan_id)
+    # 若该待批计划来自自动修订提案，立即按编辑结果重算 diff 供横幅展示与审计留痕
+    from agent.replan_service import refresh_proposal_diff_for_plan
+    await asyncio.to_thread(refresh_proposal_diff_for_plan, plan_id)
     logger.info("[goal_plan] 用户编辑计划步骤 plan=%s steps=%d", plan_id, len(steps))
     return {"plan": plan, "steps": steps}
 

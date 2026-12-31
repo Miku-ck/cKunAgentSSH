@@ -58,6 +58,7 @@ async def test_rest_gate_mutations_notify_engine(monkeypatch):
     import agent.replan_service as replan_service
     monkeypatch.setattr(replan_service, "grant_user_resume_quota",
                         lambda gid: grants.append(gid) or {"goal_id": gid})
+    monkeypatch.setattr(replan_service, "refresh_proposal_diff_for_plan", lambda pid: None)
     await goal_plan_routes.approve_plan("p1")
     await goal_plan_routes.resume_goal_continuation("g1")
     assert grants == ["g1"]  # 用户手动恢复路由触发额度宽限；approve_plan 不消耗宽限

@@ -229,6 +229,31 @@ def grant_user_resume_quota(
     return goal_replan_store.record_grant(goal_id, bonus_increment=inc, reset_window=True)
 
 
+def refresh_proposal_diff_for_plan(plan_id: str) -> dict[str, Any] | None:
+    """计划步骤被用户编辑或批准时重算提案 diff 并写回审计行；无对应提案返回 None。
+
+    基线恒为被取代的旧计划步骤，新版本取当前计划实际步骤（含用户编辑结果）。
+    编辑后主机范围越界只告警不阻断（编辑权在用户），仍如实写入 host_scope_expanded。
+    """
+    if not plan_id:
+        return None
+    try:
+        proposal = goal_replan_store.get_by_new_plan(plan_id)
+        if proposal is None:
+            return None
+        old_steps = goal_plan_store.get_steps(str(proposal.get("old_plan_id") or ""))
+        new_steps = goal_plan_store.get_steps(plan_id)
+        diff = diff_plans(old_steps, new_steps)
+        if diff["host_scope_expanded"]:
+            logger.warning("[replan] 用户编辑后的计划主机范围超出原计划 %s proposal=%s",
+                           diff["unexpected_hosts"], proposal.get("id"))
+        goal_replan_store.update_diff(str(proposal["id"]), diff)
+        return diff
+    except Exception as e:  # 重算是展示/审计增强，失败不得阻断编辑保存或批准
+        logger.warning("[replan] 重算提案 diff 失败 plan=%s: %s", plan_id, e)
+        return None
+
+
 def latest_proposal_for_frontend(conversation_id: str) -> dict[str, Any] | None:
     try:
         return goal_replan_store.latest_for_conversation(conversation_id)
