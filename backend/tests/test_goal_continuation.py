@@ -298,7 +298,8 @@ async def test_engine_pauses_on_permission_block(goal_db, monkeypatch):
     from agent import goal_continuation_engine as engine_mod
     goal, _, cid = _goal()
     async def fake_run(task, **kwargs):
-        return SimpleNamespace(content="", state="human_help", error="需要授权", permission_requested=True)
+        # 权限拦截时 content/error 都可能为空：仍需落一条说明，避免后台回显只有开始消息
+        return SimpleNamespace(content="", state="human_help", error="", permission_requested=True)
     async def global_slot():
         return True
     async def run_slot(cid, rid):
@@ -314,6 +315,7 @@ async def test_engine_pauses_on_permission_block(goal_db, monkeypatch):
     state = goal_continuation.get(goal["goal_id"])
     assert state["paused"] == 1 and state["stop_reason"] == "permission"
     assert goal_plan_store.get_goal_by_conversation(cid)["status"] == "active"
+    assert "人工审批" in db.get_messages(cid)[-1]["content"]
 
 
 @pytest.mark.asyncio

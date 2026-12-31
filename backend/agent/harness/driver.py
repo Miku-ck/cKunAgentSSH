@@ -141,7 +141,9 @@ class Driver(CompletionGuardMixin):
                 strategy.sync_route(ctx)
                 if strategy.phase and isinstance(payload.get("route"), dict): payload["route"]["phase"] = strategy.phase
                 logger.info("意图识别 (run_id=%s): %s", ctx.run_id, payload)
-                await telemetry.emit(TraceEvent(kind="intention", source="driver", run_id=ctx.run_id, iteration=0, payload=payload))
+                _intent_ev = TraceEvent(kind="intention", source="driver", run_id=ctx.run_id, iteration=0, payload=payload)
+                await telemetry.emit(_intent_ev)
+                yield _intent_ev
 
                 # 根据意图动态调整可用工具列表（如 CONVERSATION 禁用工具）
                 tools_schema = self._filter_tools_by_intention(tools_schema, intention)
@@ -248,7 +250,9 @@ class Driver(CompletionGuardMixin):
                         strategy.sync_route(ctx)
                         if strategy.phase and isinstance(payload.get("route"), dict): payload["route"]["phase"] = strategy.phase
                         logger.info("意图重分类 (run=%s, iter=%d): %s → %s", ctx.run_id, iteration, old_level, intention.level.value)
-                        await telemetry.emit(TraceEvent(kind="intention", source="driver_reclassify", run_id=ctx.run_id, iteration=iteration, payload=payload))
+                        _rec_ev = TraceEvent(kind="intention", source="driver_reclassify", run_id=ctx.run_id, iteration=iteration, payload=payload)
+                        await telemetry.emit(_rec_ev)
+                        yield _rec_ev
                 except Exception as e:
                     logger.warning("意图重分类失败（保持原意图）: %s", e)
             # 运行期策略升级（连败/迭代超支）：非重分类轮同样生效，切换后立刻改拓扑与权限档

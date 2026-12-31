@@ -224,8 +224,11 @@ class GoalContinuationEngine:
             )
             budget_stopped = bool(getattr(result, "budget_exceeded", False))
             reply_text = result.content or result.error or (
-                "本次自动推进触及单次 token 预算上限，已暂停后续自动执行；可手动恢复后继续。"
-                if budget_stopped else ""
+                "本次自动推进因需要人工审批/授权已暂停，请在界面处理后再恢复自动推进。"
+                if result.permission_requested else (
+                    "本次自动推进触及单次 token 预算上限，已暂停后续自动执行；可手动恢复后继续。"
+                    if budget_stopped else ""
+                )
             )
             if reply_text:
                 await asyncio.to_thread(
