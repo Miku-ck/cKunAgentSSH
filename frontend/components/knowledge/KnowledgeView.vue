@@ -33,7 +33,7 @@
         <p v-if="booting" class="kb-empty-title">正在加载知识库…</p>
         <template v-else>
           <p class="kb-empty-title">还没有笔记</p>
-          <p class="kb-empty-hint">点左上角「＋」新建一篇，或导入文件 / 网页 / 历史会话。</p>
+          <p class="kb-empty-hint">点左上角「＋」新增一篇，或导入文件 / 网页 / 历史会话。</p>
         </template>
       </div>
 
@@ -105,7 +105,7 @@ function nextTitle(prefix: string): string {
 
 async function onCreate(kind: NewKind): Promise<void> {
   if (kind === 'folder') {
-    await org.createFolder(nextTitle('新建文件夹'))
+    await org.createFolder(nextTitle('新增文件夹'))
     return
   }
   if (kind === 'import') {

@@ -110,6 +110,7 @@ export const INVOKE_CHANNELS = {
   gitreposDetail: 'gitrepos:detail',
   gitreposGraphLog: 'gitrepos:graphLog',
   gitreposSyncProbe: 'gitrepos:syncProbe',
+  // 服务与主进程 handler 已接通，但渲染层暂无调用方（预留给后续「同步全部仓库」入口 / 自动化）
   gitreposSyncCatchup: 'gitrepos:syncCatchup',
   gitreposSyncMerge: 'gitrepos:syncMerge',
   gatewayList: 'gateway:list',
@@ -181,5 +182,5 @@ export const EVENT_CHANNELS = {
 
 export type InvokeKey = keyof typeof INVOKE_CHANNELS
 export type EventKey = keyof typeof EVENT_CHANNELS
-/** 166 个 electronAPI 成员 = 147 invoke + 18 监听 + 1 个 webUtils 直通 */
+/** 168 个 electronAPI 成员 = 149 invoke + 18 监听 + 1 个 webUtils 直通 */
 export type ApiKey = InvokeKey | EventKey | 'getPathForFile'

@@ -60,11 +60,14 @@ export function useHomeCommand() {
     }
     // 审批档、技能都取自 store：＋ 菜单点亮的东西必须真的随这次下达出去，
     // 否则它只是首页的装饰。
-    // 「意图先行」chips：本轮意图声明，按 intent-core 唯一事实源把用户口吻的
-    // 意图句拼进消息文本 —— 纯 prompt 注入，不下发执行参数；模型不提就无事
-    // 发生，提了照样待批。badge 渲染层从同一份措辞推导（intent-core.test 钉同源）。
-    const activeIntents = (['goal', 'plan', 'spec'] as IntentKind[])
+    // 「意图先行」chips：Goal/Spec 仍是 prompt 注入（intent-core 拼句子）；
+    // Plan 改走结构化参数 planIntent（确认门）与 planDraftSteps（手写步骤直接执行），
+    // 不再拼进消息正文，也不触发后台推进。
+    const activeIntents = (['goal', 'spec'] as IntentKind[])
       .filter(k => sshAi.intentPending[k])
+    const planDraftSteps = sshAi.planDraftText
+      .split('\n').map(line => line.trim()).filter(Boolean).slice(0, 30)
+    const planIntent = sshAi.intentPending.plan
     if (!await sshAi.sendMessage(text + buildIntentSuffix(activeIntents), {
       approval: sshAi.approvalMode,
       skillIds: [...sshAi.selectedSkillIds],
@@ -72,6 +75,8 @@ export function useHomeCommand() {
       // 常驻选择，发送后不清空（与专家同语义）
       pluginIds: sshAi.selectedPluginIds != null ? [...sshAi.selectedPluginIds] : undefined,
       attachments: [...sshAi.pendingAttachments],
+      planIntent,
+      planDraftSteps: planIntent ? planDraftSteps : [],
     })) return false
     // 技能与附件是"这一条消息带什么"，不是常驻档：发完即清，否则下一条静默复用
     // 同一份技能目录 / 再把整份文件重注入一遍。发送被拒时草稿原样留着。
@@ -79,6 +84,7 @@ export function useHomeCommand() {
     sshAi.setPendingAttachments([])
     // 意图同属"这一条消息带什么"：消费一次即清（发送被拒时留给用户改主意）
     sshAi.clearIntentPending()
+    sshAi.planDraftText = ''
     draft.value = ''
     return true
   }

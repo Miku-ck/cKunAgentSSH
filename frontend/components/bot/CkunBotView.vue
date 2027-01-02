@@ -749,7 +749,7 @@ h1, h2, h3, p { margin: 0; } h1 { font-size: var(--page-title-size); letter-spac
 .conv-peer-avatar { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; }
 .sidebar-empty, .sidebar-error { margin: var(--spacing-4) 0 0; padding: 0 var(--spacing-12); color: var(--text-tertiary); font-family: var(--font-spec); font-size: 1rem; line-height: var(--line-height-relaxed); text-align: center; }
 .sidebar-error { color: var(--danger-text); }
-.icon-button { flex: 0 0 auto; border: 0; background: transparent; color: var(--text-tertiary); cursor: pointer; padding: 5px var(--spacing-8); font-family: var(--font-spec); font-size: 1.3077rem; opacity: 0; transition: opacity var(--transition-fast), color var(--transition-fast); } .conversation:hover .icon-button, .conversation:focus-within .icon-button { opacity: 1; } .icon-button:hover { color: var(--danger-text); }
+.icon-button { flex: 0 0 auto; border: 0; background: transparent; color: var(--text-tertiary); cursor: pointer; padding: 5px var(--spacing-8); font-family: var(--font-spec); font-size: 1.2308rem; opacity: 0; transition: opacity var(--transition-fast), color var(--transition-fast); } .conversation:hover .icon-button, .conversation:focus-within .icon-button { opacity: 1; } .icon-button:hover { color: var(--danger-text); }
 @media (hover: none) { .icon-button { opacity: 1; } }
 .chat-main { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .chat-main > * { position: relative; }

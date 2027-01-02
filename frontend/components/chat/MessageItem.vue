@@ -37,6 +37,8 @@
       </span>
     </div>
 
+    <DocumentArtifacts v-if="documentArtifacts.length" :artifacts="documentArtifacts" />
+
     <div v-if="content || hasTraceAction" class="message-actions">
       <button v-if="content" class="action-btn" @click="copyContent(content)">复制</button>
       <!-- 记录面只此一处：跳到运维轨迹，按 run_id 定位这一轮的完整记录 -->
@@ -58,7 +60,9 @@
 import { computed } from 'vue'
 import ThinkingBlock from './ThinkingBlock.vue'
 import MessageContentRenderer from './MessageContentRenderer.vue'
+import DocumentArtifacts from './DocumentArtifacts.vue'
 import { useToastStore } from '@/stores/toast'
+import { collectDocumentArtifacts, stripDocumentDownloadPaths } from '@/utils/document-artifacts'
 import type { BaseMessage } from '@/types/chat'
 import { INTENT_SENTENCES, extractIntents } from '@/utils/intent-core'
 
@@ -74,12 +78,23 @@ const props = defineProps<{
 
 const emit = defineEmits<{ 'open-trace': [runId: string] }>()
 
-const content = computed(() => props.message.streamingContent || props.message.content || '')
+const rawContent = computed(() => props.message.streamingContent || props.message.content || '')
+// 模型历史回复可能带内部下载路径：展示层隐藏，下载入口由消息下的交付物卡片承担
+const content = computed(() => stripDocumentDownloadPaths(rawContent.value))
+const documentArtifacts = computed(() =>
+  props.message.role === 'assistant'
+    ? collectDocumentArtifacts(props.message.agentTrace, rawContent.value)
+    : [])
 const reasoning = computed(() => props.message.streamingReasoning || props.message.reasoning || '')
 const duration = computed(() => props.message.duration)
-/** 用户消息携带的意图标记：从文本尾部推导（发送时拼接与推导同源 intent-core）。 */
-const intentBadges = computed(() =>
-  props.message.role === 'user' ? extractIntents(content.value) : [])
+/** 用户消息携带的意图标记：Goal/Spec 从文本推导；Plan 读结构化标记并兼容历史句子。 */
+const intentBadges = computed(() => {
+  const tags = props.message.role === 'user' ? extractIntents(content.value) : []
+  if ((props.message.planIntent || props.message.agentTrace?.plan_intent) && !tags.includes('plan')) {
+    tags.push('plan')
+  }
+  return tags
+})
 // 非流式时不传 defaultOpen，让 ThinkingBlock 回退到 settings.chat.thinkingKeepExpanded（默认折叠）
 const thinkingDefaultOpen = computed(() => {
   if (props.isStreaming && props.isLast) return true

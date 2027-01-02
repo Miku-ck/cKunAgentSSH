@@ -31,7 +31,7 @@ venv.bak/
 
 # Electron
 out/
-dist-electron/
+# dist-electron/ 由下方 dist-*/ 覆盖（dist-* 已含 dist-electron）
 
 # IDE
 .vscode/
@@ -64,6 +64,8 @@ yarn-error.log*
 # Environment
 .env
 .env.*
+# 示例配置要入库（脱敏占位），别被上面的 .env.* 静默吞掉
+!.env.example
 
 # Temporary files
 tmp/
@@ -104,8 +106,6 @@ pytest-cache-files-*/
 # scripts/prepare-runtime.ps1 优先用 backend/requirements.lock 完全钉版，缺失时才回退
 # 到区间版 requirements.txt；这里忽略的只是本地产物，不改变脚本选清单的口径。
 backend/requirements*.lock
-backend/tests/_tmp/
-backend/_tmp/
 .brooks-lint-history.json
 
 # 内嵌 Python 运行时内容（体积大，本地准备，勿提交）

@@ -3,7 +3,7 @@
 - 三表存在、乐观锁生效（并发修订仅一者成功）；
 - 同会话至多一个活动 plan（条件唯一索引 + 应用层双保险）；
 - approve 只对 awaiting_approval 生效一次，approved_by 恒 'user'；
-- step 跃迁走 FSM fail-closed：非法转移、缺 evidence 全部被拒。
+- step 跃迁走 FSM fail-closed：非法转移与缺受阻原因被拒。
 """
 from pathlib import Path
 
@@ -96,13 +96,13 @@ def test_single_active_plan_per_conversation(gp_db):
     # 活动名额占用中：第二个 plan 被拒
     assert gp.create_plan_with_steps("conv-4", goal["goal_id"], steps) is None
 
-    # 重规划：先 supersede 旧的，再建新的（version 递增）
+    # 重规划：先废弃旧的，再建新的（version 递增，旧状态归一为 abandoned）
     assert gp.supersede_plan(plan["plan_id"]) is True
     plan2 = gp.create_plan_with_steps(
         "conv-4", goal["goal_id"], steps, supersedes_plan_id=plan["plan_id"])
     assert plan2 is not None and plan2["version"] == 2
     assert plan2["supersedes_plan_id"] == plan["plan_id"]
-    assert gp.get_plan(plan["plan_id"])["status"] == "superseded"
+    assert gp.get_plan(plan["plan_id"])["status"] == "abandoned"
 
 
 def test_approve_gate_single_shot_and_user_only(gp_db):
@@ -114,11 +114,11 @@ def test_approve_gate_single_shot_and_user_only(gp_db):
 
     approved = gp.approve_plan(plan["plan_id"])
     assert approved is not None
-    assert approved["status"] == "approved"
+    assert approved["status"] == "active"
     assert approved["approved_by"] == "user"
     assert approved["approved_at"]
 
-    # 只能批准一次：approved → approve 返回 None
+    # 只能批准一次：active → approve 返回 None
     assert gp.approve_plan(plan["plan_id"]) is None
 
 
@@ -133,20 +133,15 @@ def test_step_transition_fail_closed(gp_db):
     assert [s["ordinal"] for s in steps] == [1, 2]
     first = steps[0]
 
-    # 非法转移：pending → completed 被拒（矩阵先于 evidence 校验）
-    _, reason = gp.update_step_status(first["step_id"], "completed", evidence="x")
-    assert "不允许" in reason
-
-    # 合法链：先批准，再 pending → in_progress（plan approved → active）
-    assert gp.approve_plan(plan["plan_id"]) is not None
-    _, reason = gp.update_step_status(
-        first["step_id"], "in_progress", run_id="run-1", iteration=1)
+    # in_progress → blocked 缺受阻原因被拒；pending → blocked 非法转移被拒
+    _, reason = gp.update_step_status(first["step_id"], "in_progress")
     assert not reason
-    assert gp.get_plan(plan["plan_id"])["status"] == "active"
+    _, reason = gp.update_step_status(first["step_id"], "blocked")
+    assert "blocked_reason" in reason or "原因" in reason
 
-    # completed 缺 evidence 被拒
-    _, reason = gp.update_step_status(first["step_id"], "completed")
-    assert "evidence" in reason
+    # 确认后 plan 已为 active；in_progress → completed 合法落库
+    assert gp.approve_plan(plan["plan_id"])["status"] == "active"
+    assert gp.get_plan(plan["plan_id"])["status"] == "active"
 
     _, reason = gp.update_step_status(
         first["step_id"], "completed", evidence="回显输出")

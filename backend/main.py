@@ -50,6 +50,7 @@ from routes.terminal import router as terminal_router
 from routes.audit import router as audit_router
 from routes.schedules import router as schedules_router
 from routes.goal_plan import router as goal_plan_router
+from routes.documents import router as documents_router
 from routes.rollbacks import router as rollbacks_router
 from routes.runbooks import router as runbooks_router
 from routes.knowledge import router as knowledge_router
@@ -284,15 +285,19 @@ _ROUND1_STEPS = (
 class _Background:
     """就绪后常驻的协作组件句柄：start/stop 共用同一份，避免两处各记一遍。"""
 
-    __slots__ = ("proactive", "restore_task", "schedule_engine", "goal_continuation", "tick", "kb_worker")
+    __slots__ = (
+        "proactive", "restore_task", "schedule_engine",
+        "tick", "kb_worker", "doc_cleanup_task",
+    )
 
-    def __init__(self, tick, schedule_engine, proactive, goal_continuation, restore_task, kb_worker):
+    def __init__(self, tick, schedule_engine, proactive,
+                 restore_task, kb_worker, doc_cleanup_task):
         self.tick = tick
         self.schedule_engine = schedule_engine
         self.proactive = proactive
-        self.goal_continuation = goal_continuation
         self.restore_task = restore_task
         self.kb_worker = kb_worker
+        self.doc_cleanup_task = doc_cleanup_task
 
 
 def _start_background_tasks() -> _Background:
@@ -314,10 +319,6 @@ def _start_background_tasks() -> _Background:
     proactive = get_scheduler()
     proactive.ensure_started()
 
-    from agent.goal_continuation_engine import get_goal_continuation_engine
-    goal_continuation = get_goal_continuation_engine()
-    goal_continuation.ensure_started()
-
     # Bridge WS relay（阶段 1）：Electron 主进程反向连接 /ws/bridge 的命令通道。
     # 创建即注册到模块全局（bridge_ws_endpoint 经 get_bridge_relay() 获取）。
     set_bridge_relay(BridgeRelay())
@@ -337,7 +338,14 @@ def _start_background_tasks() -> _Background:
     from knowledge.graph_extract import JOB_EXTRACT, run_extract_job
     register_job_handler(JOB_EXTRACT, run_extract_job)
 
-    return _Background(tick, schedule_engine, proactive, goal_continuation, restore_task, kb_worker)
+    # 文档产物生命周期清理：启动后延迟首跑 + 周期执行（过期/数量/容量配额）
+    from agent.document_cleanup import document_cleanup_loop
+    doc_cleanup_task = asyncio.create_task(document_cleanup_loop())
+
+    return _Background(
+        tick, schedule_engine, proactive,
+        restore_task, kb_worker, doc_cleanup_task,
+    )
 
 
 async def _stop_background_tasks(bg: _Background) -> None:
@@ -347,6 +355,10 @@ async def _stop_background_tasks(bg: _Background) -> None:
         bg.restore_task.cancel()
         with suppress(asyncio.CancelledError):
             await bg.restore_task
+    if not bg.doc_cleanup_task.done():
+        bg.doc_cleanup_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await bg.doc_cleanup_task
 
     from bot.channel_runtime import get_channel_runtime
     await get_channel_runtime().stop_all()
@@ -354,7 +366,7 @@ async def _stop_background_tasks(bg: _Background) -> None:
     # 五个循环互不依赖：并发停止；单个失败不拖住其余（失败即泄漏，不许静默）
     for result in await asyncio.gather(
         bg.tick.stop(), bg.schedule_engine.stop(), bg.proactive.stop(),
-        bg.goal_continuation.stop(), bg.kb_worker.stop(),
+        bg.kb_worker.stop(),
         return_exceptions=True,
     ):
         if isinstance(result, Exception):
@@ -577,6 +589,7 @@ app.include_router(terminal_router, prefix="/api")
 app.include_router(audit_router, prefix="/api")
 app.include_router(schedules_router, prefix="/api")
 app.include_router(goal_plan_router, prefix="/api")
+app.include_router(documents_router, prefix="/api")
 app.include_router(rollbacks_router, prefix="/api")
 app.include_router(runbooks_router, prefix="/api")
 app.include_router(knowledge_router, prefix="/api")

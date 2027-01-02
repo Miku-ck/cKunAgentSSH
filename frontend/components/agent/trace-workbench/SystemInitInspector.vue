@@ -225,7 +225,7 @@ async function copyRaw() {
 .sys-meta { margin-top: var(--spacing-6); display: flex; flex-wrap: wrap; gap: var(--spacing-10); font-size: 0.8462rem; color: var(--text-secondary); align-items: center; }
 .sys-id { color: var(--text-tertiary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sys-btn {
-  border: 1px solid var(--divider-primary); background: var(--bg-elevated); color: var(--text-primary);
+  border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary);
   padding: 3px var(--spacing-10); border-radius: var(--radius-sm); font-size: 0.8462rem; cursor: pointer; font-family: var(--font-sans); flex-shrink: 0;
 }
 .sys-btn:hover { background: var(--bg-hover); }
@@ -238,10 +238,10 @@ async function copyRaw() {
 .sys-body { flex: 1; overflow-y: auto; padding: var(--spacing-12) var(--spacing-16); min-height: 0; }
 .sys-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-8); margin-bottom: var(--spacing-8); }
 .sys-seg { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); overflow: hidden; }
-.sys-seg button { border: none; background: var(--bg-input); color: var(--text-secondary); font-size: 0.8077rem; padding: 3px var(--spacing-8); font-family: var(--font-sans); cursor: pointer; }
+.sys-seg button { border: none; background: var(--bg-input); color: var(--text-secondary); font-size: 0.8462rem; padding: 3px var(--spacing-8); font-family: var(--font-sans); cursor: pointer; }
 .sys-seg button.active { background: var(--bg-elevated); color: var(--accent-text); font-weight: 600; }
-.sys-char-count { margin-left: auto; font-size: 0.8077rem; color: var(--text-tertiary); font-family: var(--font-mono); }
-.sys-hint { font-size: 0.8077rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: var(--spacing-10); }
+.sys-char-count { margin-left: auto; font-size: 0.8462rem; color: var(--text-tertiary); font-family: var(--font-mono); }
+.sys-hint { font-size: 0.8462rem; color: var(--text-secondary); line-height: var(--line-height-normal); margin-bottom: var(--spacing-10); }
 .sys-hint-inline { margin-bottom: 0; flex: 1; min-width: 200px; }
 .sys-spacer { flex: 1; }
 
@@ -250,13 +250,13 @@ async function copyRaw() {
 .sys-sec-label { font-size: 0.8462rem; font-weight: 600; color: var(--text-primary); }
 .sys-dyn-badge { font-size: 0.7692rem; color: var(--status-info-text); background: var(--status-tag-bg); border-radius: var(--radius-xs); padding: 1px 5px; }
 .sys-sec-key { margin-left: auto; font-size: 0.7692rem; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; }
-.sys-sec-text { padding: var(--spacing-8) var(--spacing-10); font-size: 0.8846rem; line-height: 1.6; color: var(--text-primary); white-space: pre-wrap; word-break: break-word; user-select: text; }
+.sys-sec-text { padding: var(--spacing-8) var(--spacing-10); font-size: 0.9231rem; line-height: var(--line-height-relaxed); color: var(--text-primary); white-space: pre-wrap; word-break: break-word; user-select: text; }
 
 .sys-raw-bar { display: flex; margin-bottom: var(--spacing-6); }
-.sys-code-box { background: var(--trace-code-bg); color: var(--trace-code-fg); border-radius: var(--radius-lg); padding: var(--spacing-12); font-family: var(--font-mono); font-size: 0.8846rem; line-height: 1.6; white-space: pre-wrap; word-break: break-word; user-select: text; }
+.sys-code-box { background: var(--trace-code-bg); color: var(--trace-code-fg); border-radius: var(--radius-lg); padding: var(--spacing-12); font-family: var(--font-mono); font-size: 0.9231rem; line-height: var(--line-height-relaxed); white-space: pre-wrap; word-break: break-word; user-select: text; }
 
 .sys-loading { margin-bottom: var(--spacing-8); padding: var(--spacing-6) var(--spacing-10); border-radius: var(--radius-sm); background: var(--status-tag-bg); color: var(--status-info-text); font-size: 0.8462rem; }
-.sys-empty { padding: var(--spacing-20) var(--spacing-12); text-align: center; color: var(--text-secondary); font-size: 0.8846rem; line-height: 1.6; background: var(--bg-input); border-radius: var(--radius-md); }
+.sys-empty { padding: var(--spacing-20) var(--spacing-12); text-align: center; color: var(--text-secondary); font-size: 0.9231rem; line-height: var(--line-height-relaxed); background: var(--bg-input); border-radius: var(--radius-md); }
 .sys-tool-card { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); margin-bottom: var(--spacing-8); background: var(--bg-input); overflow: hidden; }
 .sys-tool-head { width: 100%; display: flex; align-items: center; gap: var(--spacing-8); border: none; background: none; padding: var(--spacing-8) var(--spacing-10); cursor: pointer; font-family: var(--font-sans); text-align: left; }
 .sys-tool-head:hover { background: var(--bg-hover); }
@@ -264,8 +264,8 @@ async function copyRaw() {
 .sys-tool-name { font-weight: 600; color: var(--text-primary); font-size: 0.9231rem; word-break: break-all; }
 .sys-tool-meta { margin-left: auto; font-size: 0.7692rem; color: var(--text-tertiary); white-space: nowrap; flex-shrink: 0; }
 .sys-tool-body { padding: 0 var(--spacing-10) var(--spacing-10); border-top: 1px solid var(--divider-primary); }
-.sys-tool-desc { font-size: 0.8846rem; color: var(--text-primary); line-height: 1.55; margin: var(--spacing-8) 0; white-space: pre-wrap; word-break: break-word; }
-.sys-param-table { width: 100%; border-collapse: collapse; font-size: 0.8077rem; margin-bottom: var(--spacing-8); }
+.sys-tool-desc { font-size: 0.9231rem; color: var(--text-primary); line-height: var(--line-height-relaxed); margin: var(--spacing-8) 0; white-space: pre-wrap; word-break: break-word; }
+.sys-param-table { width: 100%; border-collapse: collapse; font-size: 0.8462rem; margin-bottom: var(--spacing-8); }
 .sys-param-table th, .sys-param-table td { border-bottom: 1px solid var(--divider-primary); padding: var(--spacing-6); text-align: left; vertical-align: top; color: var(--text-primary); }
 .sys-param-table th { background: var(--bg-elevated); font-weight: 600; color: var(--text-secondary); }
 .sys-param-table th.col-name { width: 22%; }
@@ -275,7 +275,7 @@ async function copyRaw() {
 .desc-cell { color: var(--text-secondary); word-break: break-word; }
 .req-badge { font-size: 0.7692rem; background: var(--status-error-bg); color: var(--status-error-text); border-radius: var(--radius-xs); padding: 1px 5px; }
 .opt-badge { font-size: 0.7692rem; background: var(--bg-elevated); color: var(--text-tertiary); border-radius: var(--radius-xs); padding: 1px 5px; }
-.sys-none-hint { font-size: 0.8077rem; color: var(--text-tertiary); margin: var(--spacing-8) 0; }
+.sys-none-hint { font-size: 0.8462rem; color: var(--text-tertiary); margin: var(--spacing-8) 0; }
 .sys-raw-json { margin-top: var(--spacing-4); }
-.sys-raw-json > summary { cursor: pointer; font-size: 0.8077rem; color: var(--text-secondary); padding: var(--spacing-4) 0 var(--spacing-8); user-select: none; }
+.sys-raw-json > summary { cursor: pointer; font-size: 0.8462rem; color: var(--text-secondary); padding: var(--spacing-4) 0 var(--spacing-8); user-select: none; }
 </style>

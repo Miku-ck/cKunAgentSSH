@@ -2,6 +2,7 @@
 
 import { request, ensureApiToken, getBaseUrl, withApiToken } from './base'
 import type { StructureResponse } from '@/utils/task-structure-core'
+import type { AgentDocumentArtifact } from './sse'
 // ── Agent API ──
 
 /** /agent/safety/classify 单条结果 —— level 与后端 classify_command 同枚举 */
@@ -618,6 +619,87 @@ export const agentAdminApi = {
   /** 某次 run 的完整轨迹（DB 权威，含每调用耗时与成本） */
   getRunTrace: (runId: string) =>
     request<AgentRunTrace>(`/agent/runs/${encodeURIComponent(runId)}/trace`),
+}
+
+
+
+// ── 文档产物（列表 / 预览 / 删除 / 下载）──
+
+export interface DocumentPreview {
+  id: string
+  title: string
+  format: string
+  filename: string
+  size_bytes: number
+  version: number
+  content: string
+  truncated: boolean
+}
+
+/** 列出已生成文档产物（默认跨会话，按时间倒序） */
+export async function listDocuments(params: {
+  conversation_id?: string
+  limit?: number
+  offset?: number
+} = {}): Promise<{ items: AgentDocumentArtifact[] }> {
+  const search = new URLSearchParams()
+  if (params.conversation_id) search.set('conversation_id', params.conversation_id)
+  if (params.limit !== undefined) search.set('limit', String(params.limit))
+  if (params.offset !== undefined) search.set('offset', String(params.offset))
+  const qs = search.toString()
+  return request<{ items: AgentDocumentArtifact[] }>(`/documents${qs ? `?${qs}` : ''}`)
+}
+
+/** 获取文档文本预览（Office 为提取后的纯文本） */
+export async function previewDocument(docId: string, maxChars = 20000): Promise<DocumentPreview> {
+  const search = new URLSearchParams({ max_chars: String(maxChars) })
+  return request<DocumentPreview>(
+    `/documents/${encodeURIComponent(docId)}/preview?${search.toString()}`,
+  )
+}
+
+/** 删除文档产物（文件 + 索引软删除；消息卡片下载将提示已失效） */
+export async function deleteDocument(docId: string): Promise<{ id: string; deleted: boolean }> {
+  return request<{ id: string; deleted: boolean }>(
+    `/documents/${encodeURIComponent(docId)}`,
+    { method: 'DELETE' },
+  )
+}
+
+// ── 文档交付物下载 ──
+
+/** 从 Content-Disposition 解析下载文件名（优先 RFC 5987 filename*） */
+function parseDownloadFilename(header: string): string {
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(header || '')
+  if (star) {
+    try {
+      return decodeURIComponent(star[1])
+    } catch {
+      // 编码异常时回退到普通 filename 解析，避免下载流程中断
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(header || '')
+  return plain ? plain[1] : 'document'
+}
+
+/** 下载 document_generate 产出的文档交付物（带鉴权头，Electron/浏览器统一走 getBaseUrl） */
+export async function downloadDocument(docId: string): Promise<void> {
+  await ensureApiToken()
+  const res = await fetch(`${getBaseUrl()}/documents/${encodeURIComponent(docId)}/download`, {
+    headers: withApiToken({}),
+  })
+  if (res.status === 404) throw new Error('文档不存在或已失效')
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`.trim())
+  const blob = await res.blob()
+  const filename = parseDownloadFilename(res.headers.get('Content-Disposition') || '')
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
 }
 
 // ── Goal（实现目标）API 已移除 ──

@@ -175,6 +175,8 @@ class SSEAdapter:
             result["args"] = payload.get("args", {})
             if payload.get("tool_call_id"):
                 result["tool_call_id"] = payload.get("tool_call_id")
+            if payload.get("step_no"):
+                result["step_no"] = payload["step_no"]
         elif kind == "tool_call_result":
             result["tool"] = payload.get("tool", "")
             result["result"] = payload.get("result", "")
@@ -182,6 +184,8 @@ class SSEAdapter:
             result["duration_ms"] = payload.get("duration_ms", 0)
             if payload.get("tool_call_id"):
                 result["tool_call_id"] = payload.get("tool_call_id")
+            if payload.get("artifact"):
+                result["artifact"] = payload["artifact"]
         elif kind == "warning":
             result["message"] = payload.get("message", "")
         elif kind == "error":
@@ -264,6 +268,11 @@ class SSEAdapter:
                 "reasoning_budget": payload.get("reasoning_budget"),
                 "allow_planning_phase": payload.get("allow_planning_phase", False),
                 "confidence": payload.get("confidence", 0.0),
+                # 文档交付意图（与 task_type 正交）：前端据此展示交付物徽标
+                "document_intent": payload.get("document_intent", False),
+                "document_type": payload.get("document_type"),
+                "document_title_hint": payload.get("document_title_hint", ""),
+                "document_op": payload.get("document_op", ""),
                 # 执行策略路由（M0）：无路由时保持 None，老前端忽略该可选键
                 "route": payload.get("route"),
             }
@@ -338,9 +347,8 @@ class SSEAdapter:
             result["tool"] = payload.get("tool", "")
             result["block_reason"] = payload.get("reason", "")
         elif kind == "goal_plan_progress":
-            # goal/plan 结构化进度（reins.goal_plan）：键严格取生产者实写键
-            # （mode/goal/plan/step/progress；刻意无完整 steps —— `steps` 键已被
-            # 澄清向导占用，snapshot 由前端拉 REST 全量）。缺省键保持缺席。
+            # goal/plan 结构化进度（reins.goal_plan）：snapshot 携带全量 plan_steps
+            # （独立键名避开澄清向导的 steps），前端直接整体替换本地步骤表。
             result["mode"] = payload.get("mode", "")
             if payload.get("goal") is not None:
                 result["goal"] = payload["goal"]
@@ -348,6 +356,8 @@ class SSEAdapter:
                 result["plan"] = payload["plan"]
             if payload.get("step") is not None:
                 result["step"] = payload["step"]
+            if payload.get("plan_steps") is not None:
+                result["plan_steps"] = payload["plan_steps"]
             if payload.get("progress") is not None:
                 result["progress"] = payload["progress"]
         return result

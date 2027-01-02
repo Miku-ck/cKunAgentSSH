@@ -116,19 +116,43 @@ def build_tool_result_text(result, tool_name: str, ctx) -> str:
     """ToolResult → 给 LLM 的 tool 消息正文；同时维护连续参数错误计数。
 
     原逻辑内联在 driver 的串行/并行两段，改用单一入口避免两处分类口径漂移，
-    也让 driver 这个超限文件不再增行。
+    也让 driver 这个超限文件不再增行。P1 观测校验挂在同一入口（见
+    observation_check）：远端已执行的失败与参数错分流，并给出有界局部修正提示。
     """
+    from .observation_check import (
+        _active_args,
+        build_local_correction_hint,
+        build_remote_observation_feedback,
+        is_remote_execution_failure,
+        note_observation_success,
+        note_tool_call_pattern,
+    )
+
     if result.success:
         note_tool_outcome(ctx, None)
-        return result.output
-    error_type = ErrorClassifier.classify_tool_error(
-        result.error or "", tool_name, getattr(result, "error_kind", None))
-    note_tool_outcome(ctx, error_type)
-    text = build_error_feedback(result.error or "", tool_name, error_type)
+        note_observation_success(tool_name, ctx)
+        hint = note_tool_call_pattern(tool_name, _active_args(ctx), True, ctx)
+        return f"{result.output}\n{hint}" if hint else result.output
+    if is_remote_execution_failure(result):
+        # 远端命令已执行（退出码哨兵）不是参数格式错误：不计入参数错熔断，
+        # 反馈按退出码/stderr 说明真实失败原因，并走观测校验的修正预算
+        note_tool_outcome(ctx, None)
+        text = build_remote_observation_feedback(tool_name, result, ctx)
+    else:
+        error_type = ErrorClassifier.classify_tool_error(
+            result.error or "", tool_name, getattr(result, "error_kind", None))
+        note_tool_outcome(ctx, error_type)
+        text = build_error_feedback(result.error or "", tool_name, error_type)
+        hint = build_local_correction_hint(tool_name, error_type, ctx)
+        if hint:
+            text += f"\n{hint}"
     # 失败时带回的 output（远程 stderr / 已产生的部分输出）一并回传，
     # 否则 Agent 只看得到一行 error，只能原样重试
     if result.output:
         text += f"\n--- 失败时的部分输出（末尾 2000 字）---\n{result.output[-2000:]}"
+    pattern_hint = note_tool_call_pattern(tool_name, _active_args(ctx), False, ctx)
+    if pattern_hint:
+        text += f"\n{pattern_hint}"
     return text
 
 

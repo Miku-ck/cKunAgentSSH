@@ -19,6 +19,8 @@ const MAX_TIMEOUT_S = 120
 const MAX_COMMAND_CHARS = 20_000
 const MAX_STREAM_BYTES = 64 * 1024
 const MAX_CONCURRENT = 3
+/** 终止发出后仍未收到 close/error 的兜底收敛时长（防僵死进程永久占住并发槽） */
+const KILL_GRACE_MS = 2000
 
 interface ShellSpec {
   key: string
@@ -57,7 +59,9 @@ export function localShellSpecs(platform: NodeJS.Platform): ShellSpec[] {
     return [
       // 注意：cmd 必须配 windowsVerbatimArguments 原样传命令串，否则 Node 会把内嵌 " 转成字面 \"；
       // 不要带 /s：/s 的剥引号规则会让带引号的首段参数误判边界。PowerShell 则相反，用默认转义最稳。
-      { key: 'cmd', label: 'cmd.exe', bin: process.env.COMSPEC || 'cmd.exe', argsPrefix: ['/d', '/c'] },
+      // 固定解释器而非读 COMSPEC：进程环境变量可被篡改，一旦指向任意可执行文件，
+      // 固定参数模板 + windowsVerbatimArguments 就会变成任意程序启动面。
+      { key: 'cmd', label: 'cmd.exe', bin: 'cmd.exe', argsPrefix: ['/d', '/c'] },
       { key: 'powershell', label: 'powershell.exe', bin: 'powershell.exe', argsPrefix: ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command'] },
     ]
   }
@@ -106,8 +110,14 @@ function defaultKillTree(platform: NodeJS.Platform, child: ChildProcess): void {
   }
 }
 
+interface RunningEntry {
+  child: ChildProcess
+  forceFinish: () => void
+}
+
 export class LocalExecManager {
-  private running = new Map<string, ChildProcess>()
+  private running = new Map<string, RunningEntry>()
+  private killGraces = new Map<string, ReturnType<typeof setTimeout>>()
   private platform: NodeJS.Platform
   private spawnFn: SpawnLike
   private killTreeFn: KillTreeLike
@@ -116,6 +126,17 @@ export class LocalExecManager {
     this.platform = deps?.platform ?? process.platform
     this.spawnFn = deps?.spawnFn ?? spawn
     this.killTreeFn = deps?.killTreeFn ?? ((child) => defaultKillTree(this.platform, child))
+  }
+
+  /** 超时/主动 kill 后武装兜底定时器：进程树清理失败时仍强制 settle 并释放并发槽 */
+  private armKillGrace(key: string, forceFinish: () => void): void {
+    if (!this.running.has(key)) return
+    const prev = this.killGraces.get(key)
+    if (prev) clearTimeout(prev)
+    this.killGraces.set(key, setTimeout(() => {
+      this.killGraces.delete(key)
+      forceFinish()
+    }, KILL_GRACE_MS))
   }
 
   probe(): LocalProbeResult {
@@ -184,7 +205,7 @@ export class LocalExecManager {
       let settled = false
       let timedOut = false
       const regKey = execId && /^[0-9a-f]{32}$/.test(execId) ? execId : `anon-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-      this.running.set(regKey, child)
+      let timer: ReturnType<typeof setTimeout> | undefined
 
       const pushCapped = (target: Buffer[], chunk: Buffer | string, used: number): number => {
         if (used >= MAX_STREAM_BYTES) return used
@@ -200,15 +221,13 @@ export class LocalExecManager {
         return new TextDecoder(isWin && !winUtf8 ? 'gbk' : 'utf-8').decode(buf)
       }
 
-      const timer = setTimeout(() => {
-        timedOut = true
-        this.killTreeFn(child)
-      }, tSec * 1000)
-
       const finish = (code: number | null, spawnErr?: string) => {
         if (settled) return
         settled = true
-        clearTimeout(timer)
+        if (timer) clearTimeout(timer)
+        const grace = this.killGraces.get(regKey)
+        if (grace) clearTimeout(grace)
+        this.killGraces.delete(regKey)
         this.running.delete(regKey)
         const stderr = spawnErr || decode(errChunks).trim()
         const errorMsg = timedOut
@@ -222,6 +241,16 @@ export class LocalExecManager {
           timed_out: timedOut,
         })
       }
+      const forceFinish = () => finish(null)
+      this.running.set(regKey, { child, forceFinish })
+
+      timer = setTimeout(() => {
+        timedOut = true
+        // 先武装 2s 兜底再发起杀进程：即便 taskkill / SIGKILL 失败或子进程僵死，
+        // Promise 与 running 槽位也必然收敛，不会把 MAX_CONCURRENT 打满后永久拒绝新命令。
+        this.armKillGrace(regKey, forceFinish)
+        this.killTreeFn(child)
+      }, tSec * 1000)
 
       child.stdout?.on('data', (chunk: Buffer | string) => {
         outBytes = pushCapped(outChunks, chunk, outBytes)
@@ -235,16 +264,20 @@ export class LocalExecManager {
   }
 
   kill(execId: string): LocalKillResult {
-    const child = this.running.get(execId)
-    if (!child) return { found: false, signaled: false }
-    this.killTreeFn(child)
+    const entry = this.running.get(execId)
+    if (!entry) return { found: false, signaled: false }
+    this.armKillGrace(execId, entry.forceFinish)
+    this.killTreeFn(entry.child)
     return { found: true, signaled: true }
   }
 
   killAll(): void {
-    for (const child of this.running.values()) {
-      this.killTreeFn(child)
+    for (const entry of this.running.values()) {
+      this.killTreeFn(entry.child)
+      entry.forceFinish()
     }
+    for (const grace of this.killGraces.values()) clearTimeout(grace)
+    this.killGraces.clear()
     this.running.clear()
   }
 }

@@ -76,7 +76,7 @@ FILE_MUTATION_TOOLS: frozenset[str] = frozenset({"file_write", "file_edit"})
 #      高频重复调用，长窗口阈值放宽到 7。
 # ⚠️ 语义边界（勿混淆，两套口径合并必然漂移）：
 #   - plan_mode.PLAN_READ_ONLY_TOOLS 是「计划模式下允许的工具」，含
-#     todo_write/plan_write/spec_write/goal_write 这类【写工件】工具 ——
+#     plan_write/plan_step/goal_propose 这类【写工件】工具 ——
 #     它们 safe+reversible+idempotent 三判据全满足但有写副作用，绝不能进本集合；
 #   - DynamicBudgetRein 的读文件统计判据是「带 path 参数的读工具」（子集，
 #     见 flow._FILE_READ_TOOLS），与本集合的「无副作用」不是同一件事。
@@ -421,10 +421,16 @@ class AgentConfig:
     enable_progressive_gathering: bool = True
     # reclassify_interval: 每隔 N 轮迭代重新评估意图等级
     reclassify_interval: int = 5
-    # ── 事后复盘（方案 Phase 2）──
-    # 复盘是 run 结束后的额外 LLM 调用（15s 超时、失败静默降级），成本敏感：
-    # 默认关闭，由用户显式开启。生成走后台任务，不阻塞 run 终态。
-    postmortem_enabled: bool = False
+    # ── 轨迹反思（L2 LLM 反思）──
+    # run 结束后的额外 LLM 调用（有界超时、失败静默降级）。L1 规则评分始终可用；
+    # 本开关只控制 L2 LLM 深度反思（失败/触顶/人工差评/手动触发时运行）。
+    trace_reflection_enabled: bool = True
+    # ── 任务内即时反思（L2 轻量 LLM 自检）──
+    # 仅在中等/复杂任务的 PRE_ITERATION 触发，有界次数（默认 2 次/run）、
+    # 有界超时（默认 8s）、fail-open；输出仅作为 [即时反思] 提示注入下一轮。
+    in_run_reflection_enabled: bool = True
+    in_run_reflection_max_calls: int = 2
+    in_run_reflection_timeout_s: float = 8.0
 
     def __post_init__(self) -> None:
         """温度/核采样在唯一入口校界，而不是各调用点各夹一次。

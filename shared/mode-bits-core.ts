@@ -2,7 +2,7 @@
  * 权限位 ↔ rwx 字符串的互逆转换（S5-27）。
  *
  * 为什么放 shared：这两个函数原本分处两个进程 —— 主进程的 modeToString 把
- * SFTP attrs.mode 渲染成 'drwxr-xr-x' 交给渲染层，渲染层的 modeTextToBits 再把
+ * SFTP attrs.mode 渲染成 'drwxr-xr-x' 交给渲染层，渲染层再用 rwxStringToMode 把
  * 字符串反推回数字喂给 chmod 弹窗。两者必须严格互逆，否则用户在弹窗里点
  * 「应用」时高位权限（SUID/SGID/sticky）会被静默清零，界面看不出任何异常。
  *

@@ -29,6 +29,8 @@ export interface AgentSSEEvent {
   reasoning?: string
   tool?: string
   args?: Record<string, unknown>
+  /** tool_call_start 专用：当前计划步骤号（1 基；0 / 缺省 = 未归入计划步骤） */
+  step_no?: number
   result?: string
   success?: boolean
   /** tool_call_result 专用：后端实测的该次调用耗时。SSE 一直在发
@@ -74,6 +76,8 @@ export interface AgentSSEEvent {
   run_id?: string
   // H14: intention 事件携带的意图识别结果
   intention?: AgentIntentionInfo
+  /** tool_call_result 携带的交付物元数据（如 document_generate 生成的文档） */
+  artifact?: AgentDocumentArtifact
   // budget_extended 事件：动态预算扩展（telemetry.py budget_extended 分支）
   initial?: number
   extended_to?: number
@@ -119,12 +123,13 @@ export interface AgentSSEEvent {
   /** expert_suggestion 专用：建议切换的专家 slug 与展示名 */
   slug?: string
   name?: string
-  // goal_plan_progress 事件专用字段（reins.goal_plan）：mode=snapshot 是
-  // 「重新拉 REST 全量」的信号；mode=delta 携带单条 step 按 id 归并。
+  // goal_plan_progress 事件专用字段（reins.goal_plan）：mode=snapshot 携带
+  // plan_steps 时前端整体替换步骤列表（不带则回源拉 REST）；mode=delta 按 id 归并。
   mode?: string
   goal?: GoalInfo | null
   plan?: PlanInfo | null
   step?: StepInfo
+  plan_steps?: StepInfo[]
   progress?: GoalPlanProgress
   // done 事件专用：goal 验收闭环信息（键名 workflow_goal 是跨端契约）
   workflow_goal?: {
@@ -161,6 +166,23 @@ export interface AgentExecutionRoute {
   phase?: string
 }
 
+/** 文档交付物元数据（后端 agent/document_store.py public_artifact 输出；不含磁盘 path） */
+export interface AgentDocumentArtifact {
+  id: string
+  title: string
+  format: string
+  filename: string
+  size_bytes: number
+  /** 相对后端 API 根路径的下载地址（如 /api/documents/{id}/download） */
+  download_url: string
+  /** 生成时间（Unix 秒） */
+  created_at?: number
+  /** 版本号（P1：document_update 派生新版本，旧版本保留） */
+  version?: number
+  /** 派生自哪一份文档（仅更新产物有值） */
+  parent_id?: string
+}
+
 /** H14: 意图识别结果（后端 intention.py classify() 输出） */
 export interface AgentIntentionInfo {
   level: 'trivial' | 'simple' | 'moderate' | 'complex' | 'debug'
@@ -169,6 +191,12 @@ export interface AgentIntentionInfo {
   allow_planning_phase: boolean
   confidence: number
   route?: AgentExecutionRoute | null
+  /** 文档交付意图（与 task_type 正交） */
+  document_intent?: boolean
+  document_type?: string | null
+  document_title_hint?: string
+  /** 文档操作类型：generate（新建）| update（改已有产物）| read（读已有产物） */
+  document_op?: string
 }
 
 /**
@@ -205,11 +233,17 @@ export interface AgentTraceSnapshot {
     iteration?: number
     /** 后端实测耗时；内联过程按批次求和展示。旧记录没有该字段时组头只显示步号 */
     durationMs?: number
+    /** 文档交付物元数据（document_generate 生成，供历史消息渲染下载卡片） */
+    artifact?: AgentDocumentArtifact
+    /** 所属计划步骤号（后端 tool_call_start.step_no；未分步调用无此字段） */
+    stepNo?: number
   }>
   /** 思考过程文本（reasoning 累积） */
   reasoning: string
   /** 关联的 agent_run id（用于打开 TraceViewer） */
   lastRunId: string
+  /** 用户消息 agent_trace 上的 Plan 意图/计划执行标记（后端写入，历史 badge 用） */
+  plan_intent?: boolean
   /** 成本快照 */
   costInfo?: AgentCostSnapshot
   /** 失败时的错误信息 */
@@ -222,6 +256,8 @@ export interface StreamAgentOptions {
   modelId: string
   systemPrompt?: string
   sshSessionId?: string
+  /** 显式 false = 本次脱离上轮缓存的 SSH 会话（不影响显式传入的 sshSessionId） */
+  inheritSshSession?: boolean
   environment?: 'test' | 'prod'
   enableThinking?: boolean
   enableTools?: boolean
@@ -229,6 +265,10 @@ export interface StreamAgentOptions {
   enableDynamicBudget?: boolean
   /** E1：意图识别 + 思考预算控制，关闭 = 降级为无规划阶段 / 无引导语注入 */
   enableIntentionGuide?: boolean
+  /** 任务内即时反思（L2 轻量自检） */
+  inRunReflectionEnabled?: boolean
+  /** 轨迹反思（run 结束后 L1 规则 + L2 LLM 深度反思） */
+  traceReflectionEnabled?: boolean
   /** 成本熔断上限（USD）。不传 = 后端默认；显式 0 = 后端解释为「不设上限」 */
   maxCostUsd?: number
   /** token 熔断上限。不传 = 后端默认；显式 0 = 不设上限 */
@@ -268,6 +308,12 @@ export interface StreamAgentOptions {
   images?: { file_id: string; filename: string }[]
   /** 视频附件引用：模型无法直接观看，后端把存储路径与 ffprobe 提示注入任务。 */
   videos?: { file_id: string; filename: string }[]
+  /** Plan chip：先出计划经确认门（后端置只读档），确认后前台对话推进。 */
+  planIntent?: boolean
+  /** Plan chip 手写草稿步骤：后端直接建 active 计划本轮开跑（非空时优先于 planIntent）。 */
+  planDraftSteps?: string[]
+  /** 按已确认计划在当前对话继续执行：后端校验归属与 active 状态（否则 409）。 */
+  executePlanId?: string
   onEvent: (event: AgentSSEEvent) => void
   onError: (error: string) => void
   onDone: () => void
@@ -336,6 +382,9 @@ export function streamAgentRun(options: StreamAgentOptions): () => void {
           ...(options.expertId ? { expert_id: options.expertId } : {}),
           system_prompt: options.systemPrompt,
           ssh_session_id: options.sshSessionId,
+          ...(options.inheritSshSession === undefined
+            ? {}
+            : { inherit_ssh_session: options.inheritSshSession }),
           environment: options.environment || 'test',
           // 未表态时省略该字段（后端 None = 允许演化配置接管）；
           // 原实现 ?? false 会把「没设置」压成「显式关闭」，用户无法再关也无法让演化生效
@@ -346,6 +395,8 @@ export function streamAgentRun(options: StreamAgentOptions): () => void {
           max_iterations: options.maxIterations ?? 100,
           enable_dynamic_budget: options.enableDynamicBudget ?? true,
           enable_intention_guide: options.enableIntentionGuide ?? true,
+          in_run_reflection_enabled: options.inRunReflectionEnabled ?? true,
+          trace_reflection_enabled: options.traceReflectionEnabled ?? true,
           // 显式 0 也要发出去：`options.maxCostUsd ? …` 会把「关闭熔断」这个合法
           // 取值连同 0 一起抹掉，于是后端永远收不到禁用指令（仍按 $2 熔断）。
           ...(options.maxCostUsd !== undefined ? { max_cost_usd: options.maxCostUsd } : {}),
@@ -369,6 +420,9 @@ export function streamAgentRun(options: StreamAgentOptions): () => void {
           // 图片/视频附件：只在有时发字段（后端 None = 纯文本 run，零变化）
           ...(options.images?.length ? { images: options.images } : {}),
           ...(options.videos?.length ? { videos: options.videos } : {}),
+          ...(options.planIntent ? { plan_intent: true } : {}),
+          ...(options.planDraftSteps?.length ? { plan_draft_steps: options.planDraftSteps } : {}),
+          ...(options.executePlanId ? { execute_plan_id: options.executePlanId } : {}),
         }),
         signal: abortController.signal,
       })

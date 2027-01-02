@@ -167,7 +167,7 @@
         </button>
       </li>
 
-      <li v-if="!items.length && !org.folders.length" class="folder-empty">还没有笔记，点 ＋ 新建或导入</li>
+      <li v-if="!items.length && !org.folders.length" class="folder-empty">还没有笔记，点 ＋ 新增或导入</li>
 
     </ul>
 

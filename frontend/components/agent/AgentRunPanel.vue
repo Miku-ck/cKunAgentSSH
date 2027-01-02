@@ -21,6 +21,7 @@
  * 任务规划（意图等级/任务类型/思考预算/策略相位）同样属于内部运行记录：
  * 后端已把同一份 payload 落成轨迹 span（thought / intention.classify，含 route），
  * 用户对话页不再重复渲染这张「任务规划」卡（2026-12-31 按用户口径移除）。
+ * 文档交付物下载卡已移到助手消息下（MessageItem / DocumentArtifacts），本面板不再重复渲染。
  */
 import { computed } from 'vue'
 import { useAgentStore } from '@/stores/agent'
@@ -93,8 +94,6 @@ const latestHelp = computed(() =>
 /* ── 通用卡片骨架 / key-value 行 / 徽章 / 按钮：见 @/styles/approval-card.css ──
  * 那一份现在由 ApprovalCard 与本面板共同消费，抄回 scoped 就是两处漂移的开始。
  * 这里只留下面板自己的布局与覆盖规则。 */
-
-/* ── 规划/意图卡片样式随卡片一并移除（信息归轨迹页） ── */
 
 /* ── 警告 ── */
 .ap-warning {

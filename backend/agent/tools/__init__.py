@@ -30,6 +30,9 @@ class ToolResult:
     # 执行边界给出的错误分类（ErrorType.value）；未标注时分类器回退关键字判定
     error_kind: Optional[str] = None
     retryable: Optional[bool] = None
+    # 交付物元数据（如 document_generate 生成的文档 id/文件名/下载链接）；
+    # 非空时随 tool_call_result 透传到 SSE，供前端渲染交付物卡片。
+    artifact: Optional[dict] = None
 
 
 @dataclass
@@ -125,10 +128,9 @@ class ToolContext:
     # ssh_connect 等改变执行目标会话的工具写入 pending_session，由 POST_TOOL_CALL 的
     # SessionBindingRein 消费并原地更新 RunContext.ssh_session_id / environment。
     env_binding: Optional[dict] = None
-    # run 级近期非记账工具观测列表（Saddle 注入共享引用并追加，供 step_transition
-    # 校验 completed 是否有真实成功观测支撑）。None = 未注入（直连工具/老单测），
-    # step_transition 据此保持原行为跳过观测校验。
-    run_observations: Optional[list[dict]] = None
+    # 本轮 RunContext.metadata 共享引用（Saddle 注入）：plan_write / plan_step 读写
+    # 计划执行标记（_plan_touched_in_run / _plan_dirty 等）。None = 直连工具未注入。
+    metadata: Optional[dict] = None
 
 
 def _schema_type_ok(schema_type: str, value) -> bool:

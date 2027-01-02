@@ -25,6 +25,16 @@
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><path d="M11 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6"/><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>
       </button>
+      <button
+        ref="libraryBtn"
+        type="button"
+        class="corner-btn"
+        title="我的产物"
+        aria-label="我的产物"
+        @click="libraryOpen = true"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      </button>
     </div>
     <div class="home-main">
       <div ref="scrollRef" class="home-scroll">
@@ -77,12 +87,14 @@
         @switch="switchConversation"
         @delete="deleteConversation"
       />
+      <DocumentLibraryDialog v-if="libraryOpen" @close="closeLibrary" />
     </div>
     <div class="composer-wrap">
       <!-- 审批面钉在输入区上方：待决请求不属于消息流，不能跟着历史滚走 -->
       <ApprovalDock />
       <!-- goal/plan 进度面板（M2）：同样钉在输入区上方 —— 结构化状态不属于消息流 -->
       <GoalPlanProgress />
+      <PlanDraftBar />
       <HomeComposer
         @bulk="emit('bulk')"
       />
@@ -106,11 +118,12 @@ import type { BaseMessage } from '@/types/chat'
 const MessageItem = defineAsyncComponent(() => import('@/components/chat/MessageItem.vue'))
 import HomeComposer from '@/components/home/HomeComposer.vue'
 import HomeHistoryDialog from '@/components/home/HomeHistoryDialog.vue'
+const DocumentLibraryDialog = defineAsyncComponent(() => import('@/components/chat/DocumentLibraryDialog.vue'))
 import AgentRunPanel from '@/components/agent/AgentRunPanel.vue'
 import ApprovalDock from '@/components/agent/ApprovalDock.vue'
 import GoalPlanProgress from '@/components/home/GoalPlanProgress.vue'
+import PlanDraftBar from '@/components/home/PlanDraftBar.vue'
 import { useGoalPlanStore } from '@/stores/goal-plan'
-import { useBackgroundEcho } from '@/composables/useBackgroundEcho'
 
 const emit = defineEmits<{
   bulk: []
@@ -122,14 +135,14 @@ const agentStore = useAgentStore()
 const settingsStore = useSettingsStore()
 const toast = useToastStore()
 const goalPlan = useGoalPlanStore()
-// 后台持续引擎无 SSE 流：计划已批准且仍在推进时轮询回显后台消息（#1）
-useBackgroundEcho()
 
 const scrollRef = ref<HTMLElement | null>(null)
 
 // ── 历史弹窗与新增会话（左上角入口的状态自留地）──
 const historyOpen = ref(false)
 const historyBtn = ref<HTMLButtonElement | null>(null)
+const libraryOpen = ref(false)
+const libraryBtn = ref<HTMLButtonElement | null>(null)
 
 /** 关闭后把焦点还给触发按钮：Teleport 弹窗卸载时焦点会掉到 body，
  *  键盘用户再按 Tab 就得从头摸一遍。 */
@@ -146,6 +159,12 @@ function startNewTask() {
     return
   }
   historyOpen.value = false
+}
+
+/** 关闭「我的产物」后把焦点还给触发按钮（与历史弹窗同口径）。 */
+function closeLibrary() {
+  libraryOpen.value = false
+  void nextTick(() => libraryBtn.value?.focus())
 }
 
 const isEmpty = computed(() => sshAi.messages.length === 0)

@@ -12,7 +12,7 @@
  */
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { agentApi, streamAgentRun, type AgentSSEEvent, type AgentCostSnapshot, type AgentTraceSnapshot, type AgentIntentionInfo, type AgentClarificationStep } from '@/api/client'
+import { agentApi, streamAgentRun, type AgentSSEEvent, type AgentCostSnapshot, type AgentTraceSnapshot, type AgentIntentionInfo, type AgentClarificationStep, type AgentDocumentArtifact } from '@/api/client'
 import type { StreamAgentOptions } from '@/api/sse'
 import { logError, logWarn } from '@/utils/logger'
 import { StreamingThinkScrubber } from '@/utils/think-scrubber'
@@ -41,7 +41,7 @@ interface ToolCallEntry {
    *  否则运行视图会把"缺数据"显示成"瞬时完成"。后端一直在发（telemetry 的
    *  tool_call_result 分支），此前前端声明里就没有它，所以也就一直没读。 */
   durationMs?: number
-  deliveryToolId?: string
+  deliveryToolId?: string; artifact?: AgentDocumentArtifact; stepNo?: number
 }
 
 interface HumanHelpRequest {
@@ -228,9 +228,9 @@ export const useAgentStore = defineStore('agent', () => {
   const hasHumanHelpRequest = computed(() => humanHelpRequests.value.length > 0)
 
   // 「运行通知区有东西要显示」的唯一判定：逐项对齐 AgentRunPanel 实际渲染的区块
-  // （警告 / 人工介入 / 错误）。任务规划（意图/预算/策略相位）是内部运行记录，
-  // 已归运维轨迹页（intention.classify span），不参与本判定；权限审批与终端交付是
-  // 阻塞决策，归输入区上方常驻的 ApprovalDock，不靠消息流末尾面板给入口。
+  // （警告 / 人工介入 / 错误；文档交付物下载卡已移到助手消息下渲染）。任务规划（意图/预算/策略相位）是内部运行
+  // 记录，已归运维轨迹页（intention.classify span），不参与本判定；权限审批与终端交付
+  // 是阻塞决策，归输入区上方常驻的 ApprovalDock，不靠消息流末尾面板给入口。
   // 条件曾抄在侧栏宿主 v-if 里且漏了澄清向导，导致需要决策时面板未挂载、运行干等 TTL；
   // 故搬回数据侧，宿主（首页任务台）无条件挂载。
   const hasRunNotice = computed(() =>
@@ -329,7 +329,7 @@ export const useAgentStore = defineStore('agent', () => {
         // 把命令写进活着的 PTY/SSH 终端，而没有任何 run 在等它的结果。
         // 传 runId：流是被截断的（后端重启/代理 idle-timeout/断网），服务端未必走
         // 过终态清理，这一次释放有机会生效；失败只 warn，与 abort() 同一处理。
-        clarificationWizard.value = null
+        clarificationWizard.value = null; expertSuggestion.value = null
         agentDeliver.abortRun(lastRunId.value || undefined)
         // H14 修复：流结束后清除 abortFn，避免对已结束的流调用 abort 重置状态
         abortFn = null
@@ -359,7 +359,7 @@ export const useAgentStore = defineStore('agent', () => {
     // 同 done/error 分支：run 已终止，继续挂着向导会让用户答一张没人收的题——
     // 答完 POST 到已中止的 run_id 永远等不到 clarification_done，只能靠下次
     // runAgent 的 _reset 才抹掉。中止时一并关闭。
-    clarificationWizard.value = null
+    clarificationWizard.value = null; expertSuggestion.value = null
     // 可见终端执行模式：中止所有在途交付捕获，避免 dangling POST
     // 问题 1 兜底：传 run_id 释放该 run 未消费的 once 授权（用户中止可能绕过终态清理）
     agentDeliver.abortRun(lastRunId.value || undefined)
@@ -393,8 +393,9 @@ export const useAgentStore = defineStore('agent', () => {
         result: tc.result,
         success: tc.success,
         timestamp: tc.timestamp,
-        iteration: tc.iteration,
+        iteration: tc.iteration, stepNo: tc.stepNo,
         durationMs: tc.durationMs,
+        artifact: tc.artifact,
       })),
       reasoning: reasoning.value,
       lastRunId: lastRunId.value,
@@ -613,7 +614,7 @@ export const useAgentStore = defineStore('agent', () => {
             args: event.args || {},
             timestamp: Date.now(),
             iteration: event.iteration ?? iteration.value,
-            callId: event.tool_call_id,
+            callId: event.tool_call_id, stepNo: event.step_no || undefined,
           }
           toolCalls.value.push(entry)
           if (entry.callId) toolCallByCallId.set(entry.callId, entry)
@@ -646,7 +647,7 @@ export const useAgentStore = defineStore('agent', () => {
             tc.result = event.result ?? ''
             tc.success = event.success
             // 只在事件真带这个字段时写：`?? 0` 会把"后端没量"变成"量到 0 毫秒"
-            if (typeof event.duration_ms === 'number') tc.durationMs = event.duration_ms
+            if (typeof event.duration_ms === 'number') tc.durationMs = event.duration_ms; if (event.artifact) tc.artifact = event.artifact
             if (event.tool === 'schedule_op' && event.success && (tc.args?.action ?? 'create') !== 'list') {
               scheduleRev.value++
             }
@@ -847,7 +848,7 @@ export const useAgentStore = defineStore('agent', () => {
         permissionRequests.value = []
         // run 已终止：澄清向导继续挂着的话，用户答题只会 POST 到一个
         // 后端不再等待的 run_id（clarification_done 永不回来，卡片永不消失）
-        clarificationWizard.value = null
+        clarificationWizard.value = null; expertSuggestion.value = null
         // S1-02 同口径：run 已终态，pending_confirm 的徽章必须失去派发能力
         // （点确认会把命令写进活终端，而没有 run 在等结果）。不传 runId：终态
         // 事件说明服务端已随 ReflectionRein 清过该 run 的 once 授权，再 POST 一次
@@ -1007,7 +1008,7 @@ export const useAgentStore = defineStore('agent', () => {
         // （用户离席期间模型放弃重试、迭代数耗尽 → done，向导却还开着）。答完
         // POST 到已结束的 run_id 永远等不到 clarification_done，卡片只能靠下一次
         // runAgent 的 _reset 才被抹掉。
-        clarificationWizard.value = null
+        clarificationWizard.value = null; expertSuggestion.value = null
         // B11 修复：run 结束清理权限请求状态，防止面板里残留过期授权按钮
         permissionRequests.value = []
         // S1-02 同口径（不传 runId，理由见 error 分支）

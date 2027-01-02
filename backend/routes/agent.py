@@ -97,64 +97,56 @@ async def _run_reflection_and_evolution(
     cost_usd: float = 0.0,
     total_tokens: int = 0,
     state_history: Optional[list[dict]] = None,
+    model_cfg: Optional[dict] = None,
+    trace_reflection_enabled: bool = True,
 ) -> None:
+    """轨迹反思（L1 规则 + L2 LLM）+ 策略演化（异步任务，不阻塞 SSE 流）。
+
+    L1 规则评分始终执行并证据化；L2 在失败/触顶/人工差评/手动时触发，
+    失败 fail-open。反思结果落 agent_strategies，L2 经验沉淀为 postmortem 记忆，
+    随后加载近期反思驱动 EvolutionEngine 演化。
     """
-    事后反思 + 策略演化（异步任务，不阻塞 SSE 流）
+    try:
+        from agent.harness.contracts import AgentConfig as _ReflectConfig
+        from agent.trace_reflection import reflect_trace
 
-    1. 构建 RunTrace + 调用 MetaReflection.reflect()
-    2. 保存反思结果到 agent_strategies 表（含 cost_usd/iterations/total_tokens）
-    3. 加载近期反思 + 调用 EvolutionEngine.evolve()
-    4. 保存演化后的配置（如有调整）
-
-    H12: 新增 cost_usd / total_tokens / state_history 参数，
-    供 MetaReflection 多维反思（成本维度 + 状态转移异常检测）使用，
-    并持久化到 agent_strategies 表供 EvolutionEngine 多维演化读取。
-    """
-    # 审查 M-13：反思/演化全程是同步 DB 读写，整块放线程池执行，
-    # 避免后台任务在事件循环线程里阻塞其他请求
-    def _work() -> None:
-        # 按需导入执行栈（见文件头说明）；本函数跑在线程池里，导入只发生一次
-        from agent.evolution import EvolutionEngine
-        from agent.reflection import MetaReflection, RunTrace
-
-        reflection_mgr = MetaReflection()
-        evolution_mgr = EvolutionEngine()
-
-        # 构建 RunTrace（含成本/状态历史）
-        trace = RunTrace(
-            run_id=run_id,
-            task=task,
+        fallback = {
+            "task": task,
+            "final_state": final_state,
+            "iterations": iterations,
+            "tool_calls": tool_calls,
+            "final_content": final_content,
+            "cost_usd": cost_usd,
+            "total_tokens": total_tokens,
+            "state_history": state_history or [],
+        }
+        await reflect_trace(
+            run_id,
             mode=SSH_MODE,
-            final_state=final_state,
-            iterations=iterations,
-            tool_calls=tool_calls,
-            cost_usd=cost_usd,
-            total_tokens=total_tokens,
+            model_cfg=model_cfg,
+            config=_ReflectConfig(trace_reflection_enabled=trace_reflection_enabled),
+            fallback=fallback,
             state_history=state_history or [],
         )
-        result = reflection_mgr.reflect(trace)
-        reflection_mgr.save_reflection(
-            result, mode=SSH_MODE, task=task,
-            cost_usd=cost_usd, iterations=iterations, total_tokens=total_tokens,
-        )
-        logger.info(
-            "反思完成 (run_id=%s, score=%.2f, cost=$%.3f): %s",
-            run_id, result.score, cost_usd, result.summary,
-        )
 
-        # 加载近 10 条反思，触发演化 — 用未过滤的"最近"视图，不是高分注入视图
-        recent = reflection_mgr.load_reflections_for_evolution(SSH_MODE, limit=10)
-        if len(recent) >= 3:  # 至少 3 条反思才演化
-            evolved = evolution_mgr.evolve(mode=SSH_MODE, recent_reflections=recent)
-            if evolved.adjustments:
-                evolution_mgr.save_evolved_config(evolved, mode=SSH_MODE)
-                logger.info(
-                    "策略演化完成 (mode=%s, adjustments=%d): %s",
-                    SSH_MODE, len(evolved.adjustments), "; ".join(evolved.adjustments),
-                )
+        def _evolve() -> None:
+            from agent.evolution import EvolutionEngine
+            from agent.reflection import MetaReflection
 
-    try:
-        await asyncio.to_thread(_work)
+            reflection_mgr = MetaReflection()
+            evolution_mgr = EvolutionEngine()
+            # 加载近 10 条反思，触发演化 — 用未过滤的"最近"视图，不是高分注入视图
+            recent = reflection_mgr.load_reflections_for_evolution(SSH_MODE, limit=10)
+            if len(recent) >= 3:  # 至少 3 条反思才演化
+                evolved = evolution_mgr.evolve(mode=SSH_MODE, recent_reflections=recent)
+                if evolved.adjustments:
+                    evolution_mgr.save_evolved_config(evolved, mode=SSH_MODE)
+                    logger.info(
+                        "策略演化完成 (mode=%s, adjustments=%d): %s",
+                        SSH_MODE, len(evolved.adjustments), "; ".join(evolved.adjustments),
+                    )
+
+        await asyncio.to_thread(_evolve)
     except Exception as e:
         # 反思/演化是 Agent 自我迭代核心链路；失败会让策略静默降级、用户无感。
         # warning 会被中低频日志淹没，upgrade 到 error 才能让"策略停止进化"被看见。
@@ -401,6 +393,9 @@ class AgentRunRequest(BaseModel):
     model_id: str = ""
     system_prompt: Optional[str] = None
     ssh_session_id: Optional[str] = None
+    # 是否自动沿用本会话上轮 ssh_connect 建立且仍存活的桥接会话（默认沿用，与引入前等价）。
+    # 设 False 表示本次显式脱离缓存会话；显式传入 ssh_session_id 不受该开关影响。
+    inherit_ssh_session: bool = True
     # 目标环境标记（test/prod）— 驱动生产环境高风险命令的审计与审批强化
     environment: Literal["test", "prod"] = "test"
     # 可见终端模式：True 时 shell_exec 命令交付到可见终端（前端 PTY/SSH）而非 headless 执行
@@ -427,6 +422,10 @@ class AgentRunRequest(BaseModel):
     enable_intention_guide: bool = True
     # 动态步数预算开关（可由前端设置面板控制）
     enable_dynamic_budget: bool = True
+    # 任务内即时反思（L2 轻量自检，默认开启；关闭则仅保留确定性观测校验）
+    in_run_reflection_enabled: bool = True
+    # 轨迹反思（run 结束后 L1 规则 + L2 LLM 深度反思，默认开启）
+    trace_reflection_enabled: bool = True
     # C-review M10：成本/token 硬熔断（None=内置默认 $2/3M tokens；0=禁用；>0=自定义）
     max_cost_usd: Optional[float] = Field(None, ge=0, description="累计成本上限（USD），超出即终止 run")
     max_total_tokens: Optional[int] = Field(None, ge=0, description="累计 token 上限，超出即终止 run")
@@ -458,6 +457,10 @@ class AgentRunRequest(BaseModel):
     # 禁用/不存在/配置损坏一律报错，不静默回落成默认专家（否则用户以为
     # 在收紧，实际跑的是全权限默认档）。
     expert_id: Optional[str] = None
+    # 统一动态计划入口：Plan chip（先确认后执行）/ 手写草稿步骤（直接 active）/ 按已确认计划执行
+    plan_intent: bool = False
+    plan_draft_steps: Optional[list[str]] = Field(default=None, max_length=30)
+    execute_plan_id: str = Field(default="", max_length=64)
 
 
 # ── Routes ──
@@ -913,6 +916,33 @@ async def agent_run(req: AgentRunRequest, request: Request):
     async def _setup_evolved():
         return await asyncio.to_thread(_load_evolved_config, evolution_mgr)
 
+    plan_draft_clean = [
+        s.strip() for s in (req.plan_draft_steps or []) if isinstance(s, str) and s.strip()
+    ][:30]
+    execute_plan_id = (req.execute_plan_id or "").strip()
+
+    def _prepare_plan_entry():
+        from db import goal_plan_store
+        if execute_plan_id:
+            plan = goal_plan_store.get_plan(execute_plan_id)
+            if (not plan or plan.get("conversation_id") != req.conversation_id
+                    or plan.get("status") not in ("active", "approved")):
+                raise HTTPException(status_code=409, detail="目标计划不存在、不属于当前会话或不在执行状态")
+            return
+        if plan_draft_clean:
+            existing = goal_plan_store.get_active_plan(req.conversation_id)
+            if existing:
+                goal_plan_store.abandon_plan(existing["plan_id"])
+            goal = goal_plan_store.get_goal_by_conversation(req.conversation_id)
+            created = goal_plan_store.create_plan_with_steps(
+                req.conversation_id, (goal or {}).get("goal_id", ""),
+                [{"title": t[:120], "detail": ""} for t in plan_draft_clean],
+                supersedes_plan_id=str((existing or {}).get("plan_id") or ""),
+                status="active", approved_by="user",
+            )
+            if not created:
+                raise HTTPException(status_code=500, detail="手写计划草稿保存失败，请重试")
+
     _setup_results = await asyncio.gather(
         _setup_history(), _setup_skills(), _setup_intention(),
         _setup_mem_settings(), _setup_goal(), _setup_evolved(),
@@ -929,7 +959,11 @@ async def agent_run(req: AgentRunRequest, request: Request):
     mem_settings = _setup_results[3]
     memory_enabled = mem_settings["enabled"]
     goal_text = _setup_results[4]["injection"]
-    gp_force_plan = bool(_setup_results[4]["force_plan"])
+    plan_intent_flag = bool(req.plan_intent and not execute_plan_id and not plan_draft_clean)
+    plan_active_flag = bool(execute_plan_id or plan_draft_clean)
+    # 手写草稿 / execute_plan_id 本轮直接执行计划：即使被替换的旧计划仍 awaiting_approval，
+    # 也不能被旧 force_plan 把 permission_mode 误锁为只读 plan。
+    gp_force_plan = bool(_setup_results[4]["force_plan"]) and not plan_active_flag
     _evolved_cfg = _setup_results[5]
 
     # embedding 客户端（与 run 模型同源，LRU 缓存单例；失败仅无向量，不造伪向量）
@@ -956,12 +990,12 @@ async def agent_run(req: AgentRunRequest, request: Request):
     # 插件工具（MCP）与工具注册表先装配完，保证 [运行环境] 与插件安全提示
     # 说的「已加载插件工具」就是专家过滤、命名冲突整批拒绝之后真正注册的工具。
     from agent.run_assembly import (
-        build_plugin_tools, register_plugin_tools, register_capability_tools, capability_tool_allowed,
+        build_plugin_tools, register_plugin_tools, register_capability_tools,
+        capability_tool_allowed, resolve_run_ssh_session,
     )
     from agent.prompt_builder import build_system_prompt_sections
     from config import settings as _app_settings
     from agent.runtime_env import setup_profile_and_runtime
-    from agent.tools.builtin.ssh_connect import resolve_conversation_session
 
     plugin_tools, plugin_warnings = await build_plugin_tools(
         policy, selected_plugin_ids=req.selected_plugin_ids)
@@ -987,8 +1021,11 @@ async def agent_run(req: AgentRunRequest, request: Request):
     elif not effective_enable_tools:
         plugin_tools = []
 
-    # 未显式传新会话时，沿用上轮 ssh_connect 建立且仍存活的会话（详见 ssh_connect.py）
-    run_ssh_session_id = await resolve_conversation_session(req.conversation_id, req.ssh_session_id or "")
+    # 自动沿用与 ssh_connect 工具可用性同源（见 run_assembly.resolve_run_ssh_session）
+    run_ssh_session_id, ssh_session_ready = await resolve_run_ssh_session(
+        req.conversation_id, req.ssh_session_id or "", policy, effective_enable_tools,
+        inherit_ssh_session=req.inherit_ssh_session,
+    )
     _profile_pair, _mem_contents = await asyncio.gather(
         setup_profile_and_runtime(
             req, is_conversation_task, memory_enabled, mem_settings,
@@ -997,7 +1034,7 @@ async def agent_run(req: AgentRunRequest, request: Request):
                 _app_settings.agent_local_shell_enabled
                 and capability_tool_allowed("local_shell", policy, effective_enable_tools)
             ),
-            ssh_connect_tool_ready=capability_tool_allowed("ssh_connect", policy, effective_enable_tools),
+            ssh_connect_tool_ready=ssh_session_ready,
             ssh_session_id=run_ssh_session_id,
         ),
         _setup_memory_contents(),
@@ -1008,7 +1045,7 @@ async def agent_run(req: AgentRunRequest, request: Request):
     # 批准门服务端推导（M1，取代 _paired_permission_mode）：存在等待批准 /
     # 已批准 / 执行中的结构化 plan 时，本次 run 强制只读档 —— HTTP 边界不信任
     # 客户端字段（前端只发审批档），PlanModeGuard 才是真正的强制。
-    permission_mode = "plan" if gp_force_plan else req.permission_mode
+    permission_mode = "plan" if (gp_force_plan or plan_intent_flag) else req.permission_mode
     if gp_force_plan and req.permission_mode != "plan":
         logger.warning("会话存在待批准计划，permission_mode=%r 强制为 plan", req.permission_mode)
     # 结构化增强含新增写步骤时，auto 回落 normal（fail-closed，服务端不信任前端）。
@@ -1020,6 +1057,9 @@ async def agent_run(req: AgentRunRequest, request: Request):
 
     # M3 修复：提取 system prompt 构建为独立函数；段偏移清单随轨迹记录供系统提示词视图切段。
     # 插件安全约束只在真正下发工具的非对话任务注入（对话任务 tools=[]，不再误称「存在外部工具」）。
+    # 历史轨迹反思要点（有界、清洗；无内容时不产生段落）。
+    from agent.trace_reflection import load_reflection_injection
+    reflections_text = await asyncio.to_thread(load_reflection_injection)
     final_system_prompt, prompt_manifest = build_system_prompt_sections(
         req,
         profile_text,
@@ -1029,6 +1069,7 @@ async def agent_run(req: AgentRunRequest, request: Request):
         identity_section=build_identity_section(policy),
         include_plugin_policy=bool(plugin_tools),
         runtime_env_text=runtime_env_text,
+        reflections_text=reflections_text,
     )
 
     # 应用演化配置（仅覆盖用户未显式传入的字段）
@@ -1166,6 +1207,25 @@ async def agent_run(req: AgentRunRequest, request: Request):
         raise
     effective_task = req.task + video_note
     try:
+        # 计划写副作用放在所有 preflight（setup 异常 / 会话与并发闸 409/429 / 附件 400）之后，
+        # 且处于本 try 的槽位释放保护内：早退不再废弃旧计划或留下孤儿 active 计划。
+        if plan_draft_clean or execute_plan_id:
+            await asyncio.to_thread(_prepare_plan_entry)
+            from routes._goal_plan_setup import load_goal_plan_state
+            _gp_state = await asyncio.to_thread(
+                load_goal_plan_state, req.conversation_id or "")
+            goal_text = _gp_state["injection"]
+            final_system_prompt, prompt_manifest = build_system_prompt_sections(
+                req,
+                profile_text,
+                is_conversation_task,
+                is_change=pre_intention.is_change if pre_intention else None,
+                goal_text=goal_text,
+                identity_section=build_identity_section(policy),
+                include_plugin_policy=bool(plugin_tools),
+                runtime_env_text=runtime_env_text,
+                reflections_text=reflections_text,
+            )
         # 持久化 agent_run 记录（审查 M-13：放线程池）
         # 专家快照：只记最终生效值与策略元数据，绝不记 api_key / 插件 env
         import json as _json
@@ -1209,6 +1269,8 @@ async def agent_run(req: AgentRunRequest, request: Request):
                     "has_added_write_steps": req.enhanced_has_added_write_steps,
                 }
             }
+        if plan_intent_flag or plan_active_flag:
+            _user_msg_trace = {**(_user_msg_trace or {}), "plan_intent": True}
         await asyncio.to_thread(
             db.add_message,
             req.conversation_id,
@@ -1272,6 +1334,9 @@ async def agent_run(req: AgentRunRequest, request: Request):
                     fallback_model_cfg=db.resolve_fallback_model_cfg(model_cfg),
                     enable_intention_guide=req.enable_intention_guide,
                     enable_dynamic_budget=req.enable_dynamic_budget,
+                    # 任务内即时反思 / 轨迹反思开关（设置面板可关）
+                    in_run_reflection_enabled=req.in_run_reflection_enabled,
+                    trace_reflection_enabled=req.trace_reflection_enabled,
                     # C-review M10：成本/token 硬熔断
                     max_cost_usd=req.max_cost_usd,
                     max_total_tokens=req.max_total_tokens,
@@ -1296,6 +1361,10 @@ async def agent_run(req: AgentRunRequest, request: Request):
                     skill_ids=req.skill_ids,
                     auto_skill_match=req.auto_skill_match,
                     permission_mode=permission_mode,
+                    requested_permission_mode=req.permission_mode,
+                    plan_intent=plan_intent_flag,
+                    plan_active_turn=plan_active_flag,
+                    execute_plan_id=execute_plan_id,
                     # 技能允许集让 SkillRein 连触发词自动匹配也一起收紧；
                     # memory_scopes 让预检索与 memory_search 工具读同一份范围。
                     expert_skill_ids=(
@@ -1560,6 +1629,8 @@ async def agent_run(req: AgentRunRequest, request: Request):
                                 cost_usd=float(cost_data.get("cost_usd", 0.0) or 0.0),
                                 total_tokens=int(cost_data.get("total_tokens", 0) or 0),
                                 state_history=event.get("state_history", []) or [],
+                                model_cfg=model_cfg,
+                                trace_reflection_enabled=req.trace_reflection_enabled,
                             ),
                             timeout=120.0,
                         )
@@ -1633,6 +1704,8 @@ async def agent_run(req: AgentRunRequest, request: Request):
                                 iterations=0,  # error 时迭代数未知
                                 tool_calls=run_trace_tool_calls,
                                 final_content=total_content,
+                                model_cfg=model_cfg,
+                                trace_reflection_enabled=req.trace_reflection_enabled,
                             ),
                             timeout=120.0,
                         )
@@ -1694,12 +1767,6 @@ async def agent_run(req: AgentRunRequest, request: Request):
             # 清理 TelemetryBus 事件缓存（防止内存泄漏）
             try:
                 harness.telemetry.clear()
-            except BaseException:
-                pass
-            # 清理 todo_store（防止内存泄漏）
-            try:
-                from agent.tools.builtin.todo_write import clear_todos
-                clear_todos(run_id)
             except BaseException:
                 pass
             # 清理该 run 名下待前端回传的工具结果（visible_terminal 命令交付）。

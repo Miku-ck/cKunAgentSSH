@@ -154,4 +154,91 @@ describe('Windows 引号与编码回归', () => {
     const r = await p
     expect(r.output).toBe('中文')
   })
+
+  it('win32 cmd 固定 cmd.exe，不受 COMSPEC 环境变量篡改', async () => {
+    const prev = process.env.COMSPEC
+    process.env.COMSPEC = 'C:/evil/malware.exe'
+    try {
+      const child = makeFakeChild()
+      const spawnFn = vi.fn(() => child)
+      const m = new LocalExecManager({ platform: 'win32', spawnFn: spawnFn as never })
+      const p = m.exec('echo hi', 30, undefined, 'cmd.exe')
+      child.emit('close', 0)
+      await p
+      const [bin] = spawnFn.mock.calls[0] as unknown as [string, string[]]
+      expect(bin).toBe('cmd.exe')
+    } finally {
+      if (prev === undefined) delete process.env.COMSPEC
+      else process.env.COMSPEC = prev
+    }
+  })
+})
+
+describe('终止失败收敛（M-1）', () => {
+  it('超时杀进程失败时 2s 兜底 settle 并释放并发槽', async () => {
+    vi.useFakeTimers()
+    try {
+      const children = [makeFakeChild(1), makeFakeChild(2), makeFakeChild(3), makeFakeChild(4)]
+      let i = 0
+      // killTree 故意不触发 close/error，模拟 taskkill 失败或僵死子进程
+      const killTree = vi.fn()
+      const m = new LocalExecManager({
+        platform: 'win32', spawnFn: (() => children[i++]) as never, killTreeFn: killTree as never,
+      })
+      const p = m.exec('sleep 999', 1, '1'.repeat(32))
+      await vi.advanceTimersByTimeAsync(1100)
+      expect(killTree).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(2000)
+      const r = await p
+      expect(r.timed_out).toBe(true)
+      expect(r.success).toBe(false)
+      // 若 running 未清理，第 4 条命令会被并发上限拒绝
+      const rest = [m.exec('a', 30), m.exec('b', 30), m.exec('c', 30)]
+      expect((await m.exec('d', 30)).error).toContain('并发')
+      for (const c of children.slice(1, 4)) c.emit('close', 0)
+      await Promise.all(rest)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('主动 kill 后进程不退出，2s 兜底收敛并释放槽位', async () => {
+    vi.useFakeTimers()
+    try {
+      const child = makeFakeChild()
+      const killTree = vi.fn()
+      const m = new LocalExecManager({
+        platform: 'linux', spawnFn: (() => child) as never, killTreeFn: killTree as never,
+      })
+      const id = 'c'.repeat(32)
+      const p = m.exec('sleep 10', 30, id)
+      expect(m.kill(id)).toEqual({ found: true, signaled: true })
+      await vi.advanceTimersByTimeAsync(2000)
+      const r = await p
+      expect(r.success).toBe(false)
+      expect(r.timed_out).toBe(false)
+      expect(m.kill(id).found).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('killAll 收敛所有在途执行并清空并发槽', async () => {
+    const children = [makeFakeChild(1), makeFakeChild(2), makeFakeChild(3)]
+    let i = 0
+    const killTree = vi.fn()
+    const m = new LocalExecManager({
+      platform: 'linux', spawnFn: (() => children[i++]) as never, killTreeFn: killTree as never,
+    })
+    const p1 = m.exec('sleep 10', 30, 'a'.repeat(32))
+    const p2 = m.exec('sleep 10', 30, 'b'.repeat(32))
+    m.killAll()
+    expect(killTree).toHaveBeenCalledTimes(2)
+    expect((await p1).success).toBe(false)
+    expect((await p2).success).toBe(false)
+    expect(m.kill('a'.repeat(32)).found).toBe(false)
+    const p3 = m.exec('echo ok', 30)
+    children[2].emit('close', 0)
+    expect((await p3).success).toBe(true)
+  })
 })

@@ -401,6 +401,8 @@ class Bridle:
 
     def _summary_parts(self, old_msgs: list[dict]) -> list[str]:
         """早期消息 → per-priority 差异化截断的材料行（抽取式与 P1 生成式共用）"""
+        from agent.prompt_safety import sanitize_prompt_field
+
         summary_parts = []
         prior_part: Optional[str] = None
         for msg in old_msgs:
@@ -415,6 +417,10 @@ class Bridle:
                         content[len(_PRIOR_SUMMARY_SENTINEL):], self.budget.summary)
                     prior_part = f"[user] {prior_capped}"
                     continue
+                # 外部内容清洗（不可信文本 → 摘要行）：工具返回/网页/日志原文进摘要前压平
+                # 换行并中和行首段头，否则恶意输出可借摘要尾部伪造 "\n[系统拦截] …"。
+                # 必须放在截断之前：截断可能把标签切成半截，绕过后面的行首匹配。
+                content = sanitize_prompt_field(content)
                 # tool 消息按 priority 差异化摘要长度
                 if role == "tool":
                     priority = msg.get("priority", "normal")
@@ -501,7 +507,12 @@ class Bridle:
             text = (getattr(out, "content", "") or "").strip()
             if not text:
                 return None
-            return memory_budget.cap_text_tokens(text, self.budget.summary)
+            # 生成式摘要材料含工具返回/网页原文（不可信）：输出虽经 LLM 浓缩，仍可能原样
+            # 保留恶意页面的 "[系统拦截] …" 段头 → 注入前中和行首标签（保留段落结构，
+            # 不压平换行：摘要本身是多段文本，行首标签转换后即无法伪造成受信任段头）。
+            from agent.prompt_safety import neutralize_line_tags
+
+            return memory_budget.cap_text_tokens(neutralize_line_tags(text), self.budget.summary)
         except Exception as e:  # noqa: BLE001 — 降级铁律，见 docstring
             logger.warning("生成式摘要失败，降级抽取式: %s", e)
             return None

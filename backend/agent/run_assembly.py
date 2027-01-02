@@ -93,6 +93,27 @@ def capability_tool_allowed(name: str, policy, enable_tools: bool) -> bool:
     return policy.tool_names is None or name in policy.tool_names
 
 
+async def resolve_run_ssh_session(
+    conversation_id: str,
+    explicit_ssh_session_id: str,
+    policy,
+    enable_tools: bool,
+    inherit_ssh_session: bool = True,
+) -> tuple[str, bool]:
+    """返回 (本次 run 绑定的 ssh_session_id, ssh_connect 工具是否允许下发)。
+
+    自动沿用上轮桥接会话必须与 ssh_connect 工具可用性同源：工具被关闭或专家策略
+    禁用时只保留显式传入的会话，绝不把缓存的远程会话套到本机执行面上。
+    """
+    ssh_ready = capability_tool_allowed("ssh_connect", policy, enable_tools)
+    if ssh_ready and inherit_ssh_session:
+        from agent.tools.builtin.ssh_connect import resolve_conversation_session
+        sid = await resolve_conversation_session(conversation_id, explicit_ssh_session_id or "")
+    else:
+        sid = (explicit_ssh_session_id or "").strip()
+    return sid, ssh_ready
+
+
 def register_capability_tools(tool_registry, policy, enable_tools: bool, surfaces=None) -> list[str]:
     """按专家策略与实际探测可用性注册 ssh_list_saved / ssh_connect / local_shell。
 

@@ -189,7 +189,7 @@ class TestRegistryExecuteValidation:
     def test_rejects_enum_violation(self):
         reg = create_registry()
         res = _run(reg.execute(
-            "todo_write", {"action": "bogus"}, ToolContext()))
+            "plan_step", {"step_no": 1, "to_status": "bogus"}, ToolContext()))
         assert res.success is False and "不在允许范围" in res.error
 
     def test_valid_call_passes_validation_to_execute(self):

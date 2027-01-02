@@ -18,9 +18,6 @@ vi.mock('@/api/client', () => ({
     createGoal: vi.fn(async () => ({})),
     approvePlan: vi.fn(async () => ({})),
     savePlanSteps: vi.fn(async (planId: string) => ({ plan: { plan_id: planId }, steps: [] })),
-    pauseContinuation: vi.fn(async (goalId: string) => ({ paused: true, goal_id: goalId })),
-    resumeContinuation: vi.fn(async (goalId: string) => ({ resumed: true, goal_id: goalId })),
-    replanPlan: vi.fn(async () => ({ superseded_plan_id: 'p1', archived_steps: [] })),
     abandonPlan: vi.fn(async () => ({ abandoned: true, plan_id: 'p1' })),
     adjudicateGoal: vi.fn(async () => ({})),
     reviseGoal: vi.fn(async () => ({})),
@@ -159,7 +156,7 @@ describe('goal-plan SSE 事件归并', () => {
     expect(store.snapshot.progress.total).toBe(0)
   })
 
-  it('snapshot 模式触发 REST 全量重拉（事件不带完整 steps）', async () => {
+  it('snapshot 不带 plan_steps 时触发 REST 全量重拉（兼容旧事件）', async () => {
     vi.mocked(goalPlanApi.state).mockResolvedValue({
       goal: goalFixture(), plan: planFixture(), steps: [], progress: emptyProgress(),
     })
@@ -171,18 +168,55 @@ describe('goal-plan SSE 事件归并', () => {
     await vi.waitFor(() => expect(goalPlanApi.state).toHaveBeenCalledTimes(2))
     expect(goalPlanApi.state).toHaveBeenLastCalledWith('c1')
   })
+
+  it('snapshot 携带 plan_steps 时直接整体替换，不再打 REST 重拉', async () => {
+    vi.mocked(goalPlanApi.state).mockResolvedValue({
+      goal: goalFixture(), plan: planFixture('active'), steps: [], progress: emptyProgress(),
+    })
+    const store = useGoalPlanStore()
+    await store.attach('c1')
+    expect(goalPlanApi.state).toHaveBeenCalledTimes(1)
+
+    capturedHandler!({
+      type: 'goal_plan_progress', mode: 'snapshot', conversation_id: 'c1',
+      goal: goalFixture(), plan: planFixture('active'),
+      plan_steps: [
+        { step_id: 's1', plan_id: 'p1', ordinal: 1, title: '第一步', detail: '',
+          status: 'in_progress', blocked_reason: '', evidence: '', run_id: '',
+          iteration: 1, started_at: '', finished_at: '', updated_at: '' },
+      ],
+      progress: { total: 1, pending: 0, in_progress: 1, completed: 0, blocked: 0, skipped: 0 },
+    })
+    expect(store.snapshot.steps.map(s => s.step_id)).toEqual(['s1'])
+    expect(store.snapshot.progress.in_progress).toBe(1)
+    await new Promise(r => setTimeout(r, 10))
+    expect(goalPlanApi.state).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('goal-plan 用户侧动作', () => {
-  it('批准后重新拉快照（状态从 awaiting_approval → approved）', async () => {
+  it('确认后重新拉快照（状态从 awaiting_approval → active）并返回 true', async () => {
     vi.mocked(goalPlanApi.state)
       .mockResolvedValueOnce({ goal: goalFixture(), plan: planFixture(), steps: [], progress: emptyProgress() })
-      .mockResolvedValueOnce({ goal: goalFixture(), plan: planFixture('approved'), steps: [], progress: emptyProgress() })
+      .mockResolvedValueOnce({ goal: goalFixture(), plan: planFixture('active'), steps: [], progress: emptyProgress() })
     const store = useGoalPlanStore()
     await store.attach('c1')
-    await store.approvePlan('p1')
+    const ok = await store.approvePlan('p1')
+    expect(ok).toBe(true)
     expect(goalPlanApi.approvePlan).toHaveBeenCalledWith('p1')
     expect(store.awaitingApproval).toBe(false)
+  })
+
+  it('确认并执行携带最终步骤列表透传 REST', async () => {
+    vi.mocked(goalPlanApi.state).mockResolvedValue({
+      goal: goalFixture(), plan: planFixture('active'), steps: [], progress: emptyProgress(),
+    })
+    const store = useGoalPlanStore()
+    await store.attach('c1')
+    const steps = [{ title: '最终步骤', detail: '改后说明' }]
+    const ok = await store.approvePlan('p1', steps)
+    expect(ok).toBe(true)
+    expect(goalPlanApi.approvePlan).toHaveBeenCalledWith('p1', steps)
   })
 
   it('批准前编辑步骤：整表保存转发 REST 并刷新快照；失败不清空快照', async () => {
@@ -200,19 +234,6 @@ describe('goal-plan 用户侧动作', () => {
     vi.mocked(goalPlanApi.savePlanSteps).mockRejectedValueOnce(new Error('已不在待批准状态'))
     await store.savePlanSteps('p1', [{ title: '迟到编辑' }])
     expect(store.hasContent).toBe(true)
-  })
-
-  it('暂停/恢复自动推进转发 REST 并刷新快照', async () => {
-    vi.mocked(goalPlanApi.state).mockResolvedValue({
-      goal: goalFixture(), plan: planFixture('active'), steps: [], progress: emptyProgress(),
-    })
-    const store = useGoalPlanStore()
-    await store.attach('c1')
-    await store.pauseContinuation('g1')
-    expect(goalPlanApi.pauseContinuation).toHaveBeenCalledWith('g1')
-    await store.resumeContinuation('g1')
-    expect(goalPlanApi.resumeContinuation).toHaveBeenCalledWith('g1')
-    expect(goalPlanApi.state).toHaveBeenCalledTimes(3)
   })
 
   it('动作失败给 toast 且不清空快照', async () => {

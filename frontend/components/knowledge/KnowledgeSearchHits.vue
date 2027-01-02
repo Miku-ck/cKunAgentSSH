@@ -96,8 +96,8 @@ function viaLabel(via: KnowledgeSearchVia): string {
 .hit-via {
   flex: none;
   padding: 0 var(--spacing-6);
-  font-size: 0.6923rem;
-  line-height: 1.5;
+  font-size: 0.7692rem;
+  line-height: var(--line-height-normal);
   color: var(--kbd-accent);
   border: 1px solid color-mix(in srgb, var(--kbd-accent) 40%, transparent);
   border-radius: var(--radius-pill);

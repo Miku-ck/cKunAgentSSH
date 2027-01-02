@@ -120,7 +120,7 @@
             class="form-input grow"
             type="text"
             spellcheck="false"
-            placeholder="监控主机（需与监控会话中的主机标识一致，如 192.168.150.40）"
+            placeholder="监控主机（需与监控会话中的主机标识一致，如 192.168.1.100）"
             @keydown.enter.prevent="createTask()"
           />
           <input

@@ -162,3 +162,45 @@ class SafePoint:
             return None
         validate_message_pairs(row["payload"].get("messages") or [])
         return row["payload"], cls(version=row["version"])
+
+
+def restore_undo_stack(payload: dict[str, Any]) -> list[Any]:
+    """从安全点快照重建 undo 栈（崩溃恢复后回滚能力不丢）。
+
+    快照形态由 ``snapshot_context`` 写入：``[{"kind": "ShellUndo", "fields": {...}}]``。
+    不重建的后果（恢复粒度缺口）：崩溃前已成功的写操作在恢复后的 run 里失去回滚
+    记录 —— 后续 FAILED 的自动回滚与收尾 ``record_run_undo`` 的一键回滚都只覆盖
+    恢复后的操作，崩溃前那批会被静默漏掉。
+
+    fail-open：条目形态不合法/未知 kind 跳过并告警，绝不因回滚记录问题阻断恢复。
+    """
+    raw = payload.get("undo_stack")
+    if not isinstance(raw, list):
+        return []
+    # 局部导入：saddle 依赖 contracts/Sandbox，仅在需要重建时加载，避免 safe_point 与
+    # saddle 的模块级环（harness 同时导入两者，保持 safe_point 可独立被恢复测试引用）。
+    from .contracts import NoOpUndo
+    from .saddle import FileContentUndo, ShellUndo
+
+    builders: dict[str, tuple[Any, tuple[str, ...]]] = {
+        "ShellUndo": (ShellUndo, ("command", "reverse_command", "ssh_session_id")),
+        "FileContentUndo": (FileContentUndo, ("path", "ssh_session_id", "snapshot_b64", "existed")),
+        "NoOpUndo": (NoOpUndo, ("reason",)),
+    }
+    out: list[Any] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        kind = str(item.get("kind") or "")
+        builder = builders.get(kind)
+        if builder is None:
+            logger.warning("安全点 undo 条目类型未知，跳过: %r", kind)
+            continue
+        cls, allowed = builder
+        fields = item.get("fields") if isinstance(item.get("fields"), dict) else {}
+        kwargs = {name: fields[name] for name in allowed if name in fields}
+        try:
+            out.append(cls(**kwargs))
+        except TypeError as exc:
+            logger.warning("安全点 undo 条目字段不合法，跳过 %s: %s", kind, exc)
+    return out

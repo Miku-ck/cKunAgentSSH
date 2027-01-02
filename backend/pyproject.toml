@@ -15,17 +15,6 @@ requires-python = ">=3.11"
 # 用 `pip install -e backend` 装开发环境时，请额外 `pip install -r requirements.txt`。
 dependencies = []
 
-[project.optional-dependencies]
-dev = [
-    "pytest>=8.0",
-    "pytest-asyncio>=0.24",
-    "ruff>=0.16,<1.0",
-]
-optional = [
-    "trafilatura>=1.12.0,<2.0",
-    "sqlite-vec>=0.1.6",
-]
-
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

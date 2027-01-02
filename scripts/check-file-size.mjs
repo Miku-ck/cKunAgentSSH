@@ -17,8 +17,10 @@
 
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
+// 锚定脚本自身位置，而不是调用方的 cwd（基线文件也必须按仓库根解析）。
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const LIMIT = Number(process.env.FILE_SIZE_LIMIT ?? 800);
 const BASELINE = join(ROOT, 'scripts', 'file-size-baseline.json');
 const EXTS = new Set(['.py', '.ts', '.vue', '.js', '.mjs', '.cjs']);

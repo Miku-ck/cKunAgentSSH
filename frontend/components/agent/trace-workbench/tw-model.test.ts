@@ -8,7 +8,7 @@ import sshViewSrc from '@/views/ssh/SshView.vue?raw'
 import {
   TW_LLM_TABS, TW_OTHER_TABS, TW_TOOL_TABS, TW_TYPE_ORDER, twBuildMetrics,
   twDefaultTabFor, twExtractInputMessages, twFmtCompactTokens, twFmtDur, twFormatValue,
-  twLookupToolSchema, twParamEntries, twSpanRoundStep, twStreamToolPreview, twTabsFor,
+  twLookupToolSchema, twParamEntries, twSpanRoundOf, twSpanRoundStep, twSpanToolOrdinal, twStreamToolPreview, twTabsFor,
   twTraceSubtitle, twTraceTitle, twVisibleRows, twWaterfallBar,
 } from './tw-model'
 import { spanNeedsIoFetch } from './use-span-io'
@@ -116,13 +116,47 @@ describe('按 Span 类型分化的页签与辅助纯函数', () => {
     }))).toBe('ctx')
   })
 
-  it('第 N 轮 · 第 M 步定位：前置行 step=0 归一化为 1，工具步保留', () => {
+  it('第 N 轮 · 第 M 步定位：无归属信息时步号回退 1，不再把工具序号当步号', () => {
     const stream: TraceStreamItem[] = [
       { id: 'c:context:0', kind: 'context', span_id: 'l1', iter: 3, step: 0 },
       { id: 't:tool:0', kind: 'tool', span_id: 't1', iter: 3, step: 2 },
     ]
     expect(twSpanRoundStep(mkSpan({ span_id: 'l1', span_type: 'llm' }), stream)).toEqual({ iter: 3, step: 1 })
-    expect(twSpanRoundStep(mkSpan({ span_id: 't1', span_type: 'tool' }), stream)).toEqual({ iter: 3, step: 2 })
+    expect(twSpanRoundStep(mkSpan({ span_id: 't1', span_type: 'tool' }), stream)).toEqual({ iter: 3, step: 1 })
+  })
+
+  it('步号 = 所属轮内 LLM Span 序号；工具序号单独由 twSpanToolOrdinal 给出', () => {
+    const stream: TraceStreamItem[] = [
+      { id: 'c:context:0', kind: 'context', span_id: 'p1', iter: 1, step: 0 },
+      { id: 't:tool:0', kind: 'tool', span_id: 't2', iter: 2, step: 2 },
+    ]
+    const spans = [
+      mkSpan({ span_id: 'p1', span_type: 'llm', seq: 1, meta: { iteration: 0 } }),
+      mkSpan({ span_id: 'f1', span_type: 'llm', seq: 2, meta: { iteration: 0 } }),
+      mkSpan({ span_id: 't1', span_type: 'tool', seq: 3, parent_id: 'f1', meta: { iteration: 0 } }),
+      mkSpan({ span_id: 't2', span_type: 'tool', seq: 4, parent_id: 'f1', meta: { iteration: 0 } }),
+      mkSpan({ span_id: 'th', span_type: 'thought', seq: 5, parent_id: 'f1', meta: { iteration: 0 } }),
+    ]
+    // 同一轮两次 LLM 调用（备用模型回退）：主/备分别是第 1/2 步，工具与思考挂在所属步下
+    expect(twSpanRoundStep(spans[1], stream, spans)).toEqual({ iter: 1, step: 2 })
+    expect(twSpanRoundStep(spans[3], stream, spans)).toEqual({ iter: 1, step: 2 })
+    expect(twSpanRoundStep(spans[4], stream, spans)).toEqual({ iter: 1, step: 2 })
+    expect(twSpanToolOrdinal(spans[3], stream, spans)).toEqual({ index: 2, total: 2 })
+    expect(twSpanToolOrdinal(spans[0], stream, spans)).toBeNull()
+  })
+
+  it('轮次以 meta.iteration+1 为准，缺失时才退回消息流；无消息流位置时步号回退 1', () => {
+    const stream: TraceStreamItem[] = [
+      { id: 'c:context:0', kind: 'context', span_id: 'l2', iter: 3, step: 0 },
+      { id: 't:tool:0', kind: 'tool', span_id: 't2', iter: 3, step: 2 },
+    ]
+    // 备用模型回退：同一 driver 轮（iteration=1 → 第 2 轮）在消息流里序号是 3
+    expect(twSpanRoundOf(mkSpan({ span_id: 'l2', span_type: 'llm', meta: { iteration: 1 } }), stream)).toBe(2)
+    expect(twSpanRoundStep(mkSpan({ span_id: 't2', span_type: 'tool', meta: { iteration: 1 } }), stream)).toEqual({ iter: 2, step: 1 })
+    // 思考子 Span 不在消息流：轮次不再 off-by-one，步号不再拿全局 seq 充数
+    expect(twSpanRoundStep(mkSpan({ span_id: 'th2', span_type: 'thought', seq: 6, meta: { iteration: 1 } }), stream)).toEqual({ iter: 2, step: 1 })
+    // meta 缺失时才退回消息流
+    expect(twSpanRoundOf(mkSpan({ span_id: 'l2', span_type: 'llm', meta: {} }), stream)).toBe(3)
   })
 
   it('工具 Schema 优先取 bundle 汇总表，退回 LLM input.tools（兼容 OpenAI 包装）', () => {
@@ -225,7 +259,7 @@ describe('轨迹工作台与检查器源码契约守卫', () => {
   it('切换中栏页签收起右侧详情：消息流/树/统计互不残留详情，统计表与统计导航点击只定位表格行', () => {
     for (const src of [workbenchSrc, fullTraceSrc]) {
       expect(src).toContain('const inspOpen = ref(false)')
-      expect(src).toMatch(/function switchCenterView\(view: 'stream' \| 'tree' \| 'stats'\) \{[\s\S]*?inspOpen\.value = false[\s\S]*?\n\}/)
+      expect(src).toMatch(/function switchCenterView\(view: 'stream' \| 'tree' \| 'stats'(?: \| 'reflection')?\) \{[\s\S]*?inspOpen\.value = false[\s\S]*?\n\}/)
       expect(src).not.toContain("if (view === 'stats') inspOpen.value = false")
       expect(src).toContain('onStatsRowSelect')
       expect(src).toContain('@select="onStatsRowSelect"')

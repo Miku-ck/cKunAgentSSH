@@ -246,6 +246,10 @@ class Harness:
         skill_ids: Optional[list[str]] = None,
         auto_skill_match: bool = True,
         permission_mode: str = "normal",
+        requested_permission_mode: str = "",
+        plan_intent: bool = False,
+        plan_active_turn: bool = False,
+        execute_plan_id: str = "",
         await_approval: bool = False,
         expert_skill_ids: Optional[list[str]] = None,
         memory_scopes: Optional[list[str]] = None,
@@ -350,25 +354,18 @@ class Harness:
             saddle=self._saddle,
         )
 
-        # goal/plan 进度 Rein（M1 结构化重构）：会话存在结构化 goal 时才注册
+        # goal/plan 进度 Rein：有会话即注册（无 goal/plan 时返回空决策，零副作用）
         # 快照 / 增量 / 步骤上下文三个挂点。刻意不进 defaults.py 默认装配清单
         # （test_plan_mode 钉住默认优先级与零差异语义），且三个 Rein 永不拦截、
         # 事件只走 decision.events —— 注册与否对既有运行零影响。
         # 注册失败只降级（无进度事件），绝不拖垮 run。
         if conversation_id:
-            try:
-                from db import goal_plan_store as _gp_store
-                _has_goal = _gp_store.get_goal_by_conversation(conversation_id) is not None
-            except Exception as e:  # 存储不可用 = 无 goal/plan，行为与引入前一致
-                logger.warning("goal/plan Rein 装配读取失败（跳过注册）: %s", e)
-                _has_goal = False
-            if _has_goal:
-                from agent.harness.reins.goal_plan import (
-                    GoalPlanDeltaRein, GoalPlanSnapshotRein, GoalPlanStepContextRein,
-                )
-                self.reins.register(GoalPlanSnapshotRein())
-                self.reins.register(GoalPlanDeltaRein())
-                self.reins.register(GoalPlanStepContextRein())
+            from agent.harness.reins.goal_plan import (
+                GoalPlanDeltaRein, GoalPlanSnapshotRein, GoalPlanStepContextRein,
+            )
+            self.reins.register(GoalPlanSnapshotRein())
+            self.reins.register(GoalPlanDeltaRein())
+            self.reins.register(GoalPlanStepContextRein())
 
         # 构建 RunContext
         ctx = RunContext.new(
@@ -483,6 +480,15 @@ class Harness:
             )
             _pm = "normal"
         ctx.metadata[PERMISSION_MODE_KEY] = _pm
+        ctx.metadata["requested_permission_mode"] = requested_permission_mode or _pm
+        if plan_intent:
+            ctx.metadata["plan_intent"] = True
+            ctx.metadata["plan_requires_confirmation"] = True
+        if plan_active_turn or execute_plan_id:
+            ctx.metadata["plan_active_turn"] = True
+            if execute_plan_id:
+                ctx.metadata["execute_plan_id"] = execute_plan_id
+        ctx.metadata.setdefault("_current_step_no", 0)
         # goal/plan per-run 指针缓存（M1 结构化重构）：真值恒在 SQLite，这里只填
         # completion guard 与 driver 收尾锚消费的兼容快照（_goal_text 等）。
         # load_goal_plan_state 内部已降级不抛；万一填充失败，driver 收尾会兜底读库。
@@ -537,6 +543,10 @@ class Harness:
             ctx.tool_calls_log = list(resume_safe_point.get("tool_calls_log") or [])
             ctx.warnings = list(resume_safe_point.get("warnings") or [])
             ctx.errors = list(resume_safe_point.get("errors") or [])
+            # 回滚栈随安全点恢复：不重建的话，崩溃前已成功的写操作在恢复后的 run 里
+            # 失去回滚记录（FAILED 自动回滚与收尾一键回滚都只覆盖恢复后的操作）。
+            from .safe_point import restore_undo_stack
+            ctx.undo_stack = restore_undo_stack(resume_safe_point)
             ctx.metadata.update(resume_safe_point.get("metadata") or {})
             ctx.metadata["safe_point"] = writer
             ctx.metadata["operation_ledger"] = run_ledger

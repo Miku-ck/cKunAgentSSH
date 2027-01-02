@@ -10,7 +10,8 @@ from .core import Reins
 from .flow import ConfidenceMonitor, CostBudgetRein, DynamicBudgetRein, LoopDetector, WallClockRein
 from .gate import _get_global_permission_gate_sync
 from .guards import AuditLogger, FilesystemGuard
-from .lifecycle import PostmortemRein, ReflectionRein, SkillRein
+from .lifecycle import ReflectionRein, SkillRein
+from ..in_run_reflection import InRunReflectionRein
 from .plan_mode import PlanDisciplineRein, PlanModeGuard
 from .session_binding import SessionBindingRein
 
@@ -66,6 +67,11 @@ def create_default_reins(
 
     interceptors.append(ConfidenceMonitor())
 
+    # 任务内即时反思（PRE_ITERATION，priority 15）：中等/复杂任务执行中有界自检，
+    # 按 config.in_run_reflection_enabled / max_calls / timeout_s 自门控；
+    # 关闭时 check() 直接返回空决策，注册零成本。
+    interceptors.append(InRunReflectionRein())
+
     # 反思触发（AGENT_COMPLETE + AGENT_FAILED）
     # 注册两个实例，分别绑定到不同 ReinPoint，确保成功/失败/超上限都会推送 reflection_request
     # 原实现 AGENT_FAILED 没有拦截器，导致失败运行错过反思，演化数据偏斜
@@ -74,13 +80,6 @@ def create_default_reins(
     interceptors.append(reflection_complete)  # AGENT_COMPLETE
     reflection_failed = ReflectionRein(point=ReinPoint.AGENT_FAILED, permission_gate=permission_gate)
     interceptors.append(reflection_failed)
-
-    # ── 事后复盘（AGENT_COMPLETE + AGENT_FAILED，方案 Phase 2）──
-    # 拦截器内部按 ctx.config.postmortem_enabled 门控（AgentConfig 默认 False），
-    # 注册本身零成本：关闭时 check() 直接返回全默认决策。
-    # priority=20 在反思事件（5）之后：复盘是 run 收尾的最后一步。
-    interceptors.append(PostmortemRein())  # AGENT_COMPLETE
-    interceptors.append(PostmortemRein(point=ReinPoint.AGENT_FAILED))
 
     # ── 澄清向导（PRE_TOOL_CALL）──
     # saddle：算绑定命令用。是否建题由拦截器按「交互 / prod / hardline / safe」

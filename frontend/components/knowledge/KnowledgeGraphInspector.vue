@@ -337,7 +337,7 @@ function onEntityNavigate(id: string): void {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-pill);
   font-size: 0.7692rem;
-  letter-spacing: var(--ls-label);
+  letter-spacing: var(--letter-spacing-label);
   color: var(--text-tertiary);
 }
 
@@ -352,7 +352,7 @@ function onEntityNavigate(id: string): void {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 0.7692rem;
-  letter-spacing: var(--ls-label);
+  letter-spacing: var(--letter-spacing-label);
   color: var(--text-tertiary);
 }
 
@@ -361,7 +361,7 @@ function onEntityNavigate(id: string): void {
   font-size: 1.2308rem;
   font-weight: 600;
   letter-spacing: -0.2px;
-  line-height: var(--lh-tight);
+  line-height: var(--line-height-tight);
   color: var(--text-primary);
   word-break: break-word;
 }
@@ -396,7 +396,7 @@ function onEntityNavigate(id: string): void {
 .kgi-stat-label {
   font-family: var(--font-mono);
   font-size: 0.7692rem;
-  letter-spacing: var(--ls-label);
+  letter-spacing: var(--letter-spacing-label);
   color: var(--text-tertiary);
 }
 
@@ -412,7 +412,7 @@ function onEntityNavigate(id: string): void {
   font-family: var(--font-mono);
   font-size: 0.7692rem;
   font-weight: 600;
-  letter-spacing: var(--ls-label);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
   color: var(--text-tertiary);
 }
@@ -527,7 +527,7 @@ function onEntityNavigate(id: string): void {
 .kgi-hint {
   margin: var(--spacing-14) 0 0;
   font-size: 0.8462rem;
-  line-height: var(--lh-normal);
+  line-height: var(--line-height-normal);
   color: var(--text-tertiary);
 }
 </style>

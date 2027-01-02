@@ -303,14 +303,14 @@ function cancel(): void {
   color: var(--card-perm-text);
   background: color-mix(in srgb, var(--card-perm-border) 12%, transparent);
   border-radius: var(--radius-md);
-  padding: var(--spacing-8) var(--spacing-10) var(--spacing-8) calc(var(--spacing-10) + 3px);
+  padding: var(--spacing-8) var(--spacing-10) var(--spacing-8) calc(var(--spacing-10) + 2px);
   font-size: 0.8462rem;
   line-height: var(--line-height-normal);
   margin-bottom: var(--spacing-10);
 }
 .perm-hint::before,
 .perm-error::before {
-  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
   border-radius: var(--radius-md) 0 0 var(--radius-md);
   background: var(--card-perm-border);
 }
@@ -319,7 +319,7 @@ function cancel(): void {
   color: var(--danger-text);
   background: color-mix(in srgb, var(--danger-border) 12%, transparent);
   border-radius: var(--radius-md);
-  padding: var(--spacing-8) var(--spacing-10) var(--spacing-8) calc(var(--spacing-10) + 3px);
+  padding: var(--spacing-8) var(--spacing-10) var(--spacing-8) calc(var(--spacing-10) + 2px);
   font-size: 0.8462rem;
   margin-bottom: var(--spacing-10);
   line-height: var(--line-height-normal);

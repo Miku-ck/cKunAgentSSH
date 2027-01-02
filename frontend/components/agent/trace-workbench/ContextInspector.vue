@@ -321,7 +321,7 @@ async function copyText(text: string, key: CopyKey): Promise<void> {
 .ctx-title { font-size: 1.0769rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctx-warn-tag { font-size: 0.7692rem; padding: 2px var(--spacing-8); border-radius: var(--radius-sm); color: var(--status-warn-text); background: var(--status-warn-bg); flex-shrink: 0; }
 .ctx-close-btn {
-  border: none; background: transparent; color: var(--text-secondary); font-size: 1.2rem; line-height: 1;
+  border: none; background: transparent; color: var(--text-secondary); font-size: 1.2308rem; line-height: var(--line-height-none);
   width: 26px; height: 26px; border-radius: var(--radius-sm); cursor: pointer; flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center;
 }
@@ -335,7 +335,7 @@ async function copyText(text: string, key: CopyKey): Promise<void> {
 .ctx-body { flex: 1; overflow-y: auto; padding: var(--spacing-12) var(--spacing-16); min-height: 0; }
 .ctx-banner {
   padding: var(--spacing-8) var(--spacing-10); border-radius: var(--radius-sm); margin-bottom: var(--spacing-10);
-  font-size: 0.8462rem; line-height: 1.6; border: 1px solid var(--divider-primary);
+  font-size: 0.8462rem; line-height: var(--line-height-relaxed); border: 1px solid var(--border-subtle);
 }
 .ctx-banner.is-info { background: var(--status-tag-bg); color: var(--status-info-text); border-color: transparent; }
 .ctx-banner.is-warn { background: var(--status-warn-bg); color: var(--status-warn-text); border-color: transparent; }
@@ -353,35 +353,35 @@ async function copyText(text: string, key: CopyKey): Promise<void> {
 .ctx-chip.muted { background: var(--bg-input); color: var(--text-secondary); }
 .ctx-inline { margin-left: var(--spacing-8); font-size: 0.7692rem; color: var(--text-secondary); }
 .ctx-dur { margin-left: var(--spacing-8); font-size: 0.8462rem; font-weight: 600; color: var(--text-primary); }
-.ctx-note { margin: var(--spacing-12) 0 0; font-size: 0.7692rem; line-height: 1.6; color: var(--text-tertiary); }
+.ctx-note { margin: var(--spacing-12) 0 0; font-size: 0.7692rem; line-height: var(--line-height-relaxed); color: var(--text-tertiary); }
 .ctx-note-flush { margin-top: var(--spacing-6); }
 
 .ctx-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--spacing-8); margin-bottom: var(--spacing-12); }
-.ctx-stat-card { background: var(--bg-input); border: 1px solid var(--divider-primary); border-radius: var(--radius-md); padding: var(--spacing-8) var(--spacing-10); min-width: 0; }
+.ctx-stat-card { background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--spacing-8) var(--spacing-10); min-width: 0; }
 .ctx-stat-label { font-size: 0.7692rem; color: var(--text-secondary); }
-.ctx-stat-val { font-size: 1.1538rem; font-weight: 600; color: var(--text-primary); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx-stat-val { font-size: 1.0769rem; font-weight: 600; color: var(--text-primary); line-height: var(--line-height-snug); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctx-stat-val.ctx-stat-sm { font-size: 0.9231rem; }
-.ctx-excerpt { background: var(--bg-input); border: 1px solid var(--divider-primary); border-radius: var(--radius-md); padding: var(--spacing-10) var(--spacing-12); }
+.ctx-excerpt { background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--spacing-10) var(--spacing-12); }
 .ctx-excerpt-label { font-size: 0.7692rem; color: var(--text-secondary); margin-bottom: var(--spacing-6); }
-.ctx-excerpt-text { font-size: 0.9231rem; color: var(--text-primary); line-height: 1.6; word-break: break-word; white-space: pre-wrap; margin-bottom: var(--spacing-8); }
+.ctx-excerpt-text { font-size: 0.9231rem; color: var(--text-primary); line-height: var(--line-height-relaxed); word-break: break-word; white-space: pre-wrap; margin-bottom: var(--spacing-8); }
 
 .ctx-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-8); margin-bottom: var(--spacing-10); }
 .ctx-stats { font-size: 0.8462rem; color: var(--text-secondary); }
 .ctx-nontext-note { color: var(--text-tertiary); }
-.ctx-seg { display: inline-flex; border: 1px solid var(--divider-primary); border-radius: var(--radius-sm); overflow: hidden; margin-left: auto; }
+.ctx-seg { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); overflow: hidden; margin-left: auto; }
 .ctx-seg button { border: none; background: transparent; padding: 3px var(--spacing-8); font-size: 0.8462rem; color: var(--text-secondary); cursor: pointer; font-family: var(--font-sans); }
 .ctx-seg button.active { background: var(--bg-input); color: var(--accent-text); font-weight: 600; }
 .ctx-btn {
-  border: 1px solid var(--divider-primary); background: var(--bg-elevated); color: var(--text-primary);
+  border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary);
   padding: 3px var(--spacing-10); border-radius: var(--radius-sm); font-size: 0.8462rem; cursor: pointer; font-family: var(--font-sans);
 }
 .ctx-btn:hover { background: var(--bg-hover); }
 .ctx-link-btn { border: none; background: none; color: var(--accent-text); font-size: 0.8462rem; font-family: var(--font-sans); cursor: pointer; padding: 0; }
 .ctx-link-btn:hover { text-decoration: underline; }
 .ctx-verified-note { font-size: 0.8462rem; color: var(--text-secondary); }
-.ctx-verified-block { margin-bottom: var(--spacing-8); line-height: 1.5; }
-.ctx-sub-note { margin-top: var(--spacing-4); font-size: 0.7692rem; color: var(--text-tertiary); line-height: 1.5; }
-.ctx-kind-code { font-size: 0.8077rem; color: var(--text-secondary); }
+.ctx-verified-block { margin-bottom: var(--spacing-8); line-height: var(--line-height-normal); }
+.ctx-sub-note { margin-top: var(--spacing-4); font-size: 0.7692rem; color: var(--text-tertiary); line-height: var(--line-height-normal); }
+.ctx-kind-code { font-size: 0.8462rem; color: var(--text-secondary); }
 .ctx-raw-source { font-size: 0.8462rem; font-weight: 600; color: var(--text-primary); }
 .ctx-seg-toolbar { margin-top: var(--spacing-4); margin-bottom: var(--spacing-6); }
 .ctx-seg-hint { font-size: 0.7692rem; color: var(--text-tertiary); }
@@ -390,19 +390,19 @@ async function copyText(text: string, key: CopyKey): Promise<void> {
 .ctx-banner-inline-btn { margin-left: var(--spacing-10); }
 
 .ctx-plain-box {
-  font-size: 0.9231rem; color: var(--text-primary); line-height: 1.7; white-space: pre-wrap; word-break: break-word;
-  background: var(--bg-input); border: 1px solid var(--divider-primary); border-radius: var(--radius-md);
+  font-size: 0.9231rem; color: var(--text-primary); line-height: var(--line-height-loose); white-space: pre-wrap; word-break: break-word;
+  background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
   padding: var(--spacing-12) var(--spacing-14);
 }
 .ctx-md-box {
-  font-size: 0.9231rem; color: var(--text-primary); line-height: 1.7;
-  background: var(--bg-input); border: 1px solid var(--divider-primary); border-radius: var(--radius-md);
+  font-size: 0.9231rem; color: var(--text-primary); line-height: var(--line-height-loose);
+  background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
   padding: var(--spacing-12) var(--spacing-14); word-break: break-word;
 }
 .ctx-code-box {
   margin: 0 0 var(--spacing-12); padding: var(--spacing-10) var(--spacing-12); background: var(--bg-input);
-  border: 1px solid var(--divider-primary); border-radius: var(--radius-md); font-family: var(--font-mono);
-  font-size: 0.8462rem; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: var(--text-primary);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-md); font-family: var(--font-mono);
+  font-size: 0.8462rem; line-height: var(--line-height-relaxed); white-space: pre-wrap; word-break: break-word; color: var(--text-primary);
 }
 .ctx-kv-table { width: 100%; border-collapse: collapse; font-size: 0.8462rem; }
 .ctx-kv-table td { padding: var(--spacing-6) var(--spacing-8); border-bottom: 1px solid var(--divider-primary); vertical-align: top; color: var(--text-primary); word-break: break-word; }

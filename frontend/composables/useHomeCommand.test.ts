@@ -38,6 +38,7 @@ const isRunning = ref(false)
 /** 意图待批档：composable 发送前会读它拼后缀，mock 必须同形否则读出 undefined */
 const intentPending = ref<Record<string, boolean>>({ plan: false, spec: false, goal: false })
 const clearIntentPending = vi.fn(() => { intentPending.value = { plan: false, spec: false, goal: false } })
+let planDraftText = ''
 const info = vi.fn()
 const error = vi.fn()
 
@@ -56,6 +57,8 @@ vi.mock('@/stores/ssh-ai', () => ({
     get pendingAttachments() { return pendingAttachments.value },
     get uploadingAttachments() { return uploadingAttachments.value },
     get intentPending() { return intentPending.value },
+    get planDraftText() { return planDraftText },
+    set planDraftText(v: string) { planDraftText = v },
     clearIntentPending,
   }),
 }))
@@ -85,6 +88,27 @@ describe('useHomeCommand', () => {
     setSharedDraft.mockClear()
     isRunning.value = false
     intentPending.value = { plan: false, spec: false, goal: false }
+    planDraftText = ''
+  })
+
+  it('Plan chip：不带草稿传 planIntent，带手写草稿传 planDraftSteps，均不拼进正文', async () => {
+    intentPending.value = { plan: true, spec: false, goal: false }
+    const c = useHomeCommand()
+    c.draft.value = '调整 nginx 配置'
+    expect(await c.submit()).toBe(true)
+    const first = sendMessage.mock.calls[0] as unknown as [string, { planIntent?: boolean; planDraftSteps?: string[] }]
+    expect(first[0]).toBe('调整 nginx 配置')
+    expect(first[1].planIntent).toBe(true)
+    expect(first[1].planDraftSteps).toEqual([])
+    expect(planDraftText).toBe('')
+
+    intentPending.value = { plan: true, spec: false, goal: false }
+    planDraftText = ' 备份配置 \n下发配置\n\n校验语法'
+    c.draft.value = '调整 nginx 配置'
+    expect(await c.submit()).toBe(true)
+    const second = sendMessage.mock.calls[1] as unknown as [string, { planIntent?: boolean; planDraftSteps?: string[] }]
+    expect(second[0]).toBe('调整 nginx 配置')
+    expect(second[1].planDraftSteps).toEqual(['备份配置', '下发配置', '校验语法'])
   })
 
   it('技能是随消息的一次性附加：发出去之后清空，下一条不静默复用', async () => {
@@ -123,6 +147,7 @@ describe('useHomeCommand', () => {
     expect(sendMessage).toHaveBeenCalledWith('', {
       approval: 'normal', skillIds: [],
       attachments: [{ file_id: 'f1', filename: 'nginx.log', content: 'boom', truncated: false }],
+      pluginIds: undefined, planIntent: false, planDraftSteps: [],
     })
   })
 
@@ -133,7 +158,7 @@ describe('useHomeCommand', () => {
     expect(await c.submit()).toBe(true)
     expect(sendMessage).toHaveBeenCalledWith(
       '把 nginx worker_connections 提到 4096',
-      { approval: 'auto', skillIds: [], attachments: [] },
+      { approval: 'auto', skillIds: [], attachments: [], pluginIds: undefined, planIntent: false, planDraftSteps: [] },
     )
   })
 
@@ -144,7 +169,7 @@ describe('useHomeCommand', () => {
     expect(await c.submit()).toBe(true)
     expect(sendMessage).toHaveBeenCalledWith(
       '查一下磁盘',
-      { approval: 'normal', skillIds: ['sk-log', 'sk-disk'], attachments: [] },
+      { approval: 'normal', skillIds: ['sk-log', 'sk-disk'], attachments: [], pluginIds: undefined, planIntent: false, planDraftSteps: [] },
     )
   })
 
@@ -159,6 +184,7 @@ describe('useHomeCommand', () => {
         approval: 'normal',
         skillIds: [],
         attachments: [{ file_id: 'f1', filename: 'nginx.log', content: 'boom', truncated: false }],
+        pluginIds: undefined, planIntent: false, planDraftSteps: [],
       },
     )
     expect(pendingAttachments.value).toEqual([])

@@ -560,7 +560,7 @@ onUnmounted(() => {
   gap: var(--spacing);
   height: 36px;
   padding: 0 var(--padding);
-  border-bottom: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--divider-primary);
   font-size: 0.8462rem;
   font-weight: 600;
   color: var(--text-tertiary);

@@ -1,9 +1,9 @@
 /**
  * 「意图先行」三 chip（plan / spec / goal）的纯逻辑（UI 无关）。
  *
- * 红线：意图声明是 prompt 注入，不是执行姿态 —— 本模块只产出用户口吻的
- * 句子与文本推导，不涉及任何下发参数；服务端推导与批准门零改动。
- * 意图句是唯一事实源：发送时拼接（useHomeCommand）与渲染层 badge 推导
+ * Goal / Spec 意图声明是 prompt 注入，不是执行姿态；Plan 已改为结构化入口
+ * （plan_intent 参数 + 确认门），不再拼句子，下面的 plan 句仅用于历史消息 badge 兜底。
+ * 意图句是唯一事实源：Goal/Spec 发送拼接（useHomeCommand）与历史消息 badge 推导
  * （MessageItem）都从这里取，两边漂移会让 badge 撒谎。
  */
 

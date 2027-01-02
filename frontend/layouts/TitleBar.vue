@@ -262,7 +262,7 @@ async function close() { await api?.windowClose() }
 .titlebar-action-btn .ai-text {
   font-size: 0.8462rem;
   font-weight: 600;
-  letter-spacing: 0.5px;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 /* 常显 2 字标签：≥1024px 展开（可发现性优先），以下由断点收纳为纯图标。

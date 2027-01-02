@@ -90,11 +90,11 @@ def _parse_json_list(raw: object, field: str) -> Optional[tuple]:
     return tuple(str(x) for x in value)
 
 
-# 研究/文案包共享的「无执行」工具允许集：联网检索 + 待办 + 技能 + 子Agent + 记忆 + 经验检索。
+# 研究/文案包共享的「无执行」工具允许集：联网检索 + 技能 + 子Agent + 记忆 + 经验检索。
 # 不含 shell_exec / ops_* / file_* / job_* / undo_restore / read_image —— 执行工具物理缺席。
 _DOMAIN_READONLY_TOOLS = (
     "web_search", "web_fetch",
-    "todo_write", "load_skill", "spawn_subagent",
+    "load_skill", "spawn_subagent",
     "memory_search", "memory_add", "memory_invalidate", "block_update",
     "runbook_search",
 )

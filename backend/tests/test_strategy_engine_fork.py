@@ -1,20 +1,18 @@
 """M0 强制分叉引擎 — 主引擎按 route_decision 真实切换执行拓扑的回归。
 
 与纯 metadata 单测的区别：这里用真实 Reins + 真实 PlanModeGuard + 真实
-goal_propose / plan_propose 工具 + 隔离 SQLite 库跑完整 Driver.drive 循环，验证：
+goal_propose / plan_write / plan_step 工具 + 隔离 SQLite 库跑完整 Driver.drive 循环，验证：
 - react_direct / 无 route_decision：权限、工具表、消息流零干预；
 - plan_replan：强制 permission_mode='plan'、工具表裁剪、写操作被硬拦截、
-  新计划提案后立刻停在待批准（CompletionGuard 不会把它弹回）、纯文本不交计划有界纠偏后
-  安全停机、已有待批计划的追问不被截停、已批准计划恢复执行拓扑；
+  需确认的新计划立刻停在待确认（CompletionGuard 不会把它弹回）、纯文本最多一次
+  轻提醒后正常文字交付、已有待确认计划的追问不被截停、active 计划恢复执行拓扑；
 - 运行期连败升级 plan_replan：非重分类轮也立即切换权限与工具面并发出 route 更新；
 - parallel_fanout：引擎在首次 LLM 调用前确定性预扇出一次 fanout_recon、消息配对完整、
   跨机任务带各自会话、未绑定 IP 不冒用当前会话、工具缺失时显式回退；
-- 用户批准计划路由：draft goal 激活为 active（裁决字段不被污染）+ 调度行幂等建立，
-  之后能被 GoalContinuationEngine 的 list_due 领到。
+- 用户确认计划路由：原子置 active + approved_by='user'，不激活 goal 也不建后台调度行。
 """
 from __future__ import annotations
 
-import time
 from types import SimpleNamespace
 
 import pytest
@@ -22,17 +20,17 @@ import pytest
 import database as db
 import db._conn as _conn_mod
 from agent.harness.contracts import (
-    AgentConfig, LLMOutput, ReinPoint, RunContext, State, ToolCall, ToolResult, TraceEvent,
+    AgentConfig, LLMOutput, RunContext, State, ToolCall, ToolResult, TraceEvent,
 )
 from agent.harness.driver import Driver
 from agent.harness.reins.core import Reins
-from agent.harness.reins.goal_plan import GoalPlanDeltaRein, ensure_goal_plan_reins
+from agent.harness.reins.goal_plan import GoalPlanDeltaRein
 from agent.harness.reins.plan_mode import PlanModeGuard
 from agent.harness.telemetry import SSEAdapter
 from agent.intent_router import ExecutionStrategy, RouteDecision
 from agent.tools import ToolContext
-from agent.tools.builtin.goal_plan_tools import GoalProposeTool, PlanProposeTool
-from db import goal_continuation, goal_plan_store
+from agent.tools.builtin.goal_plan_tools import GoalProposeTool, PlanStepTool, PlanWriteTool
+from db import goal_plan_store
 from routes import goal_plan as goal_plan_routes
 
 
@@ -42,7 +40,6 @@ def goal_db(tmp_path):
     db._close_all_connections() if hasattr(db, "_close_all_connections") else None
     db.init_db(str(tmp_path / "strategy-fork.db"))
     goal_plan_store._reset_memo_for_tests()
-    goal_continuation._reset_memo_for_tests()
     try:
         yield
     finally:
@@ -51,7 +48,6 @@ def goal_db(tmp_path):
             db.init_db(original)
         db._close_all_connections()
         goal_plan_store._reset_memo_for_tests()
-        goal_continuation._reset_memo_for_tests()
 
 
 class _Telemetry:
@@ -76,11 +72,12 @@ class _Saddle:
     def __init__(self, include_fanout: bool = True, fail_shell: bool = False):
         self.real_tools = {
             "goal_propose": GoalProposeTool(),
-            "plan_propose": PlanProposeTool(),
+            "plan_write": PlanWriteTool(),
+            "plan_step": PlanStepTool(),
         }
         self.names = [
             "shell_exec", "file_write", "sys_overview",
-            "goal_propose", "plan_propose", "step_transition",
+            "goal_propose", "plan_write", "plan_step",
         ] + (["fanout_recon"] if include_fanout else [])
         self.executed: list[tuple[str, dict, str]] = []
         self.fanout_calls: list[dict] = []
@@ -92,7 +89,10 @@ class _Saddle:
     async def execute(self, tc, ctx, auto_rollback=True):
         self.executed.append((tc.name, tc.args, ctx.metadata.get("permission_mode") or ""))
         if tc.name in self.real_tools:
-            tctx = ToolContext(conversation_id=ctx.conversation_id, ssh_session_id=ctx.ssh_session_id)
+            tctx = ToolContext(
+                conversation_id=ctx.conversation_id, ssh_session_id=ctx.ssh_session_id,
+                metadata=ctx.metadata, agent_run_id=ctx.run_id,
+            )
             res = await self.real_tools[tc.name].execute(tctx, **tc.args)
             return ToolResult(success=res.success, output=res.output or "", error=res.error or ""), None
         if tc.name == "fanout_recon":
@@ -167,7 +167,7 @@ def _reins_with_plan_guard(*, with_gp_reins: bool = True) -> Reins:
     reins = Reins()
     reins.register(PlanModeGuard())
     if with_gp_reins:
-        ensure_goal_plan_reins(reins)
+        reins.register(GoalPlanDeltaRein())
     return reins
 
 
@@ -227,9 +227,9 @@ async def test_plan_replan_forces_readonly_and_stops_at_approval_without_guard_b
             ToolCall(id="w1", name="file_write", args={"path": "/tmp/x", "content": "bad"}),
             ToolCall(id="g1", name="goal_propose", args={"statement": "服务配置安全升级", "title": "升级配置"}),
         ]),
-        # 第 2 轮提交计划 → 应立即停批，不再发起第 3 轮 LLM
+        # 第 2 轮提交计划 → 应立即停在待确认，不再发起第 3 轮 LLM
         LLMOutput(content="调研完毕，提交计划", tool_calls=[
-            ToolCall(id="p1", name="plan_propose", args={"steps": [
+            ToolCall(id="p1", name="plan_write", args={"steps": [
                 {"title": "备份配置"}, {"title": "下发配置并校验"},
             ]}),
         ]),
@@ -241,15 +241,15 @@ async def test_plan_replan_forces_readonly_and_stops_at_approval_without_guard_b
     assert ctx.state == State.COMPLETED
     assert ctx.metadata["route_stop_reason"] == "awaiting_plan_approval"
     assert ctx.metadata["permission_mode"] == "plan"
-    assert len(stirrups.calls) == 2, "提交待批准计划后必须立即停止，不能继续空转或被自检弹回"
-    assert judge.calls == 0, "等待批准不能被 CompletionGuard 误判为假完成而打回"
+    assert len(stirrups.calls) == 2, "提交待确认计划后必须立即停止，不能继续空转或被自检弹回"
+    assert judge.calls == 0, "等待确认不能被 CompletionGuard 误判为假完成而打回"
     assert all(tc[0] != "file_write" for tc in saddle.executed), "写工具必须被 PlanModeGuard 拦在 Saddle 之外"
     assert any(e.kind == "plan_mode_block" or "拦截" in str(e.payload) for e in events)
 
     for call in stirrups.calls:
         assert call["permission_mode"] == "plan"
         assert "file_write" not in call["tools"]
-        assert "plan_propose" in call["tools"] and "goal_propose" in call["tools"]
+        assert "plan_write" in call["tools"] and "goal_propose" in call["tools"]
         assert "shell_exec" in call["tools"], "只读 shell 命令经内容级白名单仍可用于只读调研"
 
     plan = goal_plan_store.get_active_plan(cid)
@@ -257,11 +257,12 @@ async def test_plan_replan_forces_readonly_and_stops_at_approval_without_guard_b
     assert goal_plan_store.get_goal_by_conversation(cid)["status"] == "draft"
 
     snap_events = [e for e in events if e.kind == "goal_plan_progress" and e.payload.get("mode") == "snapshot"]
-    assert snap_events, "新提案必须推送 snapshot 进度信号供前端拉取最新计划步骤"
+    assert snap_events, "新计划必须推送 snapshot 进度信号"
     sse_snap = SSEAdapter.to_sse_dict(snap_events[-1])
     assert sse_snap["type"] == "goal_plan_progress" and "steps" not in sse_snap
+    assert len(sse_snap.get("plan_steps") or []) == 2
     done_ev = [e for e in events if e.kind == "done"][-1]
-    assert done_ev.payload["state"] == "completed" and "等待批准" in done_ev.payload["content"]
+    assert done_ev.payload["state"] == "completed" and "等待确认" in done_ev.payload["content"]
 
 
 @pytest.mark.asyncio
@@ -312,8 +313,89 @@ async def test_plan_replan_preexisting_awaiting_plan_allows_user_qa_without_cuto
 
 
 @pytest.mark.asyncio
-async def test_plan_replan_text_only_retries_bounded_then_stops_without_writes(goal_db):
-    cid = db.create_conversation("纯文本拖延")["id"]
+async def test_plan_replan_review_plan_write_lets_model_explain_changes(goal_db):
+    cid = db.create_conversation("答疑改草稿")["id"]
+    goal = goal_plan_store.create_goal(cid, "升级", "安全升级服务")
+    plan = goal_plan_store.create_plan_with_steps(cid, goal["goal_id"], [{"title": "重启服务"}])
+    assert plan and plan["status"] == "awaiting_approval"
+
+    ctx = _build_ctx(mode="plan")
+    ctx.conversation_id = cid
+    _seed_route(ctx, ExecutionStrategy.PLAN_REPLAN)
+    judge = _JudgeClient()
+    saddle = _Saddle()
+    stirrups = _Stirrups([
+        LLMOutput(tool_calls=[
+            ToolCall(id="pw1", name="plan_write", args={"steps": [
+                {"title": "备份配置"}, {"title": "重启服务"},
+            ]}),
+        ]),
+        LLMOutput(content="已加入「备份配置」作为第 1 步，其余不变；请在计划卡确认后执行。"),
+    ])
+    stirrups.llm_client = judge
+    harness = _make_harness(stirrups, saddle, _reins_with_plan_guard())
+    events = await _drive(harness, ctx)
+
+    assert len(stirrups.calls) == 2, "答疑相原地改草稿后应让模型再输出一轮改动说明，不能在工具后轮截停"
+    assert ctx.state == State.COMPLETED
+    assert ctx.metadata.get("route_stop_reason") != "awaiting_plan_approval"
+    assert ctx.metadata.get("permission_mode") == "plan"
+    assert "_plan_gate_stop" not in ctx.metadata
+    assert judge.calls == 0
+
+    after = goal_plan_store.get_active_plan(cid)
+    assert after and after["status"] == "awaiting_approval"
+    titles = [s["title"] for s in goal_plan_store.get_steps(after["plan_id"])]
+    assert titles == ["备份配置", "重启服务"]
+
+    done_ev = [e for e in events if e.kind == "done"][-1]
+    assert "已加入「备份配置」" in done_ev.payload["content"]
+    assert "【计划已就绪，等待确认】" not in done_ev.payload["content"]
+
+
+@pytest.mark.asyncio
+async def test_plan_gate_note_distinguishes_new_plan_from_major_change(goal_db):
+    # 新建确认门：不含「重大调整」字样
+    cid_new = db.create_conversation("新建确认门文案")["id"]
+    ctx_new = _build_ctx(mode="plan")
+    ctx_new.conversation_id = cid_new
+    _seed_route(ctx_new, ExecutionStrategy.PLAN_REPLAN)
+    stirrups_new = _Stirrups([
+        LLMOutput(tool_calls=[
+            ToolCall(id="pn", name="plan_write", args={"steps": [{"title": "备份"}, {"title": "变更"}]}),
+        ]),
+    ])
+    events_new = await _drive(_make_harness(stirrups_new, _Saddle(), _reins_with_plan_guard()), ctx_new)
+    done_new = [e for e in events_new if e.kind == "done"][-1].payload["content"]
+    assert ctx_new.metadata.get("route_stop_reason") == "awaiting_plan_approval"
+    assert "已生成/更新" in done_new and "重大调整" not in done_new
+
+    # 执行中重大调整退回：说明退回原因
+    cid_major = db.create_conversation("大改退回文案")["id"]
+    goal = goal_plan_store.create_goal(cid_major, "变更", "变更 10.0.0.1 配置")
+    plan = goal_plan_store.create_plan_with_steps(
+        cid_major, goal["goal_id"], [{"title": "检查 10.0.0.1"}, {"title": "备份配置"}])
+    goal_plan_store.approve_plan(plan["plan_id"])
+    ctx_major = _build_ctx(mode="normal")
+    ctx_major.conversation_id = cid_major
+    ctx_major.metadata["target_host"] = "10.0.0.1"
+    _seed_route(ctx_major, ExecutionStrategy.PLAN_REPLAN)
+    stirrups_major = _Stirrups([
+        LLMOutput(tool_calls=[
+            ToolCall(id="pm", name="plan_write", args={"steps": [
+                {"title": "检查 10.0.0.1"}, {"title": "登录 10.0.0.2 下发配置"},
+            ]}),
+        ]),
+    ])
+    events_major = await _drive(_make_harness(stirrups_major, _Saddle(), _reins_with_plan_guard()), ctx_major)
+    done_major = [e for e in events_major if e.kind == "done"][-1].payload["content"]
+    assert ctx_major.metadata.get("route_stop_reason") == "awaiting_plan_approval"
+    assert "因执行中重大调整退回待确认" in done_major and "10.0.0.2" in done_major
+
+
+@pytest.mark.asyncio
+async def test_plan_replan_text_only_retries_once_then_completes_normally(goal_db):
+    cid = db.create_conversation("纯文本说明方案")["id"]
     ctx = _build_ctx(mode="normal", max_iter=15)
     ctx.conversation_id = cid
     _seed_route(ctx, ExecutionStrategy.PLAN_REPLAN)
@@ -321,21 +403,18 @@ async def test_plan_replan_text_only_retries_bounded_then_stops_without_writes(g
     judge = _JudgeClient()
     stirrups = _Stirrups([
         LLMOutput(content="我觉得可以分三步走，第一步先备份……"),
-        LLMOutput(content="下面详细展开文字版计划……"),
-        LLMOutput(content="还是只给文字总结，不调计划工具。"),
-        LLMOutput(content="第 4 段纯文本"),
+        LLMOutput(content="直接给出文字版方案总结。"),
+        LLMOutput(content="多余的第 3 段"),
     ])
     stirrups.llm_client = judge
     harness = _make_harness(stirrups, saddle, _reins_with_plan_guard())
-    events = await _drive(harness, ctx)
+    await _drive(harness, ctx)
 
-    assert len(stirrups.calls) == 3, f"有界纠偏 2 次后必须停止，实际调了 {len(stirrups.calls)} 轮"
+    assert len(stirrups.calls) == 2, f"最多一次轻提醒后即允许文字交付，实际调了 {len(stirrups.calls)} 轮"
     assert ctx.state == State.COMPLETED
-    assert ctx.metadata["route_stop_reason"] == "plan_not_produced"
+    assert ctx.metadata.get("route_stop_reason") != "plan_not_produced"
     assert goal_plan_store.get_active_plan(cid) is None
-    assert all(tc[0] not in ("file_write",) for tc in saddle.executed)
     assert judge.calls == 0
-    assert any("未产出可批准计划" in str(e.payload.get("content", "")) for e in events)
 
 
 @pytest.mark.asyncio
@@ -364,6 +443,39 @@ async def test_plan_replan_user_approved_plan_restores_execution_tools(goal_db):
     assert any(tc[0] == "file_write" for tc in saddle.executed), "已批准计划执行期不得再拦截写工具"
 
 
+@pytest.mark.asyncio
+async def test_plan_replan_first_tool_call_carries_current_step_no_without_plan_step(goal_db):
+    """模型未先调 plan_step 直接执行命令时，首批 tool_call_start 也要带上当前步骤序号。"""
+    cid = db.create_conversation("首工具带步骤号")["id"]
+    goal = goal_plan_store.create_goal(cid, "执行", "执行已批准变更")
+    plan = goal_plan_store.create_plan_with_steps(
+        cid, goal["goal_id"], [{"title": "备份"}, {"title": "下发"}, {"title": "验证"}])
+    goal_plan_store.approve_plan(plan["plan_id"])
+    steps = goal_plan_store.get_steps(plan["plan_id"])
+    goal_plan_store.update_step_status(steps[0]["step_id"], "in_progress")
+    goal_plan_store.update_step_status(steps[0]["step_id"], "completed")
+    goal_plan_store.update_step_status(steps[1]["step_id"], "in_progress")
+
+    ctx = _build_ctx(mode="normal")
+    ctx.conversation_id = cid
+    ctx.metadata["_goal_self_checked"] = True
+    ctx.metadata["_current_step_no"] = 0
+    ctx.config.completion_guard_enabled = False
+    _seed_route(ctx, ExecutionStrategy.PLAN_REPLAN)
+    saddle = _Saddle()
+    stirrups = _Stirrups([
+        LLMOutput(tool_calls=[ToolCall(id="s1", name="shell_exec", args={"command": "systemctl status app"})]),
+        LLMOutput(content="当前状态已确认"),
+    ])
+    harness = _make_harness(stirrups, saddle, _reins_with_plan_guard())
+    events = await _drive(harness, ctx)
+
+    starts = [e for e in events if e.kind == "tool_call_start" and e.payload.get("tool") == "shell_exec"]
+    assert starts and starts[0].payload.get("step_no") == 2
+    sse_start = SSEAdapter.to_sse_dict(starts[0])
+    assert sse_start["type"] == "tool_call_start" and sse_start["step_no"] == 2
+
+
 # ── 运行期升级：非重分类轮也立刻切到计划档 ─────────────────────────────────
 
 
@@ -383,7 +495,7 @@ async def test_runtime_reroute_on_consecutive_failures_switches_permission_and_t
             ToolCall(id="w9", name="file_write", args={"path": "/tmp/z", "content": "x"}),
             ToolCall(id="g9", name="goal_propose", args={"statement": "换路径恢复文件"}),
         ]),
-        LLMOutput(tool_calls=[ToolCall(id="p9", name="plan_propose", args={"steps": [{"title": "换源恢复"}]})]),
+        LLMOutput(tool_calls=[ToolCall(id="p9", name="plan_write", args={"steps": [{"title": "换源恢复"}]})]),
     ])
     stirrups.llm_client = _JudgeClient()
     harness = _make_harness(stirrups, saddle, _reins_with_plan_guard())
@@ -466,63 +578,43 @@ async def test_parallel_fanout_missing_tool_falls_back_to_react():
     assert ctx.state == State.COMPLETED and len(stirrups.calls) == 1
 
 
-# ── 用户批准 REST 闭环：draft goal 激活 + 调度行幂等补齐 + 持续引擎可领取 ────
+# ── 用户确认 REST 闭环：plan active + goal 不被污染 + 无后台调度 ────
 
 
 @pytest.mark.asyncio
-async def test_approve_plan_route_activates_goal_and_enables_continuation(goal_db, monkeypatch):
-    monkeypatch.setattr(goal_plan_routes, "_wake_engine", lambda: None)
-    cid = db.create_conversation("批准后持续执行")["id"]
+async def test_approve_plan_route_sets_active_without_touching_goal_or_background(goal_db):
+    cid = db.create_conversation("确认后前台执行")["id"]
     goal = goal_plan_store.create_goal(cid, "部署", "完成灰度部署")
     plan = goal_plan_store.create_plan_with_steps(cid, goal["goal_id"], [
         {"title": "灰度 10%"}, {"title": "全量发布"},
     ])
-    now = int(time.time())
     assert goal["status"] == "draft"
-    assert goal_continuation.list_due(now, 10) == [], "draft goal + 待批 plan 不能被持续引擎领取"
 
     approved = await goal_plan_routes.approve_plan(plan["plan_id"])
-    assert approved["status"] == "approved" and approved["approved_by"] == "user"
+    assert approved["status"] == "active" and approved["approved_by"] == "user"
 
     g_after = goal_plan_store.get_goal_by_conversation(cid)
-    assert g_after["status"] == "active"
-    assert g_after["adjudication"] == "pending" and g_after["adjudicated_by"] == "", "批准计划 ≠ 目标达成裁决"
+    assert g_after["status"] == "draft"
+    assert g_after["adjudication"] == "pending" and g_after["adjudicated_by"] == ""
 
-    row = goal_continuation.get(goal["goal_id"])
-    assert row is not None and row["paused"] == 0 and row["attempts"] == 0
-    due_ids = [r["goal_id"] for r in goal_continuation.list_due(now + 60, 10)]
-    assert goal["goal_id"] in due_ids, "用户批准后必须能被 GoalContinuationEngine.list_due 领到"
-
-    # 幂等：已有调度行再次 ensure_scheduled 返回 False 且不重置状态
-    assert goal_continuation.ensure_scheduled(goal["goal_id"]) is False
-    # 模型工具源码未变、二次批准 REST 仍被拒（只能批准一次）
     from fastapi import HTTPException
     with pytest.raises(HTTPException):
         await goal_plan_routes.approve_plan(plan["plan_id"])
 
 
-def test_ensure_scheduled_and_ensure_goal_plan_reins_are_idempotent(goal_db):
-    assert goal_continuation.ensure_scheduled("nonexistent-goal") is False
-    reins = Reins()
-    assert ensure_goal_plan_reins(reins) is True
-    assert ensure_goal_plan_reins(reins) is True
-    post_items = reins._interceptors[ReinPoint.POST_TOOL_CALL]
-    assert sum(isinstance(i, GoalPlanDeltaRein) for i in post_items) == 1
-    assert ensure_goal_plan_reins(SimpleNamespace()) is False  # 无 register 的测试桩安全降级
-
-
 @pytest.mark.asyncio
-async def test_delta_rein_uses_snapshot_for_plan_propose_and_sse_clean(goal_db):
+async def test_delta_rein_emits_full_snapshot_for_plan_tools(goal_db):
     cid = db.create_conversation("进度投影")["id"]
     goal = goal_plan_store.create_goal(cid, "g", "statement")
     plan = goal_plan_store.create_plan_with_steps(cid, goal["goal_id"], [{"title": "s1"}, {"title": "s2"}])
     ctx = RunContext.new("t", conversation_id=cid)
-    ctx.current_tool_call = {"tool": "plan_propose", "args": {}, "success": True}
+    ctx.current_tool_call = {"tool": "plan_write", "args": {}, "success": True}
     dec = await GoalPlanDeltaRein().check(ctx)
     assert len(dec.events) == 1 and dec.events[0].payload["mode"] == "snapshot"
     assert ctx.metadata["_gp_plan_id"] == plan["plan_id"]
     sse = SSEAdapter.to_sse_dict(dec.events[0])
-    assert sse["mode"] == "snapshot" and sse["plan"]["plan_id"] == plan["plan_id"] and "step" not in sse
+    assert sse["mode"] == "snapshot" and sse["plan"]["plan_id"] == plan["plan_id"]
+    assert len(sse["plan_steps"]) == 2 and "step" not in sse
 
 
 # ── Worker 跨会话参数透传链路 ──────────────────────────────────────────────

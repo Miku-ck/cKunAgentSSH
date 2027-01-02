@@ -150,6 +150,11 @@
                   :class="{ active: centerView === 'stats' }"
                   @click="switchCenterView('stats')"
                 >统计</button>
+                <button
+                  type="button" role="tab" :aria-selected="centerView === 'reflection'"
+                  :class="{ active: centerView === 'reflection' }"
+                  @click="switchCenterView('reflection')"
+                >反思</button>
               </div>
               <div class="tw-toolbar-spacer" />
               <span v-if="!inspOpen" class="tw-insp-hint">
@@ -175,6 +180,12 @@
               v-show="centerView === 'stats'"
               :spans="spans" :events="bundle?.events || []" :stream="stream"
               :selected-span-id="statsFocusSpanId" @select="onStatsRowSelect"
+            />
+            <TraceReflectionPanel
+              v-show="centerView === 'reflection'"
+              :trace-id="traceObj?.trace_id || ''"
+              :spans="spans" :selected-span-id="inspOpen ? activeSpanId : ''"
+              @select-span="onTreeSelect"
             />
           </div>
 
@@ -237,6 +248,7 @@ import TraceTreePanel from './TraceTreePanel.vue'
 import TraceStreamPanel from './TraceStreamPanel.vue'
 import TraceStatsPanel from './TraceStatsPanel.vue'
 import TraceStatsNav from './TraceStatsNav.vue'
+import TraceReflectionPanel from './TraceReflectionPanel.vue'
 import TraceInspector from './TraceInspector.vue'
 import { useResolvedSpan } from './use-span-io'
 import { isInitSystemItem } from './tw-system'
@@ -306,7 +318,7 @@ const statsFocusSpanId = ref('')
 const statsPanelRef = ref<InstanceType<typeof TraceStatsPanel> | null>(null)
 const selectedRowId = ref('')
 const hlCtxId = ref<number | null>(null)
-const centerView = ref<'stream' | 'tree' | 'stats'>('stream')
+const centerView = ref<'stream' | 'tree' | 'stats' | 'reflection'>('stream')
 /* 检查器宽度：默认 42%，可拖拽（28%~60%） */
 const inspWidthPct = ref(42)
 const workspaceEl = ref<HTMLElement | null>(null)
@@ -507,7 +519,7 @@ function onTreeSelect(spanId: string) {
   hlCtxId.value = null
 }
 
-function switchCenterView(view: 'stream' | 'tree' | 'stats') {
+function switchCenterView(view: 'stream' | 'tree' | 'stats' | 'reflection') {
   centerView.value = view
   // 切换中栏页签（消息流/树与瀑布/统计）一律收起右侧详情并清掉行选中，由目标页签点击重新联动
   closeInspector()

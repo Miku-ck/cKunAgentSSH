@@ -81,7 +81,7 @@ export const useExecTargetStore = defineStore('execTarget', () => {
   const loading = ref(false)
   const error = ref('')
   /** 目录面列的就是这一份：用户打开过的目录，最近在前。空 = 还没打开过任何文件夹，
-   *  目录面只剩「＋ 新建工作区」一行（不预读会话 / 工作树 / 仓库）。 */
+   *  目录面只剩「＋ 新增工作区」一行（不预读会话 / 工作树 / 仓库）。 */
   const recentDirs = ref<string[]>(readRecentDirs())
 
   /** AI 专属 SSH 会话 id（用户在 AI 输入框选中连接后由 connectAiRemote 建立）。
@@ -176,7 +176,7 @@ export const useExecTargetStore = defineStore('execTarget', () => {
    *
    *  本地**没有绑定目录**时返回空串，不编「主目录」（2026-11-11 用户口径）：
    *  主目录不是用户选的项目，写在 chip 上等于把所有「没选目录」的状态都谎报成
-   *  同一个位置。空值的文案由界面决定（现在那枚 chip 变成「＋ 新建工作区」入口）。 */
+   *  同一个位置。空值的文案由界面决定（现在那枚 chip 变成「＋ 新增工作区」入口）。 */
   /** 当前远程落点的会话是否已经不在了（主进程移除 / 重连放弃 / 探测反证）。
    *  chip 与 title 都要据此改口，别再把它画成一个活着的 home 目录。 */
   const activeDirUnavailable = computed(() => {

@@ -1,13 +1,10 @@
 """goal/plan run 前装配 — 提示词注入段、permission_mode 推导、metadata 填充。
 
-取代旧 routes/agent.py 的四件套（_WORKFLOW_MODE_PROMPTS / _paired_permission_mode
-/ _load_active_goal_text / _setup_goal）。单一出口 load_goal_plan_state：
-
-- injection：goal（陈述 + criteria）→ 活动 plan 步骤（含状态与证据）→
-  [工作流] 收敛纪律。无结构化内容时为空串，调用方据此跳过注入；
-- force_plan：存在 awaiting_approval plan 时为 True —— 服务端**不信任前端**
-  下发的 permission_mode，强制本次 run 进入只读计划档（PlanModeGuard 硬拦截
-  + PlanDisciplineRein 纪律注入），否则「等待批准」只是提示词约定；
+单一出口 load_goal_plan_state：
+- injection：goal（陈述 + criteria，原口径保留）→ 活动 plan 步骤（带 1 起始序号、
+  状态与证据/受阻说明，不带 UUID）→ 简短工作方式提示；
+- force_plan：存在 awaiting_approval plan 时为 True —— 服务端强制本次 run 只读
+  （PlanModeGuard 硬拦截写工具/写命令，plan_write/plan_step 在白名单内可用）；
 - metadata：per-run 指针缓存（_gp_*）与 completion guard 兼容键
   （_goal_text / _goal_self_checked，见 test_completion_guard）。
 
@@ -21,10 +18,6 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-# 等待批准 → 本次 run 只读（批准门的服务端推导面；用户批准后恢复审批档）
-# approved / active 刻意不在此集合：批准动作（approved_by='user'）本身就是
-# 解除只读的合法判据；若继续强制，执行步骤需要的写操作会被 PlanModeGuard
-# 永远拦住，而 plan 从不落 completed（步骤完成 ≠ 目标达成）。
 _PLAN_STATUS_FORCE_PLAN = ("awaiting_approval",)
 
 
@@ -40,6 +33,7 @@ def load_goal_plan_state(conversation_id: str) -> dict[str, Any]:
         "goal_statement": "",
         "criteria_json": "[]",
         "is_conversation_only": False,
+        "plan_active": False,
     }
     if not conversation_id:
         return empty
@@ -62,6 +56,11 @@ def load_goal_plan_state(conversation_id: str) -> dict[str, Any]:
         return state
 
     lines: list[str] = []
+    # 目标陈述/criteria/步骤标题/证据/受阻说明都是模型可写或由工具活动汇总来的动态文本，
+    # 会拼进 system prompt 的 [目标]/[计划] 段：逐字段清洗（压平换行 + 中和行首伪段头），
+    # 否则可借步骤标题里的 "\n[系统拦截] …" 伪造受信任段头。纯文本清洗对正常内容无变化。
+    from agent.prompt_safety import sanitize_prompt_field
+
     if goal is not None:
         state["goal_id"] = goal["goal_id"]
         state["goal_statement"] = goal["statement"]
@@ -69,12 +68,12 @@ def load_goal_plan_state(conversation_id: str) -> dict[str, Any]:
         state["criteria_json"] = json.dumps(criteria, ensure_ascii=False)
         lines.append("[目标]")
         lines.append("本次任务的成功标准（执行中以此为准）：")
-        lines.append(goal["statement"])
+        lines.append(sanitize_prompt_field(goal["statement"]))
         if criteria:
             lines.append("逐条标准（x 为用户已确认达成）：")
             for item in criteria:
                 mark = "x" if bool(item.get("met")) else " "
-                text = str(item.get("text") or "").strip()
+                text = sanitize_prompt_field(item.get("text") or "")
                 if text:
                     lines.append(f"- [{mark}] {text}")
 
@@ -83,53 +82,55 @@ def load_goal_plan_state(conversation_id: str) -> dict[str, Any]:
         state["plan_id"] = plan["plan_id"]
         state["plan_version"] = plan["version"]
         state["force_plan"] = plan["status"] in _PLAN_STATUS_FORCE_PLAN
+        state["plan_active"] = plan["status"] in ("active", "approved")
         status_label = {
-            "awaiting_approval": "等待用户批准（批准前只能只读调研）",
-            "approved": "已批准，可以执行",
-            "active": "执行中",
+            "awaiting_approval": "待用户确认（确认前只能只读调研）",
+            "active": "执行中（本轮可按计划推进）",
+            "completed": "已全部完成",
         }.get(plan["status"], plan["status"])
         lines.append("[计划]")
-        lines.append(f"当前计划 v{plan['version']}（{status_label}），共"
-                     f" {progress.get('total', len(steps))} 步、已完成"
-                     f" {progress.get('completed', 0)} 步。按步骤推进，"
-                     "每步用 step_transition 更新状态，完成必须附 evidence。")
+        lines.append(
+            f"当前计划 v{plan['version']}（{status_label}），共"
+            f" {progress.get('total', len(steps))} 步、已完成"
+            f" {progress.get('completed', 0)} 步。"
+        )
         for step in steps:
             mark = {"pending": " ", "in_progress": "▶", "completed": "✓",
                     "blocked": "!", "skipped": "-"}.get(step["status"], " ")
-            line = f"- [{mark}] #{step['ordinal']} {step['title']} (id={step['step_id']})"
+            title = sanitize_prompt_field(step["title"])
+            line = f"- [{mark}] #{step['ordinal']} {title}"
+            detail = sanitize_prompt_field(step.get("detail") or "")
+            if detail:
+                line += f"（{detail[:80]}）"
             if step["status"] == "completed" and step["evidence"]:
-                line += f" — 证据：{step['evidence'][:80]}"
+                line += f" — 结果：{sanitize_prompt_field(step['evidence'])[:80]}"
             if step["status"] == "blocked" and step["blocked_reason"]:
-                line += f" — 受阻：{step['blocked_reason'][:80]}"
+                line += f" — 受阻：{sanitize_prompt_field(step['blocked_reason'])[:80]}"
             lines.append(line)
             if step["status"] == "in_progress":
                 active_step_id = step["step_id"]
         if plan["status"] == "awaiting_approval":
             lines.append(
-                "注意：计划尚未获得用户批准。本段时间内任何写操作都会被系统直接拒绝，"
-                "请只做只读调研或向用户说明计划要点，不要尝试绕过。"
+                "注意：计划尚未经用户确认，任何写操作都会被系统拒绝。"
+                "请只读答疑或调研；用户要求改步骤时用 plan_write（只传未完成步骤）更新这份草稿，"
+                "等用户在计划卡点击「确认并执行」。"
             )
-    else:
-        # 无活动 plan（可能刚被用户重置）：归档证据作为重新规划的输入材料
-        try:
-            archived = goal_plan_store.get_last_superseded_steps(conversation_id)
-        except Exception as e:  # 证据读取失败不影响主注入
-            logger.debug("[goal_plan] 归档步骤读取失败（跳过）: %s", e)
-            archived = []
-        if archived:
-            lines.append("[计划重置]")
-            lines.append("上一版计划已被用户重置。已完成步骤与证据如下，"
-                         "重新提出计划（plan_propose）时请参考，不要重复已验证的结论：")
-            for step in archived:
-                lines.append(
-                    f"- ✓ #{step['ordinal']} {step['title']} — {step['evidence'][:80]}")
+        elif plan["status"] == "completed":
+            lines.append("该计划步骤已全部完成。若用户提出新的多步任务，用 plan_write 另建新计划。")
+        else:
+            lines.append(
+                "推进方式：用 plan_step(step_no=序号, to_status=...) 更新步骤状态"
+                "（completed 证据自动汇总本步工具活动，完成后自动衔接下一 pending 步）；"
+                "需调整剩余步骤用 plan_write（只传未完成步骤，已完成步骤自动保留）。"
+            )
 
     if lines:
-        lines.append("[工作流]")
-        lines.append(
-            "尚未产出明确成功标准前，不要擅自宣布任务完成。"
-            "目标是否达成由用户裁决，你的自检结论只是建议。"
-        )
+        if goal is not None:
+            lines.append("[工作流]")
+            lines.append(
+                "尚未产出明确成功标准前，不要擅自宣布任务完成。"
+                "目标是否达成由用户裁决，你的自检结论只是建议。"
+            )
         state["injection"] = "\n".join(lines)
     state["active_step_id"] = active_step_id
     return state
@@ -148,3 +149,6 @@ def fill_run_metadata(metadata: dict[str, Any], state: dict[str, Any]) -> None:
     metadata["_gp_criteria_json"] = state.get("criteria_json") or "[]"
     metadata["_goal_text"] = state.get("goal_statement") or ""
     metadata["_goal_self_checked"] = False
+    if state.get("plan_active") and state.get("plan_id"):
+        from agent.plan_progress import prime_current_step
+        prime_current_step(metadata, str(state.get("plan_id") or ""))

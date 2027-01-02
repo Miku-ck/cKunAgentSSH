@@ -27,6 +27,13 @@ def test_conversation_suppresses():
     assert not should_suggest_ops("你好", expert_selected=False, is_conversation=True)
 
 
+def test_plan_intent_suppresses():
+    # 带 Plan 意图（前端拼进任务文本的计划引导语）的 run 只出计划不动手，
+    # 不该弹「切换并重跑」的运维专家建议
+    task = "清理临时日志\n\n请先提出执行计划，经我确认后再逐步执行。"
+    assert not should_suggest_ops(task, expert_selected=False, is_conversation=False)
+
+
 @pytest.mark.parametrize("task", [
     "清理临时垃圾",
     "删除这个文件",

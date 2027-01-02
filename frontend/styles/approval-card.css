@@ -33,7 +33,7 @@
   align-items: center;
   gap: var(--spacing-8);
   padding: var(--spacing-10) var(--spacing-12);
-  border-bottom: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--divider-primary);
   flex: none;
 }
 .ap-ttl {

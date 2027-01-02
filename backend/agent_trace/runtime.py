@@ -110,7 +110,7 @@ def on_harness_start(ctx: Any) -> None:
             meta={
                 "permission_mode": _ctx_permission_mode(ctx),
                 "environment": str(getattr(ctx, "environment", "") or ""),
-                "tags": ["goal_continuation"] if (getattr(ctx, "metadata", {}) or {}).get("is_goal_continuation") else [],
+                "tags": [],
             },
         )
     except Exception as e:
@@ -152,6 +152,23 @@ def on_harness_end(ctx: Any) -> None:
         logger.warning("轨迹 on_harness_end 收尾失败: %s", e)
     finally:
         end_session_registry(run_id)
+
+
+def record_thought_span(ctx: Any, name: str, content: str,
+                        meta: dict | None = None) -> str:
+    """在已跟踪 run 的当前 Span 下记录一条 thought Span；未跟踪时静默跳过。"""
+    try:
+        run_id = str(getattr(ctx, "run_id", "") or "")
+        sess = get_session(run_id)
+        if sess is None:
+            return ""
+        return sess.add_thought_span(
+            name, content, int(getattr(ctx, "iteration", 0) or 0),
+            meta=meta, parent_id=current_span_id(),
+        )
+    except Exception as e:
+        logger.debug("记录 thought Span 失败（跳过）: %s", e)
+        return ""
 
 
 def llm_span(ctx: Any, messages: list, tools: list):

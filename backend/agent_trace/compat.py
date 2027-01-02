@@ -4,7 +4,8 @@
 收拢到这里后，``routes/agent.py`` 只需持有一个累加器并把 ``accum.items`` 传给原有的
 消息落库 / 情景记忆 / 反思函数。``items`` 列表对象原地修改、永不重绑定，保证调用方
 提前保存的引用始终看到最新内容。快照字段与旧结构逐字段一致：
-``id / tool / args / iteration / tc_id / result / success``。
+``id / tool / args / iteration / tc_id / result / success``，工具返回交付物元数据时
+额外保留 ``artifact``（供历史消息回放渲染下载卡片）。
 """
 from __future__ import annotations
 
@@ -55,4 +56,6 @@ class ToolTraceAccumulator:
                 if entry.get("tc_id") == seq and "result" not in entry:
                     entry["result"] = trace_result
                     entry["success"] = event.get("success", True)
+                    if event.get("artifact"):
+                        entry["artifact"] = event["artifact"]
                     break

@@ -10,8 +10,11 @@
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
+// 锚定脚本自身位置，而不是调用方的 cwd —— 从别处手动跑时用 cwd 会扫错目录，
+// 计数为 0 还打印「通过」，等于类型门禁被静默绕过。
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const LIMIT = Number(process.env.ANY_LIMIT ?? 2);
 const EXTS = new Set(['.ts', '.vue']);
 const SKIP_DIR = new Set(['node_modules', 'out', 'dist', 'runtime', '.git', '.superpowers', '.pytest_cache']);

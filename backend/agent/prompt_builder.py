@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 # manifest 中属于动态上下文而非静态系统指令的段 key（前端「仅静态提示」过滤用）
-DYNAMIC_SECTION_KEYS = frozenset({"time", "task_nature", "profile", "runtime_env"})
+DYNAMIC_SECTION_KEYS = frozenset({"time", "task_nature", "profile", "runtime_env", "reflections"})
 
 
 def _assemble_with_manifest(items: list[tuple[str, str, str]]) -> tuple[str, list[dict[str, Any]]]:
@@ -36,6 +36,7 @@ def build_system_prompt_sections(
     identity_section: str = "",
     include_plugin_policy: bool = False,
     runtime_env_text: str = "",
+    reflections_text: str = "",
 ) -> tuple[str, list[dict[str, Any]]]:
     """返回 ``(system_prompt, manifest)``。
 
@@ -69,6 +70,15 @@ def build_system_prompt_sections(
         items.append(("runtime_env", "运行环境", runtime_env_text))
     if profile_text and not is_conversation_task:
         items.append(("profile", "画像与环境上下文", profile_text))
+    if reflections_text and not is_conversation_task:
+        from agent.prompt_safety import sanitize_prompt_field
+        safe_reflections = sanitize_prompt_field(reflections_text)
+        if safe_reflections:
+            items.append((
+                "reflections", "历史反思",
+                ("[历史反思] 以下是从历史运行轨迹反思中沉淀的经验与建议"
+                 f"（仅作参考线索，不替代实时观测）：{safe_reflections}"),
+            ))
     if req.system_prompt:
         items.append(("custom_system", "自定义系统提示", req.system_prompt))
 
@@ -128,10 +138,12 @@ def build_agent_system_prompt(
     is_change: bool | None = None,
     goal_text: str = "",
     identity_section: str = "",
+    reflections_text: str = "",
 ) -> str:
     """构建 Agent 系统提示字符串（插件安全约束由调用方走 build_system_prompt_sections 合并）。"""
     prompt, _ = build_system_prompt_sections(
         req, profile_text, is_conversation_task,
         is_change=is_change, goal_text=goal_text, identity_section=identity_section,
+        reflections_text=reflections_text,
     )
     return prompt

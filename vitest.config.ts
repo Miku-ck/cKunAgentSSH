@@ -37,10 +37,10 @@ export default defineConfig({
         /docker-page\.css/,
         // K8s 页同理：没放行的话 .k8s-view 的原子守卫会对着空模块恒真
         /k8s-page\.css/,
-        // 24 栅格规范：spec-tokens / grid 的令牌与消费方断言
-        // （spec-button.css 曾与 button.css 平行，已删除——它的断言并入 button.css）
+        // 24 栅格规范：spec-tokens 的令牌与消费方断言
+        // （spec-button.css 曾与 button.css 平行，已删除——它的断言并入 button.css；
+        //   grid.css 亦已退役，栅格令牌收在 spec-tokens.css 内）
         /spec-tokens\.css/,
-        /grid\.css/,
         // 批次3：SFC 内联 <style> 外提为同目录 .css。这些规则原先在 .vue 里被 ?raw
         // 读到，外提后必须一并放行，否则「令牌消费方 / 空串」类守卫会静默失效。
         /(?:dashboard-view(?:-global)?|git-repo-detail-panel|models-panel|git-accel-panel|git-repos-panel|gpu-nvtop-panel|ssh-view|connection-modal)\.css/,

@@ -218,7 +218,7 @@ function toggleCollapse(id: string) {
   border: none;
   background: none;
   color: var(--accent-text);
-  font-size: 0.8846rem;
+  font-size: 0.9231rem;
   padding: 2px var(--spacing-4);
   cursor: pointer;
 }
@@ -235,7 +235,7 @@ function toggleCollapse(id: string) {
   font-size: 0.7692rem;
   color: var(--text-tertiary);
 }
-.tw-ruler-left { width: 56%; font-family: var(--font-sans); font-size: 0.8077rem; flex-shrink: 0; }
+.tw-ruler-left { width: 56%; font-family: var(--font-sans); font-size: 0.8462rem; flex-shrink: 0; }
 .tw-ruler-right { width: 44%; position: relative; height: 14px; border-left: 1px dashed var(--divider-primary); flex-shrink: 0; }
 .tw-ruler-tick { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .tw-ruler-tick.first { transform: none; }
@@ -271,7 +271,7 @@ function toggleCollapse(id: string) {
   align-items: center;
   justify-content: center;
   font-size: 0.7692rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--tw-c-icon);
   background: color-mix(in srgb, var(--tw-c-icon) 16%, transparent);
   flex-shrink: 0;

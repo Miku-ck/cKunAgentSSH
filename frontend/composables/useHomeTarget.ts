@@ -35,7 +35,7 @@ export function useHomeTarget() {
    *  一套，是放行前值得看见的差量；默认 PowerShell 是产品默认设定，不是本轮信息
    *  （2026-11-10 用户口径：选本地就不要显示 PowerShell）。
    *  远程落点：不亮。第一枚 chip 已经写着这台机器（连接名或地址），再在右边印一遍
-   *  同一个地址纯属重复（2026-11-11 用户截图：`192.168.150.40` 在底栏出现两次）。
+   *  同一个地址纯属重复（2026-11-11 用户截图：同一地址在底栏出现两次）。
    *  地址本身没丢 —— 它在第一枚 chip 的 title 里（targetHint: 连接名 · username@host）。 */
   const targetChip = computed(() => {
     const s = ssh.sessions.find(x => x.id === ssh.activeSessionId)

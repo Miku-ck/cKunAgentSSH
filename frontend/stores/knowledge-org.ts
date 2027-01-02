@@ -53,7 +53,7 @@ export const useKnowledgeOrgStore = defineStore('knowledge-org', () => {
   }
 
   async function createFolder(name: string): Promise<KnowledgeFolder | null> {
-    const created = await run('新建文件夹', () => knowledgeOrgApi.createFolder(name))
+    const created = await run('新增文件夹', () => knowledgeOrgApi.createFolder(name))
     if (created) await loadFolders()
     return created
   }

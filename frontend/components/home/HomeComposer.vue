@@ -94,10 +94,8 @@ function toBulk() {
   closePlusMenu()
 }
 
-/** ＋ 菜单 Spec/Plan/Goal 与意图 chips 同一状态：点 = 挂/摘对应 chip。
- *  旧「Spec 走结构化 / Plan/Goal 聚焦面板」路径已退役 —— 结构化保留自动浮现
- *  卡片（草稿够长够模糊时 structCanTrigger）作为唯一发送前旁路入口；
- *  结构化面板常驻在输入区上方，无需聚焦入口。 */
+/** ＋ 菜单 Spec/Plan/Goal 与意图 chips 同一状态：点 = 挂/摘对应 chip。旧「Spec 走结构化 / Plan/Goal 聚焦面板」已退役 ——
+ *  结构化保留自动浮现卡片（草稿够长够模糊时 structCanTrigger）作为唯一发送前旁路入口，面板常驻输入区上方。 */
 const INTENT_ITEMS: { kind: IntentKind; label: string }[] = [
   { kind: 'plan', label: 'Plan' },
   { kind: 'spec', label: 'Spec' },
@@ -114,15 +112,16 @@ function toggleIntentChip(kind: IntentKind) {
 const activeIntents = computed(() =>
   INTENT_ITEMS.filter(ik => sshAi.intentPending[ik.kind]))
 
-/** 断开当前目标这台：走终端页标签 × 的同一个出口（store.closeSession →
- *  sshDisconnect），所以首页不另定一套断开语义，也不弹确认 —— 那两个决策位
- *  若行为不同，用户按哪一处学到的经验都会有一半是错的。
+/** 断开当前目标这台：走终端页标签 × 的同一个出口（store.closeSession → sshDisconnect），首页不另定断开语义也不弹确认。
  *  剩下的会话由 removeSession 决定落点：还剩别的就切到相邻那台，一台不剩才回「服务器」。 */
 function disconnectTarget() {
   const id = ssh.activeSessionId
   if (!id || running.value) return
   void ssh.closeSession(id)
 }
+
+/** 逐轮「脱离 SSH」：与执行落点菜单同源，选中即收起（与 intent chip 同口径） */
+function toggleDetachSshNextRun() { sshAi.toggleDetachSshNextRun(); landingMenu.value = '' }
 
 /** 本地文件选择：input 藏在卡片里，「附件」菜单只负责唤起 —— 走 store.uploadFiles
  *  这条唯一通路，不另开第二份上传实现。 */
@@ -650,7 +649,8 @@ const hasInputChips = computed(() =>
   activeIntents.value.length > 0 ||
   pickedSkills.value.length > 0 ||
   pickedPlugins.value.length > 0 ||
-  pickedExpert.value !== null,
+  pickedExpert.value !== null ||
+  sshAi.detachSshNextRun,
 )
 
 /** 右栏三个面板共用一枚搜索框：按名称 + 描述过滤，空查询不过滤。 */
@@ -771,10 +771,8 @@ onMounted(() => {
   // 技能清单只在首页装载（右侧 AI 面板退役后 ＋ 菜单是唯一入口）：那边曾经挂在
   // 面板的 setup 里，面板不开就永远空着。本地扫盘空表才装，不重复扫盘。
   if (!skillsStore.skills.length) void skillsStore.loadBuiltinSkills()
-  // 菜单真正的数据源是后端 /skills?mode=ssh（带设置页的 per-mode 开关），它走
-  // HTTP。loadBuiltinSkills 的 finally 里那次拉取会抢跑失败并被 catch 吞掉，而
-  // builtinSkills 一旦填上，空表守卫就再也不会触发 —— 技能区会永远显示
-  //「没有已启用的技能」。这里在就绪闸门后再补拉一次，失败还由打开 ＋ 自愈。
+  // 菜单数据源是后端 /skills?mode=ssh（带 per-mode 开关）。loadBuiltinSkills 的 finally 那次拉取会抢跑失败被吞，
+  // 而 builtinSkills 一旦填上空表守卫就不再触发 —— 技能区会永远显示「没有已启用的技能」，故就绪闸门后再补拉一次。
   void app.readyPromise.then(() => skillsStore.loadRemoteSkills()).catch(() => { /* 防御位 */ })
 })
 </script>
@@ -818,10 +816,8 @@ onMounted(() => {
       <!-- 输入区第一行 chips（与文字同排）：意图/技能/插件/专家，选了才显示，hover ✕ 摘除；prompt 注入不下发参数 -->
       <div v-if="hasInputChips" class="hcc-intents" role="toolbar" aria-label="这一条消息带什么">
         <button v-for="ik in activeIntents" :key="ik.kind" type="button" class="hcc-intent" :disabled="running" @click="toggleIntentChip(ik.kind)" @keydown.delete.prevent="toggleIntentChip(ik.kind)">
-          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="13" height="13" aria-hidden="true">
-            <path v-if="ik.kind === 'plan'" d="M3 4h10M3 8h10M3 12h6" /><path v-else-if="ik.kind === 'spec'" d="M3 2.5h10v11H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3" />
-            <circle v-else-if="ik.kind === 'goal'" cx="8" cy="8" r="5.5" /><circle v-if="ik.kind === 'goal'" cx="8" cy="8" r="2" />
-          </svg>
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="13" height="13" aria-hidden="true"><path v-if="ik.kind === 'plan'" d="M3 4h10M3 8h10M3 12h6" /><path v-else-if="ik.kind === 'spec'" d="M3 2.5h10v11H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3" />
+            <circle v-else-if="ik.kind === 'goal'" cx="8" cy="8" r="5.5" /><circle v-if="ik.kind === 'goal'" cx="8" cy="8" r="2" /></svg>
           <svg class="x" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" width="13" height="13" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           <span>{{ ik.label }}</span>
         </button>
@@ -839,6 +835,11 @@ onMounted(() => {
           <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="13" height="13" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5" /><circle cx="6" cy="6.7" r="1.5" /><path d="M4.2 10.8a1.9 1.9 0 0 1 3.6 0" /><path d="M9.8 5.8h2.6M9.8 8.2h2.6" /></svg>
           <svg class="x" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" width="13" height="13" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           <span>{{ pickedExpert.name }}</span>
+        </button>
+        <button v-if="sshAi.detachSshNextRun" type="button" class="hcc-intent" :disabled="running" aria-label="取消本轮脱离 SSH" title="本轮不绑定 SSH 会话，也不沿用上轮缓存会话 · 点击取消" @click="sshAi.toggleDetachSshNextRun()">
+          <svg class="ico detach-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="13" height="13" aria-hidden="true"><path d="M3 3l10 10M6.5 6.5 4 8.5h3M9.5 9.5 12 7.5H9" /></svg>
+          <svg class="x" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" width="13" height="13" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          <span>脱离 SSH</span>
         </button>
       </div>
       <textarea
@@ -1044,7 +1045,7 @@ onMounted(() => {
                   </span>
                 </button>
                 <div v-if="!filteredExperts.length" class="casc-empty">
-                  {{ expertOptions.length ? '没有匹配的专家' : '还没有可用的专家，可在设置里新建' }}
+                  {{ expertOptions.length ? '没有匹配的专家' : '还没有可用的专家，可在设置里新增' }}
                 </div>
               </template>
               <template v-else>
@@ -1156,16 +1157,10 @@ onMounted(() => {
           >
             <!-- 图标跟读当前落点：本地=显示器、工作树=分支、SSH=终端 —— 与 kind 面
                  里对应行的图标同源，chip 与菜单说的是同一套视觉词汇。 -->
-            <svg v-if="landingIcon === 'local'" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="12" height="12" aria-hidden="true">
-              <rect x="2" y="3" width="12" height="8.5" rx="1" /><path d="M6 14h4M8 11.5V14" />
-            </svg>
-            <svg v-else-if="landingIcon === 'ssh'" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="12" height="12" aria-hidden="true">
-              <rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M5 6.5 7 8l-2 1.5M9 10.5h2" />
-            </svg>
-            <svg v-else viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="12" height="12" aria-hidden="true">
-              <circle cx="4.5" cy="3.5" r="1.5" /><circle cx="4.5" cy="12.5" r="1.5" /><circle cx="11.5" cy="5" r="1.5" />
-              <path d="M4.5 5v6M11.5 6.5v1.2a2.8 2.8 0 0 1-2.8 2.8H6" />
-            </svg>
+            <svg v-if="landingIcon === 'local'" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="12" height="12" aria-hidden="true"><rect x="2" y="3" width="12" height="8.5" rx="1" /><path d="M6 14h4M8 11.5V14" /></svg>
+            <svg v-else-if="landingIcon === 'ssh'" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="12" height="12" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M5 6.5 7 8l-2 1.5M9 10.5h2" /></svg>
+            <svg v-else viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="12" height="12" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5" /><circle cx="4.5" cy="12.5" r="1.5" /><circle cx="11.5" cy="5" r="1.5" />
+              <path d="M4.5 5v6M11.5 6.5v1.2a2.8 2.8 0 0 1-2.8 2.8H6" /></svg>
             <b>{{ landingLabel }}</b>
             <svg class="caret" :class="{ up: landingMenu === 'kind' }" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" width="8" height="8" aria-hidden="true"><path d="M1.8 3 4 5.2 6.2 3" /></svg>
           </button>
@@ -1241,14 +1236,19 @@ onMounted(() => {
               <span v-if="landing.kind === 'worktree'" class="tick">✓</span>
             </button>
             <!-- 连接入口只有「连接 SSH…」一个：原先上面还并列一列已存主机
-                 （192.168.150.40 等）与「连接 SSH…」语义冲突（用户 2026-11-23
-                 指正）——选主机统一进弹窗的「SSH 主机历史」，菜单不再列主机。 -->
+                 与「连接 SSH…」语义冲突（用户 2026-11-23 指正）——选主机统一进
+                 弹窗的「SSH 主机历史」，菜单不再列主机。 -->
             <div class="hcc-rule"></div>
             <button type="button" class="hcc-opt landing-opt" title="从主机历史选择，连上即切落点" @click="openConnDialog">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="13" height="13" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
               <span class="ol">连接 SSH…</span>
             </button>
-            <button type="button" class="hcc-opt landing-opt" title="新建一个 WSL 本地终端并切过去" @click="chooseWslChip">
+            <button type="button" class="hcc-opt landing-opt" :class="{ current: sshAi.detachSshNextRun }" title="本轮不绑定 SSH 会话，也不沿用上轮缓存会话；发送后自动复位" @click="toggleDetachSshNextRun">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="13" height="13" aria-hidden="true"><path d="M3 3l10 10M6.5 6.5 4 8.5h3M9.5 9.5 12 7.5H9" /></svg>
+              <span class="ol">本轮脱离 SSH</span>
+              <span v-if="sshAi.detachSshNextRun" class="tick">✓</span>
+            </button>
+            <button type="button" class="hcc-opt landing-opt" title="新增一个 WSL 本地终端并切过去" @click="chooseWslChip">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" width="13" height="13" aria-hidden="true"><rect x="2" y="3" width="12" height="8.5" rx="1" /><path d="M6 14h4M8 11.5V14" /></svg>
               <span class="ol">连接 WSL…</span>
             </button>
@@ -1262,9 +1262,7 @@ onMounted(() => {
                 当前项右侧绿 ✓，hover 浮出 × 删掉这条记录。「不在项目中工作」已撤掉（2026-11-24）：解绑动作为第二枚 chip 行首的 ×。 -->
           <template v-else-if="landingMenu === 'dir' && landing.kind !== 'ssh'">
             <div v-if="landing.recentDirs.length" class="casc-search dir-search">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" width="13" height="13" aria-hidden="true">
-                <circle cx="7" cy="7" r="4.3" /><path d="M10.2 10.2 13 13" />
-              </svg>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.3" /><path d="M10.2 10.2 13 13" /></svg>
               <input
                 ref="dirSearchRef"
                 v-model="dirQuery"
@@ -1284,9 +1282,7 @@ onMounted(() => {
                 :title="r.path"
                 @click="chooseDirChip(r.path)"
               >
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" width="13" height="13" aria-hidden="true">
-                  <path d="M2 4.2h4L7.2 5.7H14v6.1a.9.9 0 0 1-.9.9H2.9a.9.9 0 0 1-.9-.9Z" />
-                </svg>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M2 4.2h4L7.2 5.7H14v6.1a.9.9 0 0 1-.9.9H2.9a.9.9 0 0 1-.9-.9Z" /></svg>
                 <span class="ol">{{ r.name }}</span>
                 <span v-if="r.active" class="tick">✓</span>
               </button>
@@ -1306,7 +1302,7 @@ onMounted(() => {
             <div v-if="dirQuery && !dirRows.length" class="hcc-sep">没有匹配的目录</div>
             <template v-if="!dirQuery">
               <div v-if="dirRows.length" class="hcc-rule"></div>
-              <!-- ＋ 新建工作区（用户 2026-11-15 指定）：语义从「打开」升为「创建」——
+              <!-- ＋ 新增工作区（用户 2026-11-15 指定）：语义从「打开」升为「创建」——
                    选一个文件夹即落一个新工作区 -->
               <button type="button" class="hcc-opt landing-opt" title="选择一个文件夹，作为新工作区的落点" @click="pickDirChip">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" width="13" height="13" aria-hidden="true">

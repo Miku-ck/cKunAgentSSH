@@ -95,24 +95,6 @@ class Settings:
         default_factory=lambda: os.getenv("AGENT_LOCAL_SHELL_ENABLED", "false").strip().lower()
         in ("1", "true", "yes", "on"),
     )
-    # 长任务受阻自动生成修订计划草案（恒 awaiting_approval，绝不自动批准；设 false 关闭）
-    agent_auto_replan_enabled: bool = field(
-        default_factory=lambda: os.getenv("AGENT_AUTO_REPLAN_ENABLED", "true").strip().lower()
-        in ("1", "true", "yes", "on"),
-    )
-    # 自动提案预算（改 .env 后需重启后端生效）：
-    # max_per_window = 滑动窗口内最多自动提案次数（0 = 只暂停等人、不自动提案）；
-    # window_s = 滑动窗口秒数（<=0 回落默认 1800，1~59 钳制到最小 60）；
-    # max_per_goal = 单 goal 终身提案硬顶（<=0 回落默认 12；手动恢复可按窗口额度累加宽限）。
-    agent_auto_replan_max_per_window: int = field(
-        default_factory=lambda: _env_int("AGENT_AUTO_REPLAN_MAX_PER_WINDOW", 3),
-    )
-    agent_auto_replan_window_s: int = field(
-        default_factory=lambda: _env_int("AGENT_AUTO_REPLAN_WINDOW_S", 1800),
-    )
-    agent_auto_replan_max_per_goal: int = field(
-        default_factory=lambda: _env_int("AGENT_AUTO_REPLAN_MAX_PER_GOAL", 12),
-    )
 
 
 settings = Settings()

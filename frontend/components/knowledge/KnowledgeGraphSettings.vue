@@ -297,7 +297,7 @@ onUnmounted(() => {
   background: var(--bg-input);
   color: var(--text-secondary);
   font-size: 0.7692rem;
-  line-height: 1;
+  line-height: var(--line-height-none);
   cursor: pointer;
   white-space: nowrap;
 }

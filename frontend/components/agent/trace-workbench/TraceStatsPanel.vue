@@ -270,10 +270,10 @@ function deltaClass(delta: number): string {
    表头与首列双向吸附，横向滚动时始终保留「轮次/步数」语境 */
 .tw-stats-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 0.8462rem; }
 .tw-stats-table th, .tw-stats-table td { padding: var(--spacing-6) var(--spacing-10); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--divider-primary); }
-.tw-stats-table th { position: sticky; top: 0; z-index: 2; background: var(--bg-input); color: var(--text-tertiary); font-weight: 600; font-size: 0.8077rem; }
+.tw-stats-table th { position: sticky; top: 0; z-index: 2; background: var(--bg-input); color: var(--text-tertiary); font-weight: 600; font-size: 0.8462rem; }
 .tw-stats-table th.num, .tw-stats-table td.num { text-align: right; }
 /* 数值等宽 + 表格数字对齐，扫读多行数据不串行 */
-.tw-stats-table td.num { font-family: var(--font-mono); font-size: 0.8077rem; font-variant-numeric: tabular-nums; }
+.tw-stats-table td.num { font-family: var(--font-mono); font-size: 0.8462rem; font-variant-numeric: tabular-nums; }
 
 .col-label { position: sticky; left: 0; z-index: 1; width: 220px; background: var(--bg-elevated); box-shadow: 1px 0 0 var(--divider-primary); }
 .tw-stats-table th.col-label { z-index: 3; }
@@ -295,8 +295,8 @@ function deltaClass(delta: number): string {
 /* 首列吸附时自带底色，随行动态换色（透明会让滚动内容透出来） */
 .tw-st-round .col-label { background: var(--bg-input); }
 .tw-st-round:hover .col-label { background: var(--bg-hover); }
-.tw-st-twisty { color: var(--text-tertiary); font-size: 0.75rem; margin-right: var(--spacing-4); }
-.tw-st-time { margin-left: var(--spacing-8); color: var(--text-tertiary); font-family: var(--font-mono); font-size: 0.8077rem; font-weight: 400; }
+.tw-st-twisty { color: var(--text-tertiary); font-size: 0.7692rem; margin-right: var(--spacing-4); }
+.tw-st-time { margin-left: var(--spacing-8); color: var(--text-tertiary); font-family: var(--font-mono); font-size: 0.8462rem; font-weight: 400; }
 .tw-st-step { cursor: pointer; transition: background var(--transition-fast); }
 .tw-st-step:hover { background: var(--bg-hover); }
 .tw-st-step.selected { box-shadow: inset 2px 0 0 var(--accent-primary); background: var(--bg-active); }
@@ -304,7 +304,7 @@ function deltaClass(delta: number): string {
 /* 步骤/事件首列缩进，轮次行为视觉锚点 */
 .tw-st-step .col-label, .tw-st-event .col-label { padding-left: calc(var(--spacing-10) + var(--spacing-6)); }
 .tw-st-step-label { font-family: var(--font-mono); color: var(--text-secondary); }
-.tw-st-event td { color: var(--text-tertiary); font-size: 0.8077rem; }
+.tw-st-event td { color: var(--text-tertiary); font-size: 0.8462rem; }
 .tw-st-tool-line { display: flex; gap: var(--spacing-6); align-items: baseline; }
 .tw-st-tool-name { color: var(--tw-c-tool, var(--accent-text)); font-family: var(--font-mono); flex-shrink: 0; }
 .tw-st-tool-summary { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
@@ -323,13 +323,13 @@ function deltaClass(delta: number): string {
 .tw-st-bar-text { display: block; text-align: right; }
 
 .tw-stats-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-6) var(--spacing-10); padding: var(--spacing-6) var(--spacing-12); border-top: 1px solid var(--divider-primary); background: var(--bg-elevated); flex-shrink: 0; }
-.tw-st-switch { border: 1px solid var(--border-subtle); background: var(--bg-input); color: var(--text-secondary); border-radius: var(--radius-pill); padding: 2px var(--spacing-10); font-size: 0.8077rem; font-family: var(--font-sans); cursor: pointer; transition: background var(--transition-fast), border-color var(--transition-fast); }
+.tw-st-switch { border: 1px solid var(--border-subtle); background: var(--bg-input); color: var(--text-secondary); border-radius: var(--radius-pill); padding: 2px var(--spacing-10); font-size: 0.8462rem; font-family: var(--font-sans); cursor: pointer; transition: background var(--transition-fast), border-color var(--transition-fast); }
 .tw-st-switch:hover { color: var(--text-primary); }
 .tw-st-switch.on { background: var(--bg-active); color: var(--accent-text); border-color: var(--accent-primary); }
-.tw-st-seg { display: inline-flex; align-items: center; gap: var(--spacing-4); color: var(--text-tertiary); font-size: 0.8077rem; }
-.tw-st-seg button { border: 1px solid var(--border-default); background: var(--bg-input); color: var(--text-tertiary); border-radius: var(--radius-sm); padding: 1px var(--spacing-6); font-size: 0.8077rem; font-family: var(--font-sans); cursor: pointer; }
+.tw-st-seg { display: inline-flex; align-items: center; gap: var(--spacing-4); color: var(--text-tertiary); font-size: 0.8462rem; }
+.tw-st-seg button { border: 1px solid var(--border-default); background: var(--bg-input); color: var(--text-tertiary); border-radius: var(--radius-sm); padding: 1px var(--spacing-6); font-size: 0.8462rem; font-family: var(--font-sans); cursor: pointer; }
 .tw-st-seg button.on { background: var(--bg-active); color: var(--accent-text); border-color: var(--accent-primary); }
 .tw-toolbar-spacer { flex: 1; }
-.tw-link-btn { border: none; background: transparent; color: var(--accent-text); font-size: 0.8077rem; cursor: pointer; font-family: var(--font-sans); }
+.tw-link-btn { border: none; background: transparent; color: var(--accent-text); font-size: 0.8462rem; cursor: pointer; font-family: var(--font-sans); }
 .tw-empty-state { color: var(--text-tertiary); padding: var(--spacing-12); font-size: 0.9231rem; }
 </style>

@@ -65,8 +65,8 @@ class HeadlessRunResult:
     host: str = ""
     environment: str = ""
     permission_requested: bool = False
-    # 触及单次 run 的 token/成本硬熔断（CostBudgetRein 终止）：调用方据此落
-    # stop_reason='budget' 暂停自动推进，而不是按无进展误触发自动重规划。
+    # 触及单次 run 的 token/成本硬熔断（CostBudgetRein 终止）：调用方据此把本次
+    # run 标记为预算触顶，而非普通失败。
     budget_exceeded: bool = False
     iterations: int = 0
     cost: dict[str, float | int] = field(default_factory=dict)
@@ -343,6 +343,27 @@ async def run_headless_once(
         result.state = done_state
         result.permission_requested = permission_requested
         result.budget_exceeded = budget_exceeded
+        # 轨迹反思闭环：无头 run 同样落 L1 规则反思，失败/触顶时后台 L2（fail-open）
+        try:
+            from agent.trace_reflection import schedule_reflection_for_run
+
+            schedule_reflection_for_run(
+                run_id,
+                manual=False,
+                model_cfg=model_cfg,
+                fallback={
+                    "task": task,
+                    "final_state": done_state or ("failed" if error_msg else "completed"),
+                    "iterations": result.iterations,
+                    "tool_calls": [],
+                    "final_content": done_content,
+                    "cost_usd": float(result.cost.get("cost_usd") or 0.0),
+                    "total_tokens": int(result.cost.get("total_tokens") or 0),
+                    "state_history": [],
+                },
+            )
+        except Exception as e:
+            logger.warning("调度无头 run 轨迹反思失败（跳过）: %s", e)
         return result
     finally:
         # finally 覆盖 open_session 成功之后的全部路径（成功 return 与任何异常）：

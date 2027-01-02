@@ -5,7 +5,10 @@
 # 安装: pip install -r requirements-optional.txt
 trafilatura>=1.12.0,<2.0
 sqlite-vec>=0.1.6
-# pypdf / python-docx: 知识库文档解析（PDF / Word）。缺失即显式失败（ParseError），
-#             不静默产出空文档 —— 与上面两条「缺失即降级」的口径刻意不同
+# pypdf / python-docx: 知识库文档解析（PDF / Word）与 PDF 文本读取。缺失即显式失败
+#             （ParseError / ValueError），不静默产出空文档 —— 与上面两条「缺失即降级」的口径刻意不同
 pypdf>=4.0
 python-docx>=1.1
+# reportlab: PDF 交付物生成（agent/pdf_render.py）。缺失依赖或中文字体不可用时显式拒绝
+#           （PdfUnavailableError，提示安装 reportlab 或改用 docx/md），不静默降级
+reportlab>=4.0

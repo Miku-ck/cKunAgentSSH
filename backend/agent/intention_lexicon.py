@@ -151,6 +151,77 @@ _COMPLEXITY_MARKERS = [
 # 文件路径信号：暗示需要操作文件系统
 _PATH_PATTERN = re.compile(r"[a-zA-Z0-9_\-/\\]+\.[a-zA-Z]{1,8}")
 
+# ── 文档生成意图信号（与 TaskType 正交：识别"要不要产出文档 + 什么类型"）──
+# 判定口径：必须同时命中「文档动作」与「文档名词/格式」，再排除否定/能力询问/
+# 对话导出/代码任务。不新增 TaskType 枚举值，保持既有 7 类与路由契约稳定。
+_DOC_ACTION_MARKERS = [
+    "生成", "撰写", "编写", "起草", "写一份", "写一个", "写个", "写一篇", "帮我写",
+    "写", "整理成", "整理为", "汇总成", "总结成", "输出一份", "出一份", "做一份",
+    "制作", "generate", "write", "draft", "compose", "produce", "prepare",
+]
+_DOC_NOUN_MARKERS = [
+    "文档", "报告", "方案", "手册", "指南", "说明书", "白皮书", "计划书", "总结",
+    "纪要", "备忘录", "readme", "sop", "runbook", "wiki", "技术方案", "设计方案",
+    "巡检报告", "分析报告", "评估报告", "排查报告",
+    "word", "docx", "pdf", "excel", "xlsx", "ppt", "pptx", "markdown", "txt",
+]
+_DOC_NEGATION_MARKERS = [
+    "不要生成", "不用生成", "不需要生成", "别生成", "无需生成",
+    "不要写", "不用写", "不需要写", "别写", "无需写",
+    "不要输出", "不需要文档", "不需要报告", "不用文档",
+    "don't write", "do not write", "no need to generate", "without generating",
+    "导出对话", "导出聊天", "导出消息", "对话导出", "聊天记录导出",
+]
+_DOC_QUESTION_RE = re.compile(
+    r"(能不能|可不可以|能否|是否可以|是否支持|有没有.{0,8}(生成|写|输出)|"
+    r"支持.{0,8}(生成|写|输出)|能.{0,8}(生成|写|输出)|可以.{0,8}(生成|写|输出)|"
+    r"会.{0,8}(生成|写|输出)|怎么.{0,8}(生成|写|输出)|如何.{0,8}(生成|写|输出)|"
+    r"怎样.{0,8}(生成|写|输出))"
+)
+_DOC_REQUEST_QUALIFIERS = (
+    "帮我", "给我", "请帮", "一份", "一个", "一篇", "这篇", "根据", "关于",
+    "整理", "总结", "把", "将", "撰写", "起草", "编写",
+)
+_DOC_FORMAT_MARKERS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("docx", ("docx", "word")),
+    ("pdf", ("pdf",)),
+    ("xlsx", ("xlsx", "excel", "电子表格", "工作簿", "spreadsheet")),
+    ("pptx", ("pptx", "ppt", "幻灯片", "演示文稿")),
+    ("md", ("markdown", "md")),
+    ("txt", ("txt", "纯文本", "文本文件")),
+)
+_DOC_TITLE_RE = re.compile(
+    r"《([^》]{1,60})》|(?:名为|标题为|题为|叫做)\s*[「『\"']?([^\s，。,.!?！？「」『』\"']{1,60})"
+)
+
+# ── 多轮文档操作信号（P1：基于会话最近产物的修改/转换 update 与读取 read）──
+# 判定口径比生成更严：必须同时具备「指代（刚才/那份/文档 id）」+「操作动词」+
+# 「文档名词或格式」，避免把普通代码修改/日志查询误判成文档操作。
+_DOC_OP_VERBS = [
+    "改成", "改为", "改一下", "改下", "改", "修改", "调整", "更新", "润色", "优化",
+    "重写", "改写", "重命名", "改名", "补充", "追加", "续写", "扩展", "扩充",
+    "加上", "加一节", "加一段", "加一章", "加个", "删掉", "删除", "删除一节", "去掉",
+    "转换", "转成", "转为", "导成", "导出为", "导出成",
+    "change", "modify", "update", "revise", "convert", "add a section",
+]
+_DOC_OP_READ_VERBS = [
+    "读一下", "读一读", "读读", "阅读", "打开", "预览", "看一下", "看看", "查看",
+    "通读", "念一下", "读出",
+    "read", "open", "preview", "show",
+]
+_DOC_OP_READ_QUESTION_RE = re.compile(
+    r"(写了?(什么|啥)|什么内容|内容是(什么|啥)|内容呢|里面(写|有)了?(什么|啥)|"
+    r"讲的?了?(什么|啥)|说(了)?什么)"
+)
+_DOC_OP_DEICTIC_MARKERS = [
+    "刚才", "刚刚", "刚生成", "刚写", "刚做", "上一份", "上一个", "上一篇", "上一条",
+    "前面", "上面", "上述", "这份", "那份", "这个文档", "那个文档", "该文档", "此文档",
+    "这个报告", "那份报告", "这个方案", "那份方案", "这个表格", "那份表格",
+    "生成的文档", "生成的报告", "生成的那份", "之前那份", "之前那份文档",
+    "previous document", "last document", "the document above", "just generated",
+]
+_DOC_OP_ID_RE = re.compile(r"(?<![0-9a-zA-Z])[0-9a-f]{12}(?![0-9a-zA-Z])")
+
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 预算/引导配置
@@ -230,6 +301,28 @@ def _precompile_markers(markers: list[str]) -> tuple[_PreCompiled, ...]:
     return tuple(result)
 
 
+def _any_match_wordbounded(
+    precompiled: tuple[_PreCompiled, ...],
+    text: str,
+    search_text: str,
+) -> bool:
+    """词边界感知的 marker 匹配（避免英文 marker 误命中文档名/代码片段）。
+
+    纯 ASCII 字母数字 marker 走词边界匹配（'list' 不命中 'list()'），
+    含空格/中文/连字符 marker 走子串匹配。intention.py 与 document_intent.py
+    共用这一份实现（经本叶子模块导入，避免两份逻辑漂移）。
+    """
+    if not text:
+        return False
+    for is_word, compiled, is_substr in precompiled:
+        if is_substr:
+            if re.search(compiled, search_text, re.IGNORECASE):
+                return True
+        elif compiled.search(text):
+            return True
+    return False
+
+
 # 全量 marker 预编译：覆盖 classify / reclassify / _any_match_wordbounded 全部调用点
 _COMPILED_REFACTOR = _precompile_markers(_REFACTOR_MARKERS)
 _COMPILED_IMPLEMENT = _precompile_markers(_IMPLEMENT_MARKERS)
@@ -242,6 +335,15 @@ _COMPILED_CONVERSATION = _precompile_markers(_CONVERSATION_MARKERS)
 _COMPILED_SIMPLIFY = _precompile_markers(_SIMPLIFY_MARKERS)
 _COMPILED_MULTI_STEP = _precompile_markers(_MULTI_STEP_MARKERS)
 _COMPILED_COMPLEXITY = _precompile_markers(_COMPLEXITY_MARKERS)
+_COMPILED_DOC_ACTION = _precompile_markers(_DOC_ACTION_MARKERS)
+_COMPILED_DOC_NOUN = _precompile_markers(_DOC_NOUN_MARKERS)
+_COMPILED_DOC_NEGATION = _precompile_markers(_DOC_NEGATION_MARKERS)
+_COMPILED_DOC_FORMATS: tuple[tuple[str, tuple[_PreCompiled, ...]], ...] = tuple(
+    (fmt, _precompile_markers(list(markers))) for fmt, markers in _DOC_FORMAT_MARKERS
+)
+_COMPILED_DOC_OP_VERBS = _precompile_markers(_DOC_OP_VERBS)
+_COMPILED_DOC_OP_READ_VERBS = _precompile_markers(_DOC_OP_READ_VERBS)
+_COMPILED_DOC_OP_DEICTIC = _precompile_markers(_DOC_OP_DEICTIC_MARKERS)
 
 # 任务类型候选表：命中计分制使用。列表顺序即「同分且同首现位置」时的
 # 回落优先级（与改造前的 elif 链一致：refactor > debug > research >

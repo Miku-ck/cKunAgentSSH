@@ -23,7 +23,7 @@ import { api, type ChatAttachment } from '@/api/client'
 import { useChatPersistence } from '@/composables/useChatPersistence'
 import { useModelsStore } from './models'
 import { finalizeAgentMessage, type AgentMessage } from '@/utils/finalize-agent-message'
-import { mapBackendRows, mergeBackendMessages, type BackendMessageRow } from '@/utils/background-echo'
+import { mapBackendRows, type BackendMessageRow } from '@/utils/backend-messages'
 import { resolveRunModes, type ApprovalKey } from '@/utils/run-modes'
 import type { IntentKind } from '@/utils/intent-core'
 import type { ModeConversation, ModeMessage } from '@/types/chat'
@@ -158,6 +158,11 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     approvalMode.value = mode
   }
 
+  /** 逐轮「脱离 SSH」开关：本轮不传 ssh_session_id 且显式 inherit_ssh_session=false，
+   *  既不绑当前 SSH 落点，也不沿用后端缓存的上轮会话；发送即消费复位，绝不跨轮悬挂。 */
+  const detachSshNextRun = ref(false)
+  function toggleDetachSshNextRun() { detachSshNextRun.value = !detachSshNextRun.value }
+
   // ── 附到下一条消息的技能 ──
 
   /** 附到下一条消息的技能（只提供覆写整份：chip × 与发送后清空共用，避免三份去重逻辑）。 */
@@ -172,6 +177,8 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
   function clearIntentPending() {
     intentPending.value = { plan: false, spec: false, goal: false }
   }
+  /** Plan chip 手写草稿步骤（多行文本，一行一步）；随 Plan chip 发送成功清空。 */
+  const planDraftText = ref('')
 
   function setSelectedSkillIds(ids: string[]) {
     selectedSkillIds.value = ids
@@ -287,7 +294,7 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     return conv
   }
 
-  /** 后端转录 → 前端消息（agent_trace snake_case 归一为 agentTrace；历史回填与后台回显共用）。 */
+  /** 后端转录 → 前端消息（agent_trace snake_case 归一为 agentTrace；历史回填用）。 */
   async function loadBackendMessages(cid: string, limit = 100): Promise<ModeMessage[]> {
     return mapBackendRows(await api.getMessages(cid, limit) as unknown as BackendMessageRow[])
   }
@@ -311,24 +318,6 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
       return true
     } catch (e) {
       logWarn('ssh', `拉取会话消息失败（保留本地消息）:`, e)
-      return false
-    }
-  }
-
-  /** 后台持续引擎回显：拉取会话最新消息与本地对齐；无变化不写回也不持久化。 */
-  async function syncBackgroundMessages(cid: string): Promise<boolean> {
-    const conv = persistence.conversations.value.find((c) => c.id === persistence.currentConvId.value)
-    if (!conv || conv.backendConvId !== cid) return false
-    try {
-      const current = conv.messages
-      const merged = mergeBackendMessages(current, await loadBackendMessages(cid, 30))
-      if (merged === current) return false
-      conv.messages = merged
-      persistence.save()
-      notifyConversationsChanged()
-      return true
-    } catch (e) {
-      logWarn('ssh', '后台消息同步失败（保留本地消息）:', e)
       return false
     }
   }
@@ -670,8 +659,9 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     return true
   }
 
-  async function sendMessage(content: string, options?: { skillIds?: string[]; attachments?: ChatAttachment[]; approval?: string; pluginIds?: string[] | null }): Promise<boolean> {
-    return sendAgentMessage(content, options?.skillIds || [], options?.attachments || [], options?.approval, options?.pluginIds ?? null)
+  async function sendMessage(content: string, options?: { skillIds?: string[]; attachments?: ChatAttachment[]; approval?: string; pluginIds?: string[] | null; planIntent?: boolean; planDraftSteps?: string[]; executePlanId?: string }): Promise<boolean> {
+    const planOpts = { planIntent: options?.planIntent, planDraftSteps: options?.planDraftSteps, executePlanId: options?.executePlanId }
+    return sendAgentMessage(content, options?.skillIds || [], options?.attachments || [], options?.approval ?? approvalMode.value, options?.pluginIds ?? null, planOpts)
   }
 
   /** 上传文件（对话附件）：逐个调用后端 /chat/upload，失败项 toast 提示并跳过 */
@@ -713,17 +703,17 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
   /** Agent 模式：多步工具调用，支持远程命令执行 */
   // 发送锁，防止快速连点创建多个会话
   let _agentSendLock = false
-  async function sendAgentMessage(content: string, skillIds: string[] = [], attachments: ChatAttachment[] = [], approval?: string, pluginIds: string[] | null = null): Promise<boolean> {
+  async function sendAgentMessage(content: string, skillIds: string[] = [], attachments: ChatAttachment[] = [], approval?: string, pluginIds: string[] | null = null, planOpts?: { planIntent?: boolean; planDraftSteps?: string[]; executePlanId?: string }): Promise<boolean> {
     if (_agentSendLock) return false
     _agentSendLock = true
     try {
-      return await _sendAgentMessageInner(content, skillIds, attachments, approval, pluginIds)
+      return await _sendAgentMessageInner(content, skillIds, attachments, approval, pluginIds, planOpts)
     } finally {
       _agentSendLock = false
     }
   }
 
-  async function _sendAgentMessageInner(content: string, skillIds: string[] = [], attachments: ChatAttachment[] = [], approval?: string, pluginIds: string[] | null = null): Promise<boolean> {
+  async function _sendAgentMessageInner(content: string, skillIds: string[] = [], attachments: ChatAttachment[] = [], approval?: string, pluginIds: string[] | null = null, planOpts?: { planIntent?: boolean; planDraftSteps?: string[]; executePlanId?: string }): Promise<boolean> {
     // 附带文件拼入任务文本：Agent 走 /agent/run，直接注入内容让 LLM 读取。
     // 预算必须卡在这里：后端 AgentRunRequest.task 有 max_length=50000（与输入框
     // maxlength 同值），而每个附件各自可达 5 万字符——原样拼接会让整条消息在第一个
@@ -818,11 +808,13 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
       return false
     }
 
+    const hasPlanFlag = Boolean(planOpts?.planIntent || planOpts?.planDraftSteps?.length || planOpts?.executePlanId)
     const userMsg: SshAiMessage = {
       id: genId(),
       role: 'user',
       content: effectiveContent,
       context: ctx,
+      ...(hasPlanFlag ? { planIntent: true } : {}),
       created_at: new Date().toISOString(),
     }
     conv.messages.push(userMsg)
@@ -837,9 +829,15 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     conv.updated_at = new Date().toISOString()
     notifyConversationsChanged()
 
+    // 逐轮消费「脱离 SSH」：发送后立即复位，下一轮回到执行落点默认口径
+    const detachSsh = detachSshNextRun.value
+    detachSshNextRun.value = false
     agentStore.runAgent({
       task: effectiveContent,
       conversationId: conv.backendConvId!,
+      planIntent: planOpts?.planIntent || undefined,
+      planDraftSteps: planOpts?.planDraftSteps?.length ? planOpts.planDraftSteps : undefined,
+      executePlanId: planOpts?.executePlanId || undefined,
       modelId: persistence.selectedModelId.value,
       systemPrompt,
       // 图片/视频附件：只传引用（本体已落盘）。空数组不发字段（后端 None = 纯文本）
@@ -848,7 +846,9 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
       // 可见终端执行模式：把 AI 的执行落点会话 id 传给后端，后端据此把 shell_exec
       // 交付到那条会话执行（而非 headless）。落点由 exec-target 裁定 —— SSH 是 AI 专属
       // 会话，本地/工作树是用户活动本地会话；无落点不发字段，绝不借用用户的远程终端。
-      sshSessionId: useExecTargetStore().targetSessionId || undefined,
+      // 显式脱离时不传会话并禁后端沿用缓存（M-2），本轮只按无 SSH 会话执行。
+      sshSessionId: detachSsh ? undefined : (useExecTargetStore().targetSessionId || undefined),
+      ...(detachSsh ? { inheritSshSession: false } : {}),
       environment: ctx?.environment || 'test',
       // E2：三态思考模式。'inherit' → 省略字段让后端演化配置接管；
       // 'on'/'off' → 用户显式表态，前端把开关关掉时后端 None 分支不再触发。
@@ -862,6 +862,9 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
       enableDynamicBudget: useSettingsStore().settings.agent.dynamicBudget,
       // E1：意图识别 + 思考预算控制。关闭 → 后端跳过规划阶段/引导语注入
       enableIntentionGuide: useSettingsStore().settings.agent.enableIntentionGuide,
+      // 反思开关：任务内即时反思（L2 自检）/ 轨迹反思（run 结束 L2 深度反思）
+      inRunReflectionEnabled: useSettingsStore().settings.agent.inRunReflection,
+      traceReflectionEnabled: useSettingsStore().settings.agent.traceReflection,
       // 审批档 + 权限模式：单一口径见 resolveRunModes。permissionMode 取审批轴
       //（'auto' 模型代判 / 其余手动）；goal/plan 活动时的 'plan' 强制由服务端推导。
       ...resolveRunModes(undefined, approval),
@@ -917,6 +920,9 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     // ── 审批档 ──
     approvalMode,
     setApprovalMode,
+    // ── 逐轮脱离 SSH ──
+    detachSshNextRun,
+    toggleDetachSshNextRun,
     // ── 技能选择 ──
     selectedSkillIds,
     setSelectedSkillIds,
@@ -926,6 +932,7 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     intentPending,
     toggleIntent,
     clearIntentPending,
+    planDraftText,
     // ── 专家选择 ──
     selectedExpertId,
     setSelectedExpert,
@@ -945,7 +952,6 @@ export const useSshAiStore = defineStore('ssh-ai', () => {
     switchConversation,
     deleteConversation,
     beginNewTask,
-    syncBackgroundMessages,
     // ── 首页可见性与未读 ──
     homeVisible,
     setHomeVisible,

@@ -77,6 +77,10 @@ _SYSTEM_PROMPT = (
     ' "needs_clarification": true或false,\n'
     ' "question": "needs_clarification=true 时要问用户的单个澄清问题",\n'
     ' "options": ["选项A", "选项B", "选项C"],\n'
+    ' "document_intent": true或false,\n'
+    ' "document_op": "generate|update|read|none",\n'
+    ' "document_type": "md|txt|docx|pdf|xlsx|pptx 或 null",\n'
+    ' "document_title_hint": "用户指定的文档标题（没有则空串）",\n'
     ' "reason": "一句话判断依据"}\n'
     "判定口径：\n"
     "- task_type 描述任务性质；is_change 描述是否产生副作用（只读取证一律 false，\n"
@@ -84,6 +88,11 @@ _SYSTEM_PROMPT = (
     "- level：单步只读=trivial；单步写=simple；多步骤=moderate；复杂规划/重构=complex；\n"
     "  排障=debug（debug 优先于 moderate/complex）。\n"
     "- conversation 仅限问候/身份/能力询问等纯闲聊；带任何动作诉求都不算。\n"
+    "- document_intent 表示用户是否明确要求产出一份文档交付物（报告/方案/手册/README 等）；\n"
+    "  能力询问、否定（不要写报告）、对话导出不算。document_type 未指定时填 md。\n"
+    "- document_op：generate=新建文档交付物（此时 document_intent=true）；\n"
+    "  update=基于当前会话已有文档修改/续写/转格式（如「把刚才的文档改成 Word」）；\n"
+    "  read=读取/总结当前会话已有文档；都不是填 none。\n"
     "- 只有当任务目标确实存在多种合理理解、且理解错误会导致错误执行时，\n"
     "  才 needs_clarification=true（question 用中文，options 给 2-3 个互斥的"
     "候选理解）；能合理推断时不要问。"
@@ -172,7 +181,8 @@ async def _calibrate_via_llm(
         "意图 LLM 校准成功 (%.2fs): %s",
         time.monotonic() - started,
         {k: parsed.get(k) for k in ("task_type", "level", "is_change",
-                                    "needs_clarification")},
+                                    "needs_clarification", "document_intent",
+                                    "document_type")},
     )
     _cache_put(key, parsed)
     return parsed
@@ -203,6 +213,34 @@ def _merge_calibration(
             tt = base.task_type
         task_type = tt
     is_change = bool(cal.get("is_change", base.is_change))
+    raw_doc = cal.get("document_intent")
+    if isinstance(raw_doc, bool):
+        document_intent = raw_doc
+    elif isinstance(raw_doc, str):
+        document_intent = raw_doc.strip().lower() in ("true", "1", "yes", "是")
+    else:
+        document_intent = base.document_intent
+    document_type = base.document_type
+    if document_intent:
+        cand = str(cal.get("document_type") or "").strip().lower()
+        if cand == "markdown":
+            cand = "md"
+        if cand in ("md", "txt", "docx", "pdf", "xlsx", "pptx"):
+            document_type = cand
+        elif not document_type:
+            document_type = "md"
+    else:
+        document_type = None
+    raw_op = str(cal.get("document_op") or "").strip().lower()
+    if document_intent:
+        document_op = "generate"
+    elif raw_op in ("update", "read"):
+        document_op = raw_op
+    else:
+        document_op = base.document_op if not document_intent else ""
+        if raw_op == "none":
+            document_op = ""
+    title_hint = str(cal.get("document_title_hint") or base.document_title_hint or "")[:60]
     return compose_intention_result(
         level=level,
         task_type=task_type,
@@ -211,6 +249,10 @@ def _merge_calibration(
         max_budget=max_budget,
         source="llm",
         ambiguous=False,
+        document_intent=document_intent,
+        document_type=document_type,
+        document_title_hint=title_hint,
+        document_op=document_op,
     )
 
 

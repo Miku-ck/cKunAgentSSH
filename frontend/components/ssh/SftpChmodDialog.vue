@@ -211,7 +211,7 @@ watch(
 }
 .chmod-label { color: var(--text-secondary); }
 .chmod-mode { font-variant-numeric: tabular-nums; font-weight: 600; }
-.chmod-rwx { font-family: var(--font-mono); color: var(--text-secondary); letter-spacing: 1px; }
+.chmod-rwx { font-family: var(--font-mono); color: var(--text-secondary); letter-spacing: var(--letter-spacing-label); }
 
 .chmod-grid {
   display: grid;

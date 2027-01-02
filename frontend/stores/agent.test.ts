@@ -484,6 +484,21 @@ describe('运行结束时的快照读数', () => {
     expect(store.snapshot().status).toBe('completed')
   })
 
+  it('快照固化文档交付物 artifact，供历史消息渲染下载卡片', () => {
+    const { store, push } = startRun()
+    const artifact = {
+      id: '542e3a6942a8', title: '杭州三日游方案', format: 'md',
+      filename: '杭州三日游方案.md', size_bytes: 3955,
+      download_url: '/api/documents/542e3a6942a8/download',
+    }
+    push({ type: 'tool_call_start', tool: 'document_generate', args: {}, iteration: 0, tool_call_id: 'd1' })
+    push({
+      type: 'tool_call_result', tool: 'document_generate', result: '文档已生成',
+      success: true, tool_call_id: 'd1', artifact,
+    })
+    expect(store.snapshot().toolCalls[0].artifact).toEqual(artifact)
+  })
+
   it('未回填的调用在快照里保持双 undefined（判据留给固化侧收敛）', () => {
     const { store, push } = startRun()
     push({ type: 'tool_call_start', tool: 'shell_exec', args: {}, iteration: 0, tool_call_id: 'c1' })
@@ -998,15 +1013,35 @@ describe('expert_suggestion 事件', () => {
     expect(store.expertSuggestion).toBeNull()
   })
 
-  it('clearRunNotice 清空建议态（切会话不残留）', () => {
+  it('run 结束（done）自动清空建议态（不再挂在输入框上方）', () => {
     const { store, push } = startRun()
     push({ type: 'expert_suggestion', slug: 'general_ops', name: '运维专家', task: 't' })
-    // clearRunNotice 运行中不清：先收尾这一轮，再模拟切会话
-    push({ type: 'done', state: 'completed', iterations: 1, run_id: 'r1' })
     expect(store.expertSuggestion).not.toBeNull()
-    store.clearRunNotice()
+    push({ type: 'done', state: 'completed', iterations: 1, run_id: 'r1' })
     expect(store.expertSuggestion).toBeNull()
   })
+
+  it('run 挂起（waiting_confirmation）不清空建议态', () => {
+    const { store, push } = startRun()
+    push({ type: 'expert_suggestion', slug: 'general_ops', name: '运维专家', task: 't' })
+    push({ type: 'done', state: 'waiting_confirmation', iterations: 1, run_id: 'r1' })
+    expect(store.expertSuggestion).not.toBeNull()
+  })
+
+  it('error 事件自动清空建议态', () => {
+    const { store, push } = startRun()
+    push({ type: 'expert_suggestion', slug: 'general_ops', name: '运维专家', task: 't' })
+    push({ type: 'error', message: 'boom' })
+    expect(store.expertSuggestion).toBeNull()
+  })
+
+  it('中止（abort）自动清空建议态', () => {
+    const { store, push } = startRun()
+    push({ type: 'expert_suggestion', slug: 'general_ops', name: '运维专家', task: 't' })
+    store.abort()
+    expect(store.expertSuggestion).toBeNull()
+  })
+
 
   it('新 run 清空上一轮建议（_reset）', () => {
     const h = startRun()

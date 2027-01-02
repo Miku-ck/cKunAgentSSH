@@ -11,7 +11,7 @@
     <div class="tw-stream-scroll">
       <div class="tw-stream-inner">
       <template v-for="entry in visibleEntries" :key="entry.key">
-        <div v-if="entry.type === 'round'" class="tw-round-divider">第 {{ entry.iter }} 次 LLM 调用</div>
+        <div v-if="entry.type === 'round'" class="tw-round-divider">{{ roundDivider(entry.iter) }}</div>
 
         <!-- 重复注入的上下文：逐条平铺显示 -->
         <template v-else-if="entry.item.kind === 'context_dup'">
@@ -143,7 +143,7 @@ import type {
   LoopAlert, TraceSpan, TraceStreamItem,
 } from '@/api/trace'
 import {
-  twFmtDur, twParamEntries, twStreamToolPreview, type TwParamEntry,
+  twFmtDur, twParamEntries, twSpanRoundStep, twStreamToolPreview, type TwParamEntry,
 } from './tw-model'
 import InlineValue from './InlineValue.vue'
 import { isInitSystemItem } from './tw-system'
@@ -178,6 +178,15 @@ const emit = defineEmits<{
 }>()
 
 const spanMap = computed(() => new Map(props.spans.map(s => [s.span_id, s] as const)))
+
+/** 分隔线口径与统计页/检查器一致：轮 = driver 轮次，步 = 轮内 LLM Span 序号；旧格式无 LLM Span 时退回轮号 */
+function roundDivider(iterNo: number): string {
+  const it = props.stream.find(x => x.iter === iterNo)
+  const sp = it ? spanMap.value.get(it.span_id) : undefined
+  if (!sp || sp.span_type !== 'llm') return `第 ${iterNo} 轮`
+  const { iter, step } = twSpanRoundStep(sp, props.stream, props.spans)
+  return `第 ${iter} 轮 · 第 ${step} 步`
+}
 
 const visibleEntries = computed<RenderEntry[]>(() => {
   const out: RenderEntry[] = []
@@ -310,18 +319,18 @@ function toolDurationText(spanId: string): string {
   margin: var(--spacing-8) var(--spacing-10) 0;
   background: var(--bg-input); border: 1px solid var(--border-default);
   color: var(--text-secondary); border-radius: var(--radius-lg);
-  padding: var(--spacing-8) var(--spacing-12); font-size: 0.8846rem; flex-shrink: 0;
+  padding: var(--spacing-8) var(--spacing-12); font-size: 0.9231rem; flex-shrink: 0;
 }
 
 .tw-stream-scroll { flex: 1; overflow: auto; position: relative; min-height: 0; }
 /* 列表随中栏宽度自适应铺满，单行省略与浮层宽度均跟着列宽走 */
 .tw-stream-inner { width: 100%; }
-.tw-stream-end { padding: var(--spacing-16) var(--spacing-12); text-align: center; color: var(--text-tertiary); font-size: 0.8077rem; }
+.tw-stream-end { padding: var(--spacing-16) var(--spacing-12); text-align: center; color: var(--text-tertiary); font-size: 0.8462rem; }
 .tw-stream-end-live { color: var(--status-info-text); }
 .tw-round-divider {
   display: flex; align-items: center;
   padding: var(--spacing-6) var(--spacing-12) var(--spacing-4);
-  font-size: 0.8077rem; font-weight: 700; color: var(--text-tertiary);
+  font-size: 0.8462rem; font-weight: 600; color: var(--text-tertiary);
   background: var(--bg-input); border-bottom: 1px solid var(--divider-primary);
   font-family: var(--font-mono); position: sticky; top: 0; z-index: 1;
 }
@@ -337,7 +346,7 @@ function toolDurationText(spanId: string): string {
   content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent-primary);
 }
 .tw-msg-tag { width: 74px; flex-shrink: 0; padding: var(--spacing-6) var(--spacing-8) var(--spacing-6) 11px; display: flex; align-items: center; justify-content: center; }
-.tw-tag-pill { font-size: 0.8077rem; font-weight: 600; padding: 2px var(--spacing-6); border-radius: var(--radius-sm); white-space: nowrap; }
+.tw-tag-pill { font-size: 0.8462rem; font-weight: 600; padding: 2px var(--spacing-6); border-radius: var(--radius-sm); white-space: nowrap; }
 .tw-tag-ctx { color: var(--tw-tag-ctx-fg); background: var(--tw-tag-ctx-bg); }
 .tw-tag-user { color: var(--tw-tag-user-fg); background: var(--tw-tag-user-bg); }
 .tw-tag-asst { color: var(--tw-tag-asst-fg); background: var(--tw-tag-asst-bg); }
@@ -349,7 +358,7 @@ function toolDurationText(spanId: string): string {
 .tw-msg-text { font-size: 0.9231rem; line-height: var(--line-height-snug); color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tw-user-text { font-weight: 500; }
 .tw-tag-sys { color: var(--accent-text); background: color-mix(in srgb, var(--accent-primary) 12%, transparent); }
-.tw-msg-ctx-why { font-family: var(--font-mono); font-size: 0.8462rem; color: var(--tw-tag-ctx-fg); font-weight: 700; margin-right: var(--spacing-8); }
+.tw-msg-ctx-why { font-family: var(--font-mono); font-size: 0.8462rem; color: var(--tw-tag-ctx-fg); font-weight: 600; margin-right: var(--spacing-8); }
 .tw-msg-text .tw-msg-ctx-why.tw-sys-why { color: var(--accent-text); }
 .tw-dup-since { font-size: 0.7692rem; color: var(--text-tertiary); background: var(--bg-input); border-radius: var(--radius-xs); padding: 1px 5px; margin-right: var(--spacing-8); font-family: var(--font-sans); }
 .tw-mini-tag { font-size: 0.7692rem; padding: 1px 5px; border-radius: var(--radius-xs); font-family: var(--font-sans); margin-right: var(--spacing-6); }
@@ -358,26 +367,26 @@ function toolDurationText(spanId: string): string {
 .tw-trim-box {
   background: var(--tw-trim-box-bg); border: 1px solid var(--tw-trim-box-border);
   border-radius: var(--radius-sm); padding: var(--spacing-2) var(--spacing-8);
-  font-size: 0.8846rem; color: var(--tw-tag-trim-fg); line-height: var(--line-height-snug);
+  font-size: 0.9231rem; color: var(--tw-tag-trim-fg); line-height: var(--line-height-snug);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
 .tw-tool-line {
-  font-family: var(--font-mono); font-size: 0.8846rem; line-height: var(--line-height-snug);
+  font-family: var(--font-mono); font-size: 0.9231rem; line-height: var(--line-height-snug);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* InlineValue 自带 pre-wrap，压回单行才不会把命令参数撑成两行 */
 .tw-tool-line .tw-iv { white-space: nowrap; word-break: normal; }
 .tw-tool-call-inline { display: inline; word-break: normal; }
 .tw-tc-prefix { color: var(--text-tertiary); }
-.tw-tc-name-hl { font-weight: 700; color: var(--tw-tag-asst-fg); background: var(--tw-tc-name-bg); padding: 1px 5px; border-radius: var(--radius-xs); margin-right: var(--spacing-6); }
+.tw-tc-name-hl { font-weight: 600; color: var(--tw-tag-asst-fg); background: var(--tw-tc-name-bg); padding: 1px 5px; border-radius: var(--radius-xs); margin-right: var(--spacing-6); }
 .tw-tc-args { display: inline; }
 .tw-tc-arg { margin-right: var(--spacing-8); }
 .tw-tc-key { color: var(--tw-tag-ctx-fg); font-weight: 600; }
-.tw-tc-result-meta { display: inline-flex; align-items: center; vertical-align: baseline; gap: var(--spacing-6); margin-left: var(--spacing-8); font-size: 0.8077rem; font-family: var(--font-mono); color: var(--text-tertiary); }
-.ok-txt { color: var(--status-success-text); font-weight: 700; }
-.err-txt { color: var(--danger-text); font-weight: 700; }
-.run-txt { color: var(--status-info-text); font-weight: 700; }
+.tw-tc-result-meta { display: inline-flex; align-items: center; vertical-align: baseline; gap: var(--spacing-6); margin-left: var(--spacing-8); font-size: 0.8462rem; font-family: var(--font-mono); color: var(--text-tertiary); }
+.ok-txt { color: var(--status-success-text); font-weight: 600; }
+.err-txt { color: var(--danger-text); font-weight: 600; }
+.run-txt { color: var(--status-info-text); font-weight: 600; }
 .skip-txt { color: var(--text-tertiary); font-weight: 600; }
 .tw-tool-out {
   display: inline; margin-left: var(--spacing-8); color: var(--text-secondary);

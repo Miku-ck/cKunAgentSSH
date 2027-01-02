@@ -32,3 +32,21 @@ def clean_memory_item(text: str) -> str:
     s = _CTRL_RE.sub("", str(text or ""))
     s = " ".join(s.split())
     return s.replace("[", "［").replace("]", "］")
+
+
+def sanitize_prompt_field(text: str) -> str:
+    """把动态文本（目标/计划/摘要行/诊断摘录）安全嵌入提示词字段：压平换行 + 中和行首段头。
+
+    与 ``clean_memory_item`` 的分工：这里**保留行内方括号**（``[nginx]``、Markdown
+    链接等正常内容不误伤），只处理会改变段结构的两个面：
+    - 换行/控制字符 → 单行：伪造不出新的列表项、步骤行或 ``\\n\\n`` 分段；
+    - 行首 ``[xxx]`` → 全角：压平后只可能出现在位置 0 的伪段头标签被中和，
+      模型不会把它读成 ``[系统拦截]`` / ``[任务性质]`` / ``[上下文摘要]`` 这类受信任段头。
+
+    用于嵌入 system prompt 段（``[目标]``/``[计划]``）或带受信任前缀注入消息
+    （``[上下文摘要]``/``[目标验收]``）的字段；纯函数、幂等。
+    """
+    s = _CTRL_RE.sub("", str(text or ""))
+    # 先中和各原始行首的伪标签，再压平换行：反序会让行首标签退化为行内文本而漏掉
+    s = neutralize_line_tags(s)
+    return " ".join(s.split())

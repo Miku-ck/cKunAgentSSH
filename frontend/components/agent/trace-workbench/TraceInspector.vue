@@ -66,7 +66,8 @@
           <span class="tw-status-badge" :class="twBadgeKind(span.status)">{{ twSpanStatusText(span.status) }}</span>
         </div>
         <div class="tw-insp-meta">
-          <span class="tw-step-loc">第 {{ roundStep.iter }} 次调用 · 第 {{ roundStep.step }} 步</span>
+          <span class="tw-step-loc">第 {{ roundStep.iter }} 轮 · 第 {{ roundStep.step }} 步</span>
+          <span v-if="toolOrdinal" class="tw-step-loc">工具 {{ toolOrdinal.index }}/{{ toolOrdinal.total }}</span>
           <span class="tw-insp-id" :title="span.span_id">{{ span.span_id }}</span>
           <span>{{ meta.label }}</span>
           <span>{{ twFmtDur(span.duration_ms) }}</span>
@@ -220,7 +221,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import type { TraceRun, TraceSpan, TraceStreamItem, TraceToolSchema } from '@/api/trace'
 import {
   twBadgeKind, twDefaultTabFor, twFmtCost, twFmtDur, twFmtTokens, twFormatValue,
-  twParamEntries, twPlainText, twSpanRoundStep, twSpanStatusText,
+  twParamEntries, twPlainText, twSpanRoundStep, twSpanStatusText, twSpanToolOrdinal,
   twTabsFor, twTypeMeta, twExtractInputMessages,
 } from './tw-model'
 import InlineValue from './InlineValue.vue'
@@ -311,7 +312,8 @@ watch([() => props.highlightCtxId, tab, () => props.span?.span_id], () => {
 }, { immediate: true })
 
 const meta = computed(() => twTypeMeta(props.span?.span_type || 'tool'))
-const roundStep = computed(() => twSpanRoundStep(props.span, props.stream))
+const roundStep = computed(() => twSpanRoundStep(props.span, props.stream, props.allSpans))
+const toolOrdinal = computed(() => twSpanToolOrdinal(props.span, props.stream, props.allSpans))
 
 const inputVal = computed(() => {
   const s = props.span
@@ -401,26 +403,26 @@ function pct(n: number, total: number): number {
   align-items: center;
   justify-content: center;
   font-size: 0.7692rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--tw-c-icon);
   background: color-mix(in srgb, var(--tw-c-icon) 16%, transparent);
   flex-shrink: 0;
 }
-.tw-insp-title { font-size: 1.0769rem; font-weight: 700; font-family: var(--font-mono); color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tw-insp-title { font-size: 1.0769rem; font-weight: 600; font-family: var(--font-mono); color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tw-status-badge { font-size: 0.8462rem; padding: 2px var(--spacing-8); border-radius: var(--radius-pill); font-weight: 600; flex-shrink: 0; margin-left: auto; }
 .tw-status-badge.success { background: var(--status-success-bg); color: var(--status-success-text); }
 .tw-status-badge.failed { background: var(--status-error-bg); color: var(--status-error-text); }
 .tw-status-badge.running { background: var(--status-tag-bg); color: var(--status-info-text); }
 .tw-status-badge.muted { background: var(--bg-input); color: var(--text-secondary); }
 .tw-insp-meta { margin-top: var(--spacing-6); display: flex; gap: var(--spacing-10); font-size: 0.8462rem; color: var(--text-secondary); font-family: var(--font-mono); flex-wrap: wrap; align-items: center; }
-.tw-step-loc { font-weight: 700; color: var(--text-primary); }
+.tw-step-loc { font-weight: 600; color: var(--text-primary); }
 .tw-insp-id { color: var(--text-tertiary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tw-insp-tabs { display: flex; gap: var(--spacing-14); margin-top: var(--spacing-10); overflow-x: auto; flex-shrink: 0; }
 .tw-insp-tabs button { border: none; background: none; padding: var(--spacing-8) 0 9px; font-size: 0.9231rem; font-family: var(--font-sans); color: var(--text-secondary); border-bottom: 2px solid transparent; font-weight: 500; cursor: pointer; white-space: nowrap; }
 .tw-insp-tabs button.active { color: var(--accent-text); border-bottom-color: var(--accent-primary); font-weight: 600; }
 .tw-insp-body { flex: 1; overflow-y: auto; padding: var(--spacing-12) var(--spacing-16); min-height: 0; }
 .tw-io-loading { margin-bottom: var(--spacing-10); padding: var(--spacing-6) var(--spacing-10); border-radius: var(--radius-sm); background: var(--status-tag-bg); color: var(--status-info-text); font-size: 0.8462rem; }
-.tw-sec-label { font-size: 0.8462rem; font-weight: 700; color: var(--text-secondary); margin: var(--spacing-8) 0 var(--spacing-8); display: flex; align-items: center; gap: var(--spacing-8); }
+.tw-sec-label { font-size: 0.8462rem; font-weight: 600; color: var(--text-secondary); margin: var(--spacing-8) 0 var(--spacing-8); display: flex; align-items: center; gap: var(--spacing-8); }
 .tw-sec-label:first-child { margin-top: 0; }
 .tw-label-hint { font-weight: 400; font-size: 0.7692rem; color: var(--text-tertiary); text-transform: none; }
 .tw-spacer { flex: 1; }
@@ -433,7 +435,7 @@ function pct(n: number, total: number): number {
 .tw-kv-table td:first-child { font-family: var(--font-mono); font-weight: 600; width: 26%; }
 .tw-kv-table th.tw-col-param { width: 24%; }
 .tw-param-list { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); margin-bottom: var(--spacing-12); overflow: hidden; }
-.tw-param-row { display: flex; align-items: flex-start; gap: var(--spacing-10); padding: var(--spacing-8) var(--spacing-10); border-bottom: 1px solid var(--divider-primary); font-family: var(--font-mono); font-size: 0.8846rem; }
+.tw-param-row { display: flex; align-items: flex-start; gap: var(--spacing-10); padding: var(--spacing-8) var(--spacing-10); border-bottom: 1px solid var(--divider-primary); font-family: var(--font-mono); font-size: 0.9231rem; }
 .tw-param-row:last-child { border-bottom: none; }
 .tw-p-key { width: 108px; flex-shrink: 0; font-weight: 600; color: var(--text-secondary); word-break: break-all; }
 .tw-p-val { flex: 1; min-width: 0; color: var(--text-primary); }
@@ -443,8 +445,8 @@ function pct(n: number, total: number): number {
   border-radius: var(--radius-lg);
   padding: var(--spacing-12);
   font-family: var(--font-mono);
-  font-size: 0.8846rem;
-  line-height: 1.6;
+  font-size: 0.9231rem;
+  line-height: var(--line-height-relaxed);
   white-space: pre-wrap;
   word-break: break-word;
   margin-bottom: var(--spacing-12);
@@ -453,30 +455,30 @@ function pct(n: number, total: number): number {
 }
 .tw-output-box.err, .tw-output-code.err { color: var(--danger-text); }
 .tw-msg-bubble { border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: var(--spacing-10) var(--spacing-12); margin-bottom: var(--spacing-8); background: var(--bg-input); }
-.tw-msg-role { font-size: 0.8077rem; font-weight: 700; margin-bottom: var(--spacing-4); font-family: var(--font-mono); color: var(--text-primary); }
+.tw-msg-role { font-size: 0.8462rem; font-weight: 600; margin-bottom: var(--spacing-4); font-family: var(--font-mono); color: var(--text-primary); }
 .tw-msg-role.system { color: var(--tw-c-ctx-fg); }
 .tw-msg-role.assistant { color: var(--status-success-text); }
 .tw-msg-role.user { color: var(--tw-c-tool); }
 .tw-msg-role.tool { color: var(--text-secondary); }
-.tw-msg-content { font-size: 0.8846rem; line-height: var(--line-height-relaxed); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); color: var(--text-primary); }
+.tw-msg-content { font-size: 0.9231rem; line-height: var(--line-height-relaxed); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); color: var(--text-primary); }
 .tw-raw-json { margin-bottom: var(--spacing-12); }
 .tw-raw-json > summary { cursor: pointer; font-size: 0.8462rem; color: var(--text-secondary); padding: var(--spacing-6) 0; user-select: none; }
-.tw-error-box { background: var(--status-error-bg); border: 1px solid var(--status-error-text); color: var(--status-error-text); border-radius: var(--radius-lg); padding: var(--spacing-10) var(--spacing-12); font-family: var(--font-mono); font-size: 0.8846rem; margin-bottom: var(--spacing-12); white-space: pre-wrap; }
+.tw-error-box { background: var(--status-error-bg); border: 1px solid var(--status-error-text); color: var(--status-error-text); border-radius: var(--radius-lg); padding: var(--spacing-10) var(--spacing-12); font-family: var(--font-mono); font-size: 0.9231rem; margin-bottom: var(--spacing-12); white-space: pre-wrap; }
 .tw-none-hint { color: var(--text-tertiary); font-size: 0.9231rem; margin-bottom: var(--spacing-12); }
-.tw-schema-desc { background: var(--bg-input); border-left: 2px solid var(--tw-c-tool); padding: var(--spacing-8) var(--spacing-10); font-size: 0.8846rem; color: var(--text-primary); margin-bottom: var(--spacing-12); border-radius: 0 var(--radius-md) var(--radius-md) 0; line-height: 1.55; }
-.tw-req-line { margin-top: var(--spacing-4); font-size: 0.8077rem; color: var(--text-secondary); }
+.tw-schema-desc { background: var(--bg-input); border-left: 2px solid var(--tw-c-tool); padding: var(--spacing-8) var(--spacing-10); font-size: 0.9231rem; color: var(--text-primary); margin-bottom: var(--spacing-12); border-radius: 0 var(--radius-md) var(--radius-md) 0; line-height: var(--line-height-relaxed); }
+.tw-req-line { margin-top: var(--spacing-4); font-size: 0.8462rem; color: var(--text-secondary); }
 .tw-req-name { color: var(--accent-text); margin-right: var(--spacing-6); }
 .tw-prop-type { color: var(--accent-text); font-weight: 600; }
 .tw-req-badge { margin-left: var(--spacing-6); font-size: 0.7692rem; background: var(--status-error-bg); color: var(--status-error-text); border-radius: var(--radius-xs); padding: 1px 5px; }
 .tw-opt-badge { margin-left: var(--spacing-6); font-size: 0.7692rem; background: var(--bg-input); color: var(--text-tertiary); border-radius: var(--radius-xs); padding: 1px 5px; }
 .tw-prop-desc { color: var(--text-secondary); margin-top: var(--spacing-4); font-size: 0.8462rem; }
-.tw-ctx-intro { font-size: 0.8462rem; color: var(--text-secondary); margin-bottom: var(--spacing-10); line-height: 1.55; }
+.tw-ctx-intro { font-size: 0.8462rem; color: var(--text-secondary); margin-bottom: var(--spacing-10); line-height: var(--line-height-relaxed); }
 .tw-ctx-list { display: flex; flex-direction: column; }
 .tw-ctx-card { border: 1px solid var(--border-default); border-left: 2px solid var(--tw-c-llm); background: var(--bg-input); border-radius: var(--radius-md); padding: var(--spacing-8) var(--spacing-10); margin-bottom: var(--spacing-8); transition: background var(--transition-fast), border-color var(--transition-fast); }
 .tw-ctx-card.hl { border-color: var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 10%, var(--bg-elevated)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 22%, transparent); }
-.tw-ctx-card-h { font-size: 0.7692rem; font-weight: 700; color: var(--tw-c-ctx-fg); margin-bottom: var(--spacing-4); display: flex; justify-content: space-between; gap: var(--spacing-8); font-family: var(--font-mono); }
-.tw-ctx-card-b { font-size: 0.8462rem; color: var(--text-primary); line-height: 1.6; white-space: pre-wrap; word-break: break-word; font-family: var(--font-mono); max-height: 220px; overflow: auto; }
-.tw-ctx-folded { font-size: 0.8462rem; color: var(--text-tertiary); background: var(--bg-input); border-radius: var(--radius-md); padding: var(--spacing-8) var(--spacing-10); margin-bottom: var(--spacing-8); line-height: 1.5; }
+.tw-ctx-card-h { font-size: 0.7692rem; font-weight: 600; color: var(--tw-c-ctx-fg); margin-bottom: var(--spacing-4); display: flex; justify-content: space-between; gap: var(--spacing-8); font-family: var(--font-mono); }
+.tw-ctx-card-b { font-size: 0.8462rem; color: var(--text-primary); line-height: var(--line-height-relaxed); white-space: pre-wrap; word-break: break-word; font-family: var(--font-mono); max-height: 220px; overflow: auto; }
+.tw-ctx-folded { font-size: 0.8462rem; color: var(--text-tertiary); background: var(--bg-input); border-radius: var(--radius-md); padding: var(--spacing-8) var(--spacing-10); margin-bottom: var(--spacing-8); line-height: var(--line-height-normal); }
 .tw-bar-meter { height: 8px; border-radius: var(--radius-sm); background: var(--bg-input); overflow: hidden; display: flex; margin: var(--spacing-8) 0 var(--spacing-12); }
 .tw-bar-seg { height: 100%; }
 .tw-legend-row { display: flex; flex-wrap: wrap; gap: var(--spacing-12); font-size: 0.8462rem; color: var(--text-secondary); margin-bottom: var(--spacing-12); }
@@ -490,6 +492,6 @@ function pct(n: number, total: number): number {
 .tw-run-text { color: var(--status-info-text); font-weight: 600; }
 .tw-err-text { color: var(--danger-text); font-weight: 600; }
 .tw-dim-note { color: var(--text-tertiary); font-size: 0.8462rem; }
-.tw-empty-state { padding: var(--spacing-24) var(--spacing-16); text-align: center; color: var(--text-tertiary); font-size: 0.9231rem; line-height: 1.6; }
+.tw-empty-state { padding: var(--spacing-24) var(--spacing-16); text-align: center; color: var(--text-tertiary); font-size: 0.9231rem; line-height: var(--line-height-relaxed); }
 .mono { font-family: var(--font-mono); }
 </style>

@@ -42,7 +42,7 @@
 .docker-view .ptable.clickable tbody tr { cursor: pointer; transition: background var(--transition-fast); }
 .docker-view .ptable.clickable tbody tr:hover { background: var(--bg-hover); }
 .docker-view .ptable.clickable tbody tr.selected { background: var(--bg-elevated); }
-.docker-view .ptable.clickable tbody tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent-primary); }
+.docker-view .ptable.clickable tbody tr.selected td:first-child { box-shadow: inset 2px 0 0 var(--accent-primary); }
 
 /* 引用列三元态（在用/未使用/未知）走 status token，不写颜色字面量 */
 .docker-view .use-hint.ok { color: var(--status-success-text); }

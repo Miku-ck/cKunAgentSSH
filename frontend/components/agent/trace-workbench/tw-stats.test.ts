@@ -61,6 +61,29 @@ describe('buildStatsRows 轮次与步骤', () => {
     expect(round2.iter).toBe(2)
   })
 
+  it('同轮多个 LLM Span（备用模型回退）归同一轮、依次为第 1/2 步，轮次不受消息流序号影响', () => {
+    const spans = [
+      mkSpan({ span_id: 'p1', seq: 1, meta: { iteration: 0 }, start_ms: 1_000, end_ms: 2_000, duration_ms: 1_000 }),
+      mkSpan({ span_id: 'f1', seq: 2, meta: { iteration: 0 }, start_ms: 2_100, end_ms: 3_000, duration_ms: 900 }),
+      mkSpan({ span_id: 't1', parent_id: 'f1', seq: 3, span_type: 'tool', name: 'web_fetch', meta: { iteration: 0 }, start_ms: 3_000, end_ms: 3_200, duration_ms: 200 }),
+      mkSpan({ span_id: 'l3', seq: 4, meta: { iteration: 1 }, start_ms: 4_000, end_ms: 5_000, duration_ms: 1_000 }),
+    ]
+    // 消息流按 LLM 调用序号编 iter（p1=1, f1=2, l3=3），统计页轮次仍应以 driver iteration 为准
+    const mixedStream: TraceStreamItem[] = [
+      { id: 'u1', kind: 'user', span_id: 'p1', iter: 1, step: 0, text: '查天气' },
+      { id: 't1', kind: 'tool', span_id: 't1', iter: 2, step: 1 },
+      { id: 'c3', kind: 'context', span_id: 'l3', iter: 3, step: 0 },
+    ]
+    const rows = buildStatsRows(spans, [], mixedStream)
+    const rounds = rows.filter(r => r.kind === 'round')
+    expect(rounds.map(r => r.iter)).toEqual([1, 2])
+    expect(rounds[0]).toMatchObject({ iter: 1, label: '第 1 轮', trigger: '查天气' })
+    const steps = rows.filter(r => r.kind === 'step') as TwStatsStepRow[]
+    expect(steps.map(s => `${s.iter}:${s.label}`)).toEqual(['1:第 1 步', '1:第 2 步', '2:第 1 步'])
+    expect(steps[0].tools).toEqual([])
+    expect(steps[1].tools.map(t => t.name)).toEqual(['web_fetch'])
+  })
+
   it('父链之外的孤儿工具单列为轮级补充行，不并进步骤统计', () => {
     const rows = buildStatsRows(spans, [], stream)
     const step2 = rows.find(r => r.kind === 'step' && r.span.span_id === 'llm2') as TwStatsStepRow

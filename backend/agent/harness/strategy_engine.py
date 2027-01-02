@@ -2,15 +2,14 @@
 
 三种策略在主循环上的真实拓扑差异：
 - react_direct：零干预直通现有 ReAct（不改权限、不裁工具、不注入策略块、不截停）。
-- plan_replan：Plan-Execute-Replan 闭环。
+- plan_replan：统一动态计划（plan_write / plan_step）+ 风险分级确认门。
   · 规划期强制 ctx.metadata["permission_mode"] = "plan"（PlanModeGuard 硬拦截写操作，
     即使工具已弹「始终允许」也不放行），工具 schema 同步裁到只读面；
-  · 本会话新建 awaiting_approval 计划后立即停循环（跳过 CompletionGuard「把计划当结果
-    交付算未完成」的误判），输出明确待批准说明并推送 goal/plan 快照刷新信号；
-  · 会话原本已有 awaiting_approval 计划（用户追问风险/细节）时不抢答截停，只读答疑即可；
-  · 计划经用户 REST 批准后（approved_by='user' 的 approved/active）切到执行期：恢复原
-    权限模式（normal/auto，绝不自动放宽成 auto）、恢复完整工具表、按步骤纪律推进；
-    未竟步骤交由 GoalContinuationEngine 跨 run 推进与 M1-3 受阻自动重规划。
+  · plan_write 置 _plan_gate_stop 时立即停轮（跳过 CompletionGuard 误判），输出确认
+    说明并推送全量计划快照；普通低风险计划直接 active 开跑不打断；
+  · 会话原本已有 awaiting_approval 计划（用户追问/改草稿）时不抢答截停，只读答疑并原地改；
+  · 计划进入 active 后切到执行期：恢复原权限模式（不自动放宽成 auto）、恢复完整工具表，
+    模型用 plan_step / plan_write 在当前 run 与用户对话驱动推进，无后台推进。
 - parallel_fanout：主引擎循环前确定性发起一次 fanout_recon（合成一次真实工具调用走
   Driver 原 ACT 管线，完整经过 Reins/Saddle/审计/消息配对），汇总 Worker 产物后再进入
   主 ReAct 循环做综合与按需补查；工具不可用时显式记录回退原因并走原 ReAct。
@@ -33,13 +32,13 @@ from agent.workers.tool import MAX_FANOUT_TASKS
 
 from .contracts import RunContext, ToolCall, TraceEvent
 from .reins.core import _COMMAND_EXEC_TOOLS
-from .reins.goal_plan import build_snapshot_event, ensure_goal_plan_reins
+from .reins.goal_plan import build_snapshot_event
 from .reins.plan_mode import PLAN_READ_ONLY_TOOLS
 
 logger = logging.getLogger(__name__)
 
-# 规划阶段纯文本（不交 plan_propose）允许的有界纠偏次数：超过后安全停机并如实告知
-MAX_PLAN_TEXT_RETRIES = 2
+# 规划阶段纯文本（不交 plan_write）允许的一次轻提醒次数：其后允许直接文字交付
+MAX_PLAN_TEXT_RETRIES = 1
 
 _PHASE_PLANNING = "planning"
 _PHASE_REVIEW = "planning_review"
@@ -55,30 +54,30 @@ _PLAN_SCHEMA_TOOLS: frozenset[str] = frozenset(PLAN_READ_ONLY_TOOLS) | frozenset
 _IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 
 _PLANNING_GUIDE = (
-    "[策略引擎 · 只读规划阶段] 主引擎已把本任务强制分叉到 plan_replan 策略，权限模式已由系统"
-    "锁定为 plan（PlanModeGuard 会硬拦截一切写操作，「始终允许」授权也不能绕过）。\n"
-    "工作顺序：1) 先用只读观测/读取/只读命令核实必要现状（不要为凑步数重复调查）；"
-    "2) 若会话尚无目标，先调用 goal_propose 写明目标与成功标准（若工具提示已存在目标则跳过）；"
-    "3) 调用 plan_propose 提交 3~10 个有序、交付物明确的执行步骤。"
-    "plan_propose 成功后本轮会自动停止并等待用户批准，批准前严禁尝试任何变更操作。"
+    "[策略引擎 · 只读规划阶段] 本任务需要先形成可确认的执行计划，权限模式已由系统"
+    "锁定为 plan（PlanModeGuard 硬拦截一切写操作）。\n"
+    "工作顺序：1) 用只读观测/读取/只读命令核实必要现状（不要为凑步数重复调查）；"
+    "2) 调用 plan_write 提交有序步骤（steps 每项含 title 与 detail，3~10 步为宜）。"
+    "plan_write 写入待确认计划后本轮自动停止，请用户在上方计划卡审阅；无需先调 goal_propose。"
 )
 _REVIEW_GUIDE = (
-    "[策略引擎 · 待批准计划答疑] 本会话已有一份等待用户批准的计划，系统继续保持只读保护。"
-    "请直接回答用户本轮问题（解释步骤、分析风险与影响面、说明执行前提等）；若用户要求改动"
-    "计划步骤，请引导用户在计划卡片上点击「重规划/重置」后再提交新版本，不要在当前等待"
-    "批准状态下反复调用 plan_propose，更不要尝试写操作。"
+    "[策略引擎 · 待确认计划答疑] 本会话已有一份等待用户确认的计划，系统继续保持只读保护。"
+    "请直接回答用户本轮问题（解释步骤、风险与影响面等）；若用户要求修改步骤，直接调用 "
+    "plan_write 传入修改后的未完成步骤列表原地更新这份草稿（会自动保留锁定步骤），"
+    "然后简要说明改动。不要在答疑中尝试写操作，提醒用户确认后点「确认并执行」。"
 )
 _EXECUTING_GUIDE = (
-    "[策略引擎 · 批准计划执行阶段] 当前会话计划已由用户显式批准，只读强制已解除，按会话原"
-    "审批/权限模式执行。请按顺序推进未完成步骤：开始前用 step_transition 置 in_progress，"
-    "完成后附真实可核验证据再置 completed（命令类须有效退出码证据），受阻时如实转 blocked"
-    "并写明原因，不要静默跳步。未竟步骤后续由持续执行引擎接管，目标是否达成最终由用户裁决。"
+    "[策略引擎 · 计划执行阶段] 当前计划处于执行态，只读强制已解除，按会话原审批/权限模式执行。"
+    "请按顺序推进未完成步骤：用 plan_step(step_no=序号, to_status=...) 更新状态"
+    "（completed 证据由系统自动汇总本步工具活动，完成一步会自动衔接下一 pending 步）；"
+    "若执行中发现需要增删或调整剩余步骤，调用 plan_write（只传未完成步骤，已完成自动锁定）。"
+    "普通调整直接生效不打断；涉及新主机或大幅推翻剩余步骤的大改会退回待确认由用户决定。"
+    "全部步骤完成后请向用户总结结果；目标 Goal 是否达成仍由用户裁决。"
 )
 _RETRY_PROMPT = (
-    "[计划策略纠偏] 当前处于系统强制的只读规划阶段，尚未收到可调用的结构化计划提案。"
-    "纯文字描述计划不会进入批准门，也不能直接收尾。请立即行动：若会话尚无目标先调用 "
-    "goal_propose；随后必须调用 plan_propose 工具提交有序步骤列表（steps）。若现状信息不足，"
-    "先用只读工具补查关键事实再提交。"
+    "[计划提示] 当前处于只读规划阶段，计划需以结构化步骤提交才能在计划卡中确认执行。"
+    "若任务确实需要计划，请调用 plan_write 工具提交有序 steps（每步含 title）；"
+    "若你认为当前更适合直接用文字说明方案，也可以直接回复说明。"
 )
 
 
@@ -111,12 +110,9 @@ def _safe_active_plan(conversation_id: str) -> dict[str, Any] | None:
         return None
 
 
-def _is_user_approved(plan: dict[str, Any] | None) -> bool:
-    return bool(
-        plan
-        and plan.get("status") in ("approved", "active")
-        and plan.get("approved_by") == "user"
-    )
+def _is_executable_plan(plan: dict[str, Any] | None) -> bool:
+    """active（用户确认后或模型直接生效的低风险计划）即可执行；awaiting_approval 不可。"""
+    return bool(plan and plan.get("status") in ("approved", "active"))
 
 
 def build_fanout_plan(ctx: RunContext) -> tuple[list[dict[str, Any]], list[str]]:
@@ -198,7 +194,10 @@ class StrategyController:
 
     def __init__(self, ctx: RunContext, reins: Any = None) -> None:
         self.reins = reins
-        base_pm = str(ctx.metadata.get("permission_mode") or "normal")
+        base_pm = str(
+            ctx.metadata.get("requested_permission_mode")
+            or ctx.metadata.get("permission_mode") or "normal"
+        )
         self._base_permission_mode = base_pm
         # 计划只读档结束后恢复原模式；原值是 plan（用户手动选计划档或路由强制）时
         # 运行中途保持只读不放松，交由下一轮 gp_force_plan=False 的正常路由接手。
@@ -206,6 +205,7 @@ class StrategyController:
         self._applied_strategy = ""
         self._phase = ""
         self._preexisting_awaiting_plan_id = ""
+        self._preexisting_awaiting_version = 0
         self._plan_text_retries = 0
         self._fanout_prepared = False
         self._fanout_unbound_hosts: list[str] = []
@@ -245,22 +245,32 @@ class StrategyController:
             raw["phase"] = self._phase
 
     def _enter_plan_replan(self, ctx: RunContext) -> None:
-        ensure_goal_plan_reins(self.reins)
         plan = _safe_active_plan(ctx.conversation_id)
         self._plan_text_retries = 0
-        if _is_user_approved(plan):
+        if _is_executable_plan(plan):
             self._phase = _PHASE_EXECUTING
             ctx.metadata["permission_mode"] = self._restored_permission_mode
+            ctx.metadata["plan_active_turn"] = True
+            ctx.metadata["plan_requires_confirmation"] = False
+            from agent.plan_progress import prime_current_step
+            prime_current_step(ctx.metadata, str(plan.get("plan_id") or ""))
             self._preexisting_awaiting_plan_id = ""
+            self._preexisting_awaiting_version = 0
         elif plan and plan.get("status") == "awaiting_approval":
-            # run 开始前已在等待批准：用户可能只是在追问计划风险/细节，不能立刻截停
+            # run 开始前已在等待确认：本轮用于答疑或原地修改草稿，不立刻截停
             self._phase = _PHASE_REVIEW
             self._preexisting_awaiting_plan_id = str(plan.get("plan_id") or "")
+            self._preexisting_awaiting_version = int(plan.get("version") or 0)
             ctx.metadata["permission_mode"] = "plan"
+            ctx.metadata["plan_requires_confirmation"] = True
+            ctx.metadata["plan_active_turn"] = False
         else:
             self._phase = _PHASE_PLANNING
             self._preexisting_awaiting_plan_id = ""
+            self._preexisting_awaiting_version = 0
             ctx.metadata["permission_mode"] = "plan"
+            ctx.metadata["plan_requires_confirmation"] = True
+            ctx.metadata["plan_active_turn"] = False
         ctx.metadata["strategy_phase"] = self._phase
         ctx.metadata["route_stop_reason"] = ""
 
@@ -317,6 +327,18 @@ class StrategyController:
             return None
         if self._fanout_prepared or ctx.metadata.get("_strategy_fanout_done"):
             return None
+        # 崩溃恢复去重：`_strategy_fanout_done` 是下划线 per-run 标记，不进安全点快照
+        # （_metadata_snapshot 跳过 "_" 前缀）；恢复后新控制器实例会把它当未执行而重复
+        # 扇出（读数 Worker 再烧一轮 token，且 messages 里已有同一调用）。改用确定性
+        # tool_call_id 在恢复的 tool_calls_log 里认回「本 run 已扇出过」。
+        tc_id = f"fanout_pre_{str(ctx.run_id)[:12]}"
+        if any(
+            str((entry or {}).get("tool_call_id") or "") == tc_id
+            for entry in (ctx.tool_calls_log or [])
+            if isinstance(entry, dict)
+        ):
+            ctx.metadata["_strategy_fanout_done"] = True
+            return None
         self._fanout_prepared = True
         ctx.metadata["_strategy_fanout_done"] = True
         names = {_schema_tool_name(s) for s in tools_schema}
@@ -331,7 +353,7 @@ class StrategyController:
         self._fanout_unbound_hosts = list(unbound)
         ctx.metadata["fanout_unbound_hosts"] = list(unbound)
         return ToolCall(
-            id=f"fanout_pre_{str(ctx.run_id)[:12]}",
+            id=tc_id,
             name="fanout_recon",
             args={"tasks": tasks},
         )
@@ -339,49 +361,71 @@ class StrategyController:
     def check_turn_end(self, ctx: RunContext, *, after_tools: bool) -> StrategyDirective:
         """决定本轮后是否停批 / 纠偏续跑 / 恢复常规收尾。
 
-        只有 plan_replan 会返回非 continue；react_direct / parallel_fanout / 未启用
-        策略一律返回 continue，把完成自检与 CompletionGuard 原样留给 Driver。
+        确认门（_plan_gate_stop）对 react_direct 与 plan_replan 同样生效；其余分支
+        只有 plan_replan 会返回非 continue，把完成自检与 CompletionGuard 留给 Driver。
         """
+        meta = ctx.metadata if isinstance(ctx.metadata, dict) else {}
+        if meta.pop("_plan_gate_stop", False):
+            meta["permission_mode"] = "plan"
+            meta["plan_active_turn"] = False
+            plan = _safe_active_plan(ctx.conversation_id)
+            if plan is not None:
+                return self._stop_awaiting_approval(ctx, plan)
         if not self.active or self._applied_strategy != ExecutionStrategy.PLAN_REPLAN.value:
             return StrategyDirective()
         if self._phase == _PHASE_AWAITING:
             return StrategyDirective()
 
         plan = _safe_active_plan(ctx.conversation_id)
-        approved_active = _is_user_approved(plan)
-        if approved_active and self._phase in (_PHASE_PLANNING, _PHASE_REVIEW):
-            # 用户在 run 进行中通过 REST 点了批准：立即解除只读、恢复完整执行拓扑
+        executable = _is_executable_plan(plan)
+        if executable and self._phase in (_PHASE_PLANNING, _PHASE_REVIEW):
             self._phase = _PHASE_EXECUTING
             ctx.metadata["permission_mode"] = self._restored_permission_mode
             ctx.metadata["strategy_phase"] = self._phase
+            ctx.metadata["plan_active_turn"] = True
+            ctx.metadata["plan_requires_confirmation"] = False
+            from agent.plan_progress import prime_current_step
+            prime_current_step(ctx.metadata, str(plan.get("plan_id") or ""))
             self._stamp_plan_metadata(ctx, plan)
             return StrategyDirective()
         if self._phase == _PHASE_EXECUTING:
-            if approved_active:
+            if executable:
                 return StrategyDirective()
-            # 执行中的计划被用户重置/废弃：立即回落只读重新规划，防越权写
+            if meta.get("plan_completed_in_run"):
+                meta["plan_active_turn"] = False
+                ctx.metadata["permission_mode"] = self._restored_permission_mode
+                return StrategyDirective()
+            # 执行中的计划被用户放弃/退回：立即回落只读重新规划，防越权写
             self._phase = _PHASE_PLANNING
+            meta["plan_active_turn"] = False
             self._preexisting_awaiting_plan_id = ""
             self._plan_text_retries = 0
             ctx.metadata["strategy_phase"] = self._phase
 
-        # 规划 / 待批准答疑两种只读相位：权限模式双保险再确认
         ctx.metadata["permission_mode"] = "plan"
         plan_id = str(plan.get("plan_id") or "") if plan else ""
+        plan_version = int(plan.get("version") or 0) if plan else 0
+        # 答疑相原地改草稿不截停：留给模型输出改动说明后自然收尾（不置 _plan_gate_stop）
         if (
-            plan
+            self._phase != _PHASE_REVIEW
+            and plan
             and plan.get("status") == "awaiting_approval"
             and plan_id
-            and plan_id != self._preexisting_awaiting_plan_id
+            and (
+                plan_id != self._preexisting_awaiting_plan_id
+                or plan_version != self._preexisting_awaiting_version
+            )
         ):
             return self._stop_awaiting_approval(ctx, plan)
+        if plan and plan.get("status") == "awaiting_approval":
+            self._preexisting_awaiting_plan_id = plan_id
+            self._preexisting_awaiting_version = plan_version
 
         if self._phase == _PHASE_REVIEW:
-            # 对已有待批计划的追问：工具调研完继续推理；纯文本回复即正常结束（不经完成裁决）
             return StrategyDirective() if after_tools else StrategyDirective(
                 action="complete", reason="done")
 
-        # 纯规划相位：模型纯文本不交计划 → 有界纠偏，超限安全停机
+        # 纯规划相位：模型纯文本 → 最多一次轻提醒，其后允许文字交付（不算失败停机）
         if after_tools:
             return StrategyDirective()
         if (
@@ -390,16 +434,8 @@ class StrategyController:
         ):
             self._plan_text_retries += 1
             return StrategyDirective(action="retry", prompt=_RETRY_PROMPT)
-
-        note = (
-            "\n\n---\n【未产出可批准计划】系统已完成多轮只读调研与有界纠偏，但本轮仍未能形成"
-            "可调用的 plan_propose 结构化计划。已按只读保护安全停止，未执行任何变更操作。"
-            "你可以补充更明确的目标/约束后重新发起，或切换手动模式指定下一步。"
-        )
-        self._phase = "plan_not_produced"
-        ctx.metadata["strategy_phase"] = self._phase
-        ctx.metadata["route_stop_reason"] = "plan_not_produced"
-        return self._stop_directive(ctx, note, reason="plan_not_produced")
+        ctx.metadata["permission_mode"] = self._restored_permission_mode
+        return StrategyDirective(action="complete", reason="done")
 
     def _stamp_plan_metadata(self, ctx: RunContext, plan: dict[str, Any] | None) -> None:
         if plan:
@@ -410,14 +446,22 @@ class StrategyController:
         self, ctx: RunContext, plan: dict[str, Any],
     ) -> StrategyDirective:
         self._phase = _PHASE_AWAITING
+        ctx.metadata["permission_mode"] = "plan"
+        ctx.metadata["plan_active_turn"] = False
+        ctx.metadata["plan_requires_confirmation"] = True
         self._stamp_plan_metadata(ctx, plan)
         ctx.metadata["strategy_phase"] = self._phase
         ctx.metadata["route_stop_reason"] = "awaiting_plan_approval"
         version = int(plan.get("version") or 1)
+        major_reason = str(ctx.metadata.pop("_plan_gate_major_reason", "") or "").strip()
+        if major_reason:
+            summary = f"计划 v{version} 因执行中重大调整退回待确认（{major_reason}）"
+        else:
+            summary = f"计划 v{version} 已生成/更新"
         note = (
-            f"\n\n---\n【计划已提交，等待批准】已生成执行计划 v{version} 并进入「等待批准」状态。"
-            "当前处于只读保护，尚未执行任何变更操作。请在计划卡片中审阅并点击「批准」；"
-            "批准后目标将转入自动推进，按计划步骤执行并在受阻时生成重规划提案供你确认。"
+            f"\n\n---\n【计划已就绪，等待确认】{summary}，"
+            "确认前不会做任何变更操作。请在上方计划卡审阅（可直接编辑步骤），确认无误后"
+            "点击「确认并执行」，将在当前对话中按计划推进。"
         )
         return self._stop_directive(ctx, note, reason="awaiting_plan_approval")
 

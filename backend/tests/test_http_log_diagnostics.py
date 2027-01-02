@@ -164,7 +164,7 @@ def test_new_client_without_proxy_stays_direct(clean_policy, monkeypatch):
 # （实测 ConnectTimeout），这类故障排查成本极高，必须在出口统一裁决。
 
 @pytest.mark.parametrize("url", [
-    "http://192.168.150.40:9033/v1",
+    "http://192.168.1.100:9033/v1",
     "http://10.0.0.5:8000",
     "http://172.16.1.1/v1",
     "http://172.31.255.255/v1",
@@ -212,7 +212,7 @@ def test_factories_skip_proxy_for_internal_target(clean_policy, monkeypatch):
     monkeypatch.setattr(httpx, "AsyncClient", _capture)
     clean_policy.set_policy("http://corp-proxy:3128", 0, 1)
     with pytest.raises(RuntimeError):
-        clean_policy.proxy_http_client(target_url="http://192.168.150.40:9033/v1")
+        clean_policy.proxy_http_client(target_url="http://192.168.1.100:9033/v1")
     assert "proxy" not in captured          # 内网 → 直连
     with pytest.raises(RuntimeError):
         clean_policy.proxy_http_client(target_url="https://api.openai.com/v1")

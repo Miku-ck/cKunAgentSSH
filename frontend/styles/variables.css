@@ -91,8 +91,7 @@
   --accent-indigo-soft: #a5b4fc;
   --accent-indigo-bg: rgba(129, 140, 248, 0.12);
 
-  /* 状态卡片色（Agent 运行面板：规划/警告/错误/调试/标签） */
-  --status-info-border: #2d4a5a;
+  /* 状态卡片色（Agent 运行面板：警告/错误/标签） */
   --status-info-text: #569cd6;
   --status-success-bg: #2d3d2d;
   --status-success-border: #4a6a4a;
@@ -101,8 +100,6 @@
   --status-warn-text: #dcdcaa;
   --status-error-bg: #2d1a1a;
   --status-error-text: #bf6a6a;
-  --status-debug-bg: #2d2d3d;
-  --status-debug-text: #9cdcfe;
   --status-tag-bg: rgba(86, 156, 214, 0.1);
   --status-tag-border: rgba(86, 156, 214, 0.2);
   --status-tag-text: #a8b3bd;
@@ -289,7 +286,7 @@
 
   /* 浅色主题：命令行/代码青色加深（#9cdcfe 在白底只有 1.4:1 —— 补全浮层的图标、
      审批卡代码体、SFTP 面包屑当前层与文本文件图标都读它，浅主题下等于隐形）。
-     取本块已有的 --status-debug-text 同值，不另造新色；做法与下面 indigo/pink 两条一致。 */
+     取本块已有的青色 #0e7490，不另造新色；做法与下面 indigo/pink 两条一致。 */
   --accent-cyan: #0e7490;
 
   /* 浅色主题：五枚强调色一并加深 —— 深色默认的亮紫/亮绿/亮橙/亮红/亮黄在白底
@@ -311,7 +308,6 @@
   --accent-indigo-bg: rgba(79, 70, 229, 0.1);
 
   /* 浅色主题：状态卡片转浅底深字 */
-  --status-info-border: #b9d4ec;
   --status-info-text: #1f6fb2;
   --status-success-bg: #e6f4ea;
   --status-success-border: #b7e0c2;
@@ -320,8 +316,6 @@
   --status-warn-text: #7a5c00;
   --status-error-bg: #fdecea;
   --status-error-text: #c62828;
-  --status-debug-bg: #e8f4fb;
-  --status-debug-text: #0e7490;
   --status-tag-bg: rgba(31, 111, 178, 0.08);
   --status-tag-border: rgba(31, 111, 178, 0.25);
   --status-tag-text: #1f6fb2;
@@ -443,7 +437,6 @@
   --accent-indigo-soft: #4f46e5;
   --accent-indigo-bg: rgba(79, 70, 229, 0.10);
 
-  --status-info-border: #b9d4ec;
   --status-info-text: #1e6fb2;
   --status-success-bg: #e6f4ea;
   --status-success-border: #b7e0c2;
@@ -452,8 +445,6 @@
   --status-warn-text: #7a5c00;
   --status-error-bg: #fdecea;
   --status-error-text: #c62828;
-  --status-debug-bg: #e8f4fb;
-  --status-debug-text: #0e7490;
   --status-tag-bg: rgba(31, 111, 178, 0.08);
   --status-tag-border: rgba(31, 111, 178, 0.25);
   --status-tag-text: #1f6fb2;
@@ -534,7 +525,6 @@
   --accent-indigo-soft: #2b3a5c;
   --accent-indigo-bg: rgba(59, 79, 122, 0.10);
 
-  --status-info-border: #c3d2e4;
   --status-info-text: #33507c;
   --status-success-bg: #e9eedd;
   --status-success-border: #c6d1ab;
@@ -543,8 +533,6 @@
   --status-warn-text: #7a5c00;
   --status-error-bg: #f7e2dd;
   --status-error-text: #a03018;
-  --status-debug-bg: #e8eef6;
-  --status-debug-text: #2e6b6b;
   --status-tag-bg: rgba(59, 79, 122, 0.10);
   --status-tag-border: rgba(59, 79, 122, 0.25);
   --status-tag-text: #33507c;

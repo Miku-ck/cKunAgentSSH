@@ -147,9 +147,9 @@ export interface Skill extends SkillBase {
 }
 
 // ── 结构化 goal/plan（M1 替代旧 Spec/Plan/Goal markdown 工件）──
-// goal（目标/验收锚）与 plan（步骤计划）为 SQLite 结构化实体；写内容只由模型
-// 的 goal_propose/plan_propose/step_transition 工具维护，本文件的写端点全部是
-// **用户显式动作**（批准 / 裁决 / 修订 / 重规划 / 放弃），服务端硬置 approved_by='user'。
+// goal（目标/验收锚）与 plan（统一动态计划/工作记忆）为 SQLite 结构化实体；
+// 写内容只由模型 goal_propose / plan_write / plan_step 工具维护，本文件的写端点全部是
+// **用户显式动作**（确认并执行 / 保存草稿 / 放弃 / Goal 裁决修订），确认人恒为 'user'。
 export type {
   GoalInfo,
   GoalPlanProgress,
@@ -192,30 +192,18 @@ export const goalPlanApi = {
   adjudicateGoal: (goalId: string, payload: { adjudication: string; achieved: boolean }) =>
     request(`/goal-plan/goal/${goalId}/adjudicate`, { method: 'POST', body: JSON.stringify(payload) }),
 
-  /** 暂停自动推进（置 paused=1；不改目标裁决与计划步骤） */
-  pauseContinuation: (goalId: string) =>
-    request<{ paused: boolean; goal_id: string }>(
-      `/goal-plan/goal/${goalId}/continuation/pause`, { method: 'POST' }),
+  /** 确认并执行（awaiting_approval → active；可选原子携带最终步骤；只能确认一次） */
+  approvePlan: (planId: string, steps?: Array<{ title: string; detail?: string }>) =>
+    request<PlanInfo>(`/goal-plan/plan/${planId}/approve`, {
+      method: 'POST',
+      ...(steps ? { body: JSON.stringify({ steps }) } : {}),
+    }),
 
-  /** 恢复自动推进（清暂停并重置尝试计数；重规划窗口配额宽限由后端处理） */
-  resumeContinuation: (goalId: string) =>
-    request<{ resumed: boolean; goal_id: string }>(
-      `/goal-plan/goal/${goalId}/continuation/resume`, { method: 'POST' }),
-
-  /** 批准计划（awaiting_approval → approved；只能批准一次） */
-  approvePlan: (planId: string) =>
-    request(`/goal-plan/plan/${planId}/approve`, { method: 'POST' }),
-
-  /** 批准前编辑计划步骤（整表替换；仅 awaiting_approval 可编辑，批准后 409） */
+  /** 保存草稿步骤（整表替换；仅 awaiting_approval 可编辑，确认后 409） */
   savePlanSteps: (planId: string, steps: Array<{ title: string; detail?: string }>) =>
     request<{ plan: PlanInfo | null; steps: StepInfo[] }>(
       `/goal-plan/plan/${planId}/steps`,
       { method: 'POST', body: JSON.stringify({ steps }) }),
-
-  /** 重置计划（旧 plan 归档为 superseded，返回已完成步骤与证据供重新规划参考） */
-  replanPlan: (planId: string) =>
-    request<{ superseded_plan_id: string; archived_steps: Array<{ ordinal: number; title: string; status: string; evidence: string }> }>(
-      `/goal-plan/plan/${planId}/replan`, { method: 'POST' }),
 
   /** 放弃计划 */
   abandonPlan: (planId: string) =>

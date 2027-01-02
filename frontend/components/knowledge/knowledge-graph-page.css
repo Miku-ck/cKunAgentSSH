@@ -44,7 +44,7 @@
   margin-left: auto;
   font-family: var(--font-mono);
   font-size: 0.7692rem;
-  letter-spacing: var(--ls-label);
+  letter-spacing: var(--letter-spacing-label);
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
 }
@@ -111,7 +111,7 @@
   padding: var(--spacing-12) var(--spacing-16) var(--spacing-6);
   font-family: var(--font-mono);
   font-size: 0.7692rem;
-  letter-spacing: var(--ls-label);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
   color: var(--text-tertiary);
 }

@@ -248,6 +248,61 @@ export interface TraceListResult {
   total: number
 }
 
+export interface TraceReflectionFinding {
+  code: string
+  severity?: string
+  message?: string
+  evidence_span_ids?: string[]
+}
+
+export interface TraceReflectionL1 {
+  score: number | null
+  efficiency: number | null
+  robustness: number | null
+  safety: number | null
+  completion: number | null
+  cost: number | null
+  insights: string[]
+  suggestions: string[]
+  summary: string
+  findings: TraceReflectionFinding[]
+}
+
+export interface TraceReflectionWrongItem {
+  root_cause: string
+  evidence_span_ids?: string[]
+}
+
+export interface TraceReflectionL2 {
+  summary: string
+  what_went_well: string[]
+  what_went_wrong: TraceReflectionWrongItem[]
+  lessons: string[]
+  suggestions: string[]
+  confidence: number
+  model?: string
+  evidence_span_ids?: string[]
+  dropped_evidence_ids?: string[]
+}
+
+export interface TraceReflection {
+  reflection_id: string
+  trace_id: string
+  run_id?: string
+  created_at?: string
+  reflected_at: string
+  engine_version: string
+  status: string
+  score: number | null
+  l1: TraceReflectionL1
+  l2: TraceReflectionL2 | null
+  l2_skipped_reason?: string
+  model?: string
+  feedback?: string
+  memory_written?: boolean
+  evidence_span_ids?: string[]
+}
+
 export const traceApi = {
   list: (params?: { status?: string; q?: string; limit?: number; offset?: number }) => {
     const qs = new URLSearchParams()
@@ -264,4 +319,11 @@ export const traceApi = {
     request<TraceSpan>(
       `/traces/${encodeURIComponent(traceId)}/spans/${encodeURIComponent(spanId)}`,
     ),
+  getReflection: (traceId: string) =>
+    request<TraceReflection>(`/traces/${encodeURIComponent(traceId)}/reflection`),
+  reflect: (traceId: string, feedback = '') =>
+    request<TraceReflection>(`/traces/${encodeURIComponent(traceId)}/reflect`, {
+      method: 'POST',
+      body: JSON.stringify({ feedback }),
+    }),
 }

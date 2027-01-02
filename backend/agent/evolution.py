@@ -118,6 +118,7 @@ class EvolutionEngine:
         cost_usds: list[float] = []           # 单次运行成本（USD）
         iterations_list: list[int] = []        # 单次运行迭代数
         max_reached_count = 0                  # 达到上限的次数
+        finding_codes: list[set[str]] = []     # 每次反思的证据化发现 code 集合
 
         for r in recent_reflections:
             try:
@@ -157,6 +158,14 @@ class EvolutionEngine:
                 if cfg_data.get("completion") is not None:
                     if abs(float(cfg_data.get("completion")) - 0.4) < 0.01:
                         max_reached_count += 1
+                raw_findings = cfg_data.get("findings")
+                if isinstance(raw_findings, list):
+                    codes = {
+                        str(f.get("code") or "")
+                        for f in raw_findings if isinstance(f, dict)
+                    }
+                    if codes:
+                        finding_codes.append(codes)
             except Exception:
                 continue
 
@@ -238,6 +247,17 @@ class EvolutionEngine:
             cfg.enable_thinking = True
             cfg.adjustments.append(
                 f"enable_thinking False → True（综合分低 {avg_score:.2f}，增强推理）"
+            )
+
+        # 7. 轨迹反思证据（findings）：多次出现工具循环证据时收紧迭代上限
+        loop_runs = sum(1 for codes in finding_codes if "tool_loop" in codes)
+        # 证据规则独立叠加（仍受 _MAX_ITER_BOUNDS 保护），不被规则 4 的常规缩减吞掉
+        if loop_runs >= 2 and cfg.max_iterations > _MAX_ITER_BOUNDS[0]:
+            old = cfg.max_iterations
+            cfg.max_iterations = max(_MAX_ITER_BOUNDS[0], cfg.max_iterations - _MAX_ITER_STEP)
+            cfg.adjustments.append(
+                f"max_iterations {old} → {cfg.max_iterations}"
+                f"（近 {n} 次反思中 {loop_runs} 次出现工具循环证据）"
             )
 
         return cfg

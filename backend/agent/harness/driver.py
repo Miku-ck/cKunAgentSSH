@@ -463,6 +463,11 @@ class Driver(CompletionGuardMixin):
                         ctx.metadata["_goal_self_checked"] = True
                         ctx.messages.append({"role": "user", "content": self_check})
                         continue
+                from agent.plan_progress import plan_wrapup_prompt
+                wrap_prompt = plan_wrapup_prompt(ctx)
+                if wrap_prompt and iteration + 1 < ctx.config.max_iterations:
+                    ctx.messages.append({"role": "user", "content": wrap_prompt})
+                    continue
 
                 # ── 假完成强校验（CompletionGuard）──
                 # goal 锚只覆盖有结构化 goal 的 run；无 goal 时「宣告完成」的
@@ -770,7 +775,7 @@ class Driver(CompletionGuardMixin):
             yield TraceEvent(
                 kind="tool_call_start", source="driver", run_id=ctx.run_id,
                 iteration=iteration,
-                payload={"tool": tc.name, "args": tc.args, "tool_call_id": tc.id},
+                payload={"tool": tc.name, "args": tc.args, "tool_call_id": tc.id, "step_no": ctx.metadata.get("_current_step_no") or 0},
             )
             yield TraceEvent(
                 kind="tool_call_result", source="reins", run_id=ctx.run_id,
@@ -876,7 +881,7 @@ class Driver(CompletionGuardMixin):
             yield TraceEvent(
                 kind="tool_call_start", source="driver", run_id=ctx.run_id,
                 iteration=iteration,
-                payload={"tool": tc.name, "args": tc.args, "tool_call_id": tc.id},
+                payload={"tool": tc.name, "args": tc.args, "tool_call_id": tc.id, "step_no": ctx.metadata.get("_current_step_no") or 0},
             )
             yield TraceEvent(
                 kind="tool_call_result", source="reins", run_id=ctx.run_id,
@@ -908,7 +913,7 @@ class Driver(CompletionGuardMixin):
                 source="driver",
                 run_id=ctx.run_id,
                 iteration=iteration,
-                payload={"tool": tc.name, "args": tc.args, "tool_call_id": tc.id},
+                payload={"tool": tc.name, "args": tc.args, "tool_call_id": tc.id, "step_no": ctx.metadata.get("_current_step_no") or 0},
                 parent_span_id=(ctx.span_stack[-1] if ctx.span_stack else ""),
             )
             yield TraceEvent(
@@ -954,7 +959,7 @@ class Driver(CompletionGuardMixin):
             source="driver",
             run_id=ctx.run_id,
             iteration=iteration,
-            payload={"tool": tc.name, "args": tc.args, "tool_call_id": tc.id},
+            payload={"tool": tc.name, "args": tc.args, "tool_call_id": tc.id, "step_no": ctx.metadata.get("_current_step_no") or 0},
             parent_span_id=parent_span,
         )
 
@@ -1035,18 +1040,21 @@ class Driver(CompletionGuardMixin):
         entry["success"] = recorded_success
 
         # ── 发 tool_call_result ──（类型优先 + 参数错计数统一在 Stirrups）
+        result_payload: dict[str, Any] = {
+            "tool": tc.name,
+            "result": result_text,
+            "success": recorded_success,
+            "duration_ms": result.duration_ms,
+            "tool_call_id": tc.id,
+        }
+        if getattr(result, "artifact", None):
+            result_payload["artifact"] = result.artifact
         yield TraceEvent(
             kind="tool_call_result",
             source="saddle",
             run_id=ctx.run_id,
             iteration=iteration,
-            payload={
-                "tool": tc.name,
-                "result": result_text,
-                "success": recorded_success,
-                "duration_ms": result.duration_ms,
-                "tool_call_id": tc.id,
-            },
+            payload=result_payload,
         )
 
     async def _execute_readonly_segment(
@@ -1149,7 +1157,7 @@ class Driver(CompletionGuardMixin):
                 source="driver",
                 run_id=ctx.run_id,
                 iteration=iteration,
-                payload={"tool": tc.name, "args": tc.args, "tool_call_id": tc.id},
+                payload={"tool": tc.name, "args": tc.args, "tool_call_id": tc.id, "step_no": ctx.metadata.get("_current_step_no") or 0},
                 parent_span_id=seg_parent,
             )
             members.append(m)
@@ -1189,7 +1197,7 @@ class Driver(CompletionGuardMixin):
                     source="driver",
                     run_id=ctx.run_id,
                     iteration=iteration,
-                    payload={"tool": m.tc.name, "args": m.tc.args, "tool_call_id": m.tc.id},
+                    payload={"tool": m.tc.name, "args": m.tc.args, "tool_call_id": m.tc.id, "step_no": ctx.metadata.get("_current_step_no") or 0},
                     parent_span_id=seg_parent,
                 )
                 yield TraceEvent(
@@ -1870,6 +1878,23 @@ class Driver(CompletionGuardMixin):
         if intention.task_type == TaskType.CONVERSATION:
             logger.info("意图为 CONVERSATION，禁用所有工具 schema")
             return []
+
+        # 文档工具按意图门控：document_generate 只在新建交付意图、document_update
+        # 只在多轮修改/转换意图下暴露；其余工具保持全部可见。
+        doc_intent = bool(getattr(intention, "document_intent", False))
+        doc_op = str(getattr(intention, "document_op", "") or "")
+        hidden: set[str] = set()
+        if not doc_intent and doc_op != "generate":
+            hidden.update({"document_generate", "document_draft_create", "document_draft_section",
+                           "document_draft_status", "document_draft_finalize"})
+        if doc_op != "update":
+            hidden.add("document_update")
+        if hidden:
+            tools_schema = [
+                s for s in tools_schema
+                if (((s.get("function") or {}).get("name") if isinstance(s, dict) else None)
+                    not in hidden)
+            ]
 
         # QUERY / RESEARCH / 其他：均保持全部工具（由 guide prompt 引导，
         # 不在架构层裁剪）

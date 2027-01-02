@@ -345,18 +345,62 @@ export function twDefaultTabFor(span: TraceSpan | null): string {
   return tabs[0].id
 }
 
-/** 计算检查器标题「第 N 轮 · 第 M 步」：优先取消息流位置，否则退回 iteration/seq */
+/** Span 所属轮次（1 基 driver 轮次）：优先 meta.iteration（0 基循环索引）+1，缺失再退回消息流 iter */
+export function twSpanRoundOf(span: TraceSpan, stream: TraceStreamItem[]): number {
+  const raw = span.meta?.iteration
+  if (raw !== undefined && raw !== null) {
+    const n = Number(raw)
+    if (Number.isFinite(n) && n >= 0) return n + 1
+  }
+  const hit = stream.find(it => it.span_id === span.span_id && Number(it.iter) > 0)
+  return hit ? Number(hit.iter) : 1
+}
+
+interface TwSpanLocation { iter: number; step: number; llm: TraceSpan | null }
+
+/** 沿父链定位所属 LLM Span，并算出它在所属轮内的 LLM 步号（1 基） */
+function twSpanLocation(
+  span: TraceSpan, stream: TraceStreamItem[], allSpans: TraceSpan[],
+): TwSpanLocation {
+  const byId = new Map(allSpans.map(s => [s.span_id, s]))
+  let owner: TraceSpan | null = span
+  const guard = new Set<string>()
+  while (owner && owner.span_type !== 'llm' && !guard.has(owner.span_id)) {
+    guard.add(owner.span_id)
+    owner = owner.parent_id ? (byId.get(owner.parent_id) ?? null) : null
+  }
+  if (!owner || owner.span_type !== 'llm') {
+    return { iter: twSpanRoundOf(span, stream), step: 1, llm: null }
+  }
+  const iter = twSpanRoundOf(owner, stream)
+  const roundLlms = allSpans
+    .filter(s => s.span_type === 'llm' && twSpanRoundOf(s, stream) === iter)
+    .sort((a, b) => (a.seq - b.seq) || (a.start_ms - b.start_ms))
+  const idx = roundLlms.findIndex(s => s.span_id === owner!.span_id)
+  return { iter, step: idx >= 0 ? idx + 1 : 1, llm: owner }
+}
+
+/** 计算检查器标题「第 N 轮 · 第 M 步」：轮取 driver 轮次，步 = 所属轮内 LLM Span 序号，缺失回退 1 */
 export function twSpanRoundStep(
-  span: TraceSpan | null, stream: TraceStreamItem[],
+  span: TraceSpan | null, stream: TraceStreamItem[], allSpans: TraceSpan[] = [],
 ): { iter: number; step: number } {
   if (!span) return { iter: 1, step: 1 }
-  const hit = stream.find(it => it.span_id === span.span_id)
-  const rawIter = Number(span.meta?.iteration)
-  const fallbackIter = Number.isFinite(rawIter) && rawIter > 0 ? rawIter : 1
-  if (hit) {
-    return { iter: hit.iter || fallbackIter, step: hit.step > 0 ? hit.step : 1 }
-  }
-  return { iter: fallbackIter, step: span.seq || 1 }
+  const { iter, step } = twSpanLocation(span, stream, allSpans)
+  return { iter, step }
+}
+
+/** 工具 Span 在所属 LLM 步内的序号（1 基）；非工具或找不到归属返回 null */
+export function twSpanToolOrdinal(
+  span: TraceSpan | null, stream: TraceStreamItem[], allSpans: TraceSpan[] = [],
+): { index: number; total: number } | null {
+  if (!span || span.span_type !== 'tool') return null
+  const { llm } = twSpanLocation(span, stream, allSpans)
+  if (!llm) return null
+  const tools = allSpans
+    .filter(s => s.span_type === 'tool' && s.parent_id === llm.span_id)
+    .sort((a, b) => (a.seq - b.seq) || (a.start_ms - b.start_ms))
+  const idx = tools.findIndex(s => s.span_id === span.span_id)
+  return idx >= 0 ? { index: idx + 1, total: tools.length } : null
 }
 
 /** 工具 Schema 查询：优先 bundle 汇总表，退回 LLM Span 内联 input.tools 查找 */

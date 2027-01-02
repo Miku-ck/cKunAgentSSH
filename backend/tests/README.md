@@ -91,7 +91,6 @@ git log 也可追溯；文件名不再承载。
 | test_settings_round23 | test_settings_boot_and_runtime | 启动回填/定时任务取模型/保留条数边界/越界参数回弹/脏行可见 |
 | test_skill_registry_reload_s804 | test_skill_registry_reload | 技能写侧显式刷新绕过节流，失败不被路由吞掉 |
 | test_skills_chat_round5 | test_skills_chat_api | 技能增删改与 mode 配置联动（删除剪配置/冲突回真 id/404/同步/无扩展名上传） |
-| test_todo_write_round9 | test_todo_write | todo_write 两处越权写入回归 |
 | test_tool_call_pending_round12 | test_tool_call_pending | 半截工具调用不许在轨迹回放里显示成「成功」 |
 | test_tool_result_binding_s103 | test_tool_result_binding | `/agent/tool-result` 的 run 归属与 requires_confirm 回查 |
 | test_trace_projection_keys_s106 | test_trace_projection_keys | TraceEvent 的 SSE 投影不许读生产者从未写的键 |

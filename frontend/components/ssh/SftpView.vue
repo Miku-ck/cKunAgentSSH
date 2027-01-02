@@ -491,15 +491,6 @@ const chmodDialog = reactive({
   currentBits: 0,
 })
 
-/**
- * 远端 mode 字符串（如 "drwxr-xr-x" / "-rwsr-xr-x"）→ 权限位。
- * 实现已抽到 shared/mode-bits-core.ts（S5-27）：必须与主进程的渲染同源，
- * 否则高位权限（SUID/SGID/sticky）会在编辑权限时被静默清零。
- */
-function modeTextToBits(modeText: string): number {
-  return rwxStringToMode(modeText)
-}
-
 // ─── 右键菜单 ─────────────────────────
 interface AnyEntry { name: string; path: string; isDirectory: boolean; mode?: string }
 const ctxMenu = reactive({
@@ -635,7 +626,7 @@ async function handleCtxAction(action: string): Promise<void> {
     // S5-22：权限位取自列表里现成的 mode 字符串，不必再 stat 一次
     chmodDialog.path = entry.path
     chmodDialog.name = entry.name
-    chmodDialog.currentBits = modeTextToBits(entry.mode || '')
+    chmodDialog.currentBits = rwxStringToMode(entry.mode || '')
     chmodDialog.visible = true
     return
   }
@@ -735,7 +726,7 @@ const zipDialog = reactive({
 })
 const zipName = ref('')
 
-// ─── 焦点陷阱：连接选择 / 重命名·新建 两个自绘弹窗 ──────
+// ─── 焦点陷阱：连接选择 / 重命名·新增 两个自绘弹窗 ──────
 // 容器带 tabindex="-1" 接住初始焦点，打开时圈 Tab、关闭后还给触发的那一行
 // （连接按钮 / 右键菜单所在行）；zip 命名弹窗自带一份（见 SftpZipDialog.vue）
 const connRef = ref<HTMLElement | null>(null)

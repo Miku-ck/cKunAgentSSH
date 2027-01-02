@@ -34,12 +34,12 @@
                 class="kid-file"
                 type="file"
                 multiple
-                accept=".pdf,.docx,.md,.markdown,.txt,.rst,.log,.text,.html,.htm,.xhtml,.json,.yaml,.yml,.toml,.csv,.tsv,.xml"
+                accept=".pdf,.docx,.xlsx,.pptx,.md,.markdown,.txt,.rst,.log,.text,.html,.htm,.xhtml,.json,.yaml,.yml,.toml,.csv,.tsv,.xml"
                 aria-label="选择要上传的文件（可多选）"
                 @change="onFile"
               />
               <p class="kid-hint">
-                支持 PDF、Word(.docx)、Markdown、纯文本、HTML、JSON/YAML、CSV 等，可一次多选。
+                支持 PDF、Word(.docx)、Excel(.xlsx)、PPT(.pptx)、Markdown、纯文本、HTML、JSON/YAML、CSV 等，可一次多选。
                 文本 10MB、二进制 20MB 以内；解析失败的文件会单独写明原因，不会静默产出空文档。
               </p>
               <p v-if="pickedLabel" class="kid-picked">{{ pickedLabel }}</p>

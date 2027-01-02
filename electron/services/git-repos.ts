@@ -3,7 +3,7 @@
  *
  * 持久化骨架照抄 github-accel.ts（读-改-写经 enqueue 串行化 / tmp+rename 原子写 /
  * 损坏隔离备份）。git 一律 execFile + `-C <path>` 参数数组（不经 shell，无注入面）；
- * 解析与命令构造的纯逻辑在 shared/git-repos-core.ts（单测在 electron/git-repos-core.test.ts）。
+ * 解析与命令构造的纯逻辑在 shared/git-repos-core.ts（单测在 shared/git-repos-core.test.ts）。
  * 远程仓库不在此处执行：渲染层构造命令经 sshExec 下发（同 Docker 路线），
  * 本服务只替渲染层保管「按 connectionId 记忆的远端路径表」。
  */

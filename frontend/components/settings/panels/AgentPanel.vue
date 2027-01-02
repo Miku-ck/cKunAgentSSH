@@ -72,6 +72,8 @@
             <span class="runtime-label">意图识别 + 思考引导 <InfoTip text="关闭后 run 跳过规划阶段、无思考预算限制、无引导语注入（旧行为）。" /></span>
             <ToggleSwitch v-model="agentCfg.enableIntentionGuide" />
           </div>
+          <div class="runtime-toggle-row"><span class="runtime-label">任务内即时反思 <InfoTip text="中等/复杂任务执行中由轻量模型自检是否偏离目标或陷入重复；有界调用（每 run 最多 2 次、8 秒超时），失败静默放行。关闭后仅保留确定性观测校验。" /></span><ToggleSwitch v-model="agentCfg.inRunReflection" /></div>
+          <div class="runtime-toggle-row"><span class="runtime-label">轨迹反思 <InfoTip text="run 结束后按轨迹做规则评分（始终可用），并在失败、步数耗尽、人工差评或手动触发时调用模型生成结构化反思，沉淀为经验记忆并注入后续运行。" /></span><ToggleSwitch v-model="agentCfg.traceReflection" /></div>
         </div>
       </section>
 
@@ -84,10 +86,7 @@
           <span class="grp-badge">{{ opsSummary }}</span>
         </button>
         <div v-show="open.ops" class="grp-body">
-          <p v-if="!policyLoaded" class="hint err">
-            未能读取服务端的授权策略：下面三项显示的是本地默认值，不代表库里是什么。
-            <button class="link-btn" @click="loadPermissionPolicy({ notify: true })">重试</button>
-          </p>
+          <p v-if="!policyLoaded" class="hint err">未能读取服务端的授权策略：下面三项显示的是本地默认值，不代表库里是什么。<button class="link-btn" @click="loadPermissionPolicy({ notify: true })">重试</button></p>
 
           <div class="ops-toggle-row">
             <span class="runtime-label">授权保留时长 <InfoTip text="「始终允许」与手动登记的永久授权多久后自动失效。默认「永久」即引入该设置前的行为；缩短时长会立刻撤销已到期条目，prod 预登记命令因此可能当场回到「未预授权」状态。" /></span>

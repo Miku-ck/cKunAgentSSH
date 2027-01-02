@@ -66,6 +66,10 @@ interface AppSettings {
     dynamicBudget: boolean
     /** E1：意图识别 + 思考预算控制总开关（关闭则无规划阶段、无引导语注入） */
     enableIntentionGuide: boolean
+    /** 任务内即时反思（L2 轻量自检；关闭后仅保留确定性观测校验） */
+    inRunReflection: boolean
+    /** 轨迹反思（run 结束后 L1 规则评分 + L2 LLM 深度反思） */
+    traceReflection: boolean
     /** 单次 run 成本熔断上限（USD），0 = 使用后端默认 */
     maxCostUsd: number
     /** 单次 run token 熔断上限，0 = 使用后端默认 */
@@ -237,6 +241,8 @@ export const useSettingsStore = defineStore('settings', () => {
       maxIterations: asNumber(saved?.agent?.maxIterations, 100, 1, 500),
       dynamicBudget: asBool(saved?.agent?.dynamicBudget, true),
       enableIntentionGuide: asBool(saved?.agent?.enableIntentionGuide, true),
+      inRunReflection: asBool(saved?.agent?.inRunReflection, true),
+      traceReflection: asBool(saved?.agent?.traceReflection, true),
       maxCostUsd: asNumber(saved?.agent?.maxCostUsd, 0,
         BUDGET_LIMITS.maxCostUsd.min, BUDGET_LIMITS.maxCostUsd.max),
       maxTotalTokens: asNumber(saved?.agent?.maxTotalTokens, 0,

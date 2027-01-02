@@ -112,7 +112,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
   }
 
   async function createManualDoc(payload: KnowledgeDocCreatePayload): Promise<KnowledgeDocRow | null> {
-    const created = await run('新建文档', () => knowledgeApi.createDoc(payload))
+    const created = await run('新增文档', () => knowledgeApi.createDoc(payload))
     if (created) await Promise.all([loadDocs(), loadStats()])
     return created
   }

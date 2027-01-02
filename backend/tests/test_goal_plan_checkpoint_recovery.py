@@ -97,10 +97,9 @@ def test_archived_steps_survive_replan(gp_db):
     assert archived[0]["title"] == "定位错误源"
     assert archived[0]["evidence"] == "dmesg 定位到 oom"
 
-    # 重置后无活动 plan：装配降级为「计划重置」注入，不强制只读
+    # 放弃后无活动 plan：装配不强制只读、plan_id 为空
     state = load_goal_plan_state(cid)
-    assert state["force_plan"] is False
-    assert "[计划重置]" in state["injection"]
+    assert state["force_plan"] is False and state["plan_id"] == ""
     # 新版本计划可在同一 goal 下重建（version 递增）
     plan2 = gp.create_plan_with_steps(cid, goal["goal_id"], [{"title": "换思路再来"}])
     assert plan2 is not None and plan2["version"] == plan["version"] + 1

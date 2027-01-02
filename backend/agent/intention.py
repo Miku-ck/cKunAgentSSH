@@ -40,12 +40,19 @@ from agent.intention_lexicon import (  # noqa: F401  -- 部分符号供外部经
     _LEVEL_BUDGET,
     _LEVEL_GUIDE,
     _PATH_PATTERN,
+    _any_match_wordbounded,
     _precompile_markers,
     _PreCompiled,
     _TYPE_BASE_CONF,
     _TYPE_CANDIDATES,
     IntentionLevel,
     TaskType,
+)
+from agent.document_intent import detect_document_operation, document_discipline_guide
+from agent.intention_gathering import (  # noqa: F401 — 经原模块路径 re-export
+    _READ_TOOLS,
+    detect_batch_reading,
+    get_progressive_gathering_guide,
 )
 
 @dataclass
@@ -67,6 +74,15 @@ class IntentionResult:
     ambiguous: bool = False
     # 结果来源："rules"（本地词典规则）| "llm"（低置信升级的结构化 LLM 校准）
     source: str = "rules"
+    # 文档交付意图（与 TaskType 正交）：用户是否要求产出一份文档、文档类型
+    # （md/txt/docx/pdf/xlsx/pptx，默认 md）以及可选标题提示。True 时 driver 才
+    # 暴露 document_generate 工具并注入文档交付纪律；生成文档本身免审批。
+    document_intent: bool = False
+    document_type: Optional[str] = None
+    document_title_hint: str = ""
+    # 文档操作类型（P1 多轮）："generate"（新建，document_intent=True 时）|
+    # "update"（基于会话最近产物修改/转格式）| "read"（读取已有产物）| ""。
+    document_op: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -78,6 +94,10 @@ class IntentionResult:
             "is_change": self.is_change,
             "ambiguous": self.ambiguous,
             "source": self.source,
+            "document_intent": self.document_intent,
+            "document_type": self.document_type,
+            "document_title_hint": self.document_title_hint,
+            "document_op": self.document_op,
         }
 
 
@@ -337,6 +357,15 @@ def classify(task: str, max_budget: Optional[int] = None) -> IntentionResult:
         level = IntentionLevel.SIMPLE
         level_confidence = max(level_confidence, 0.75)
 
+    # ── 2.9 文档交付/操作意图（与 task_type 正交）──
+    # 只识别「明确要生成文档/报告等交付物」或「对会话已有文档做修改/读取」；
+    # 能力询问、否定、对话导出不算。
+    document_op, doc_type, document_title_hint = detect_document_operation(
+        task, text, text_zh,
+    )
+    document_intent = document_op == "generate"
+    document_type = doc_type if (document_intent or document_op == "update") else None
+
     # ── 3-5. 组装预算 / 引导语 / 规划开关 ──
     # 抽出为 compose_intention_result()：LLM 校准路径（intent_resolver）合并
     # 校准字段后必须走完全相同的引导语拼装，两处各写一份必然漂移。
@@ -348,6 +377,10 @@ def classify(task: str, max_budget: Optional[int] = None) -> IntentionResult:
         max_budget=max_budget,
         source="rules",
         ambiguous=ambiguous,
+        document_intent=document_intent,
+        document_type=document_type,
+        document_title_hint=document_title_hint,
+        document_op=document_op,
     )
 
 
@@ -359,6 +392,10 @@ def compose_intention_result(
     max_budget: Optional[int] = None,
     source: str = "rules",
     ambiguous: bool = False,
+    document_intent: bool = False,
+    document_type: Optional[str] = None,
+    document_title_hint: str = "",
+    document_op: str = "",
 ) -> IntentionResult:
     """按等级/类型组装最终 IntentionResult（预算钳制 + 引导语拼装）。
 
@@ -400,6 +437,13 @@ def compose_intention_result(
             "未经验证的假设不得作为后续推理的依据。"
         )
 
+    # 文档纪律：新建/更新/读取三种口径分别注入；document_intent 兼容旧调用方
+    doc_op = "update" if document_op == "update" else (
+        "read" if document_op == "read" else ("generate" if document_intent else "")
+    )
+    if doc_op:
+        guide += document_discipline_guide(document_type, doc_op)
+
     # 查询/调研任务：引导模型对信息查询优先用搜索工具（堵「记忆够就不用搜」的漏洞）
     if task_type in (TaskType.QUERY, TaskType.RESEARCH):
         guide += (
@@ -420,43 +464,16 @@ def compose_intention_result(
         is_change=is_change,
         ambiguous=ambiguous,
         source=source,
+        document_intent=bool(document_intent),
+        document_type=(document_type or "md") if document_intent else document_type,
+        document_title_hint=(document_title_hint or "")[:60],
+        document_op=doc_op,
     )
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 内部辅助
 # ──────────────────────────────────────────────────────────────────────────────
-
-# 预编译：将纯 ASCII 词边界正则从每次调用编译提升为模块加载时一次性编译。
-
-def _any_match_wordbounded(
-    precompiled: tuple[_PreCompiled, ...],
-    text: str,
-    search_text: str,
-) -> bool:
-    """词边界感知的 marker 匹配（避免英文 marker 误命中文档名/代码片段）
-
-    接受预编译描述符（替代原始 marker 列表），消除每次调用的正则编译开销。
-    语义与原实现完全一致：
-    - 纯 ASCII 字母数字 marker：词边界匹配，例 'list' 不命中 'list()'、'hello' 不命中 'hello.py'。
-    - 含空格/中文/连字符 marker：re.escape 后子串匹配。
-
-    Args:
-        precompiled: _precompile_markers() 在模块加载时产出的描述符元组。
-        text: 已 .lower() 的文本（ASCII 正则搜索源）。
-        search_text: 保留原文的文本（中文/短语 substring 搜索源）。
-    """
-    if not text:
-        return False
-    for is_word, compiled, is_substr in precompiled:
-        if is_substr:
-            if re.search(compiled, search_text, re.IGNORECASE):
-                return True
-        else:
-            if compiled.search(text):
-                return True
-    return False
-
 
 def _match_stats(
     precompiled: tuple[_PreCompiled, ...],
@@ -687,58 +704,11 @@ def reclassify(
         confidence=confidence,
         # is_change 由初始任务文本判定，执行过程中的工具结果不改变任务性质 → 原样透传
         is_change=original.is_change,
+        document_intent=original.document_intent,
+        document_type=original.document_type,
+        document_title_hint=original.document_title_hint,
+        document_op=original.document_op,
     )
-
-
-# ── 渐进式信息收集工具名（只读类）──
-# 原集合只有 web_*，注释还写着「ssh 模式文件操作经 shell_exec，无法按名识别」—
-# 那是拆包前的旧世界：ssh 模式现在有一批按名注册的只读工具，其中最常用的
-# file_read/file_glob/file_grep 不在集合里，等于「一口气读 5 个文件」这个
-# 最典型的批量读取形态永远触发不了渐进收集引导。
-_READ_TOOLS = frozenset({
-    "web_search", "web_fetch",
-    "file_read", "file_glob", "file_grep", "log_read",
-})
-
-
-def detect_batch_reading(tool_calls: list, threshold: int = 3) -> bool:
-    """
-    检测 LLM 是否在一次回复中批量发起多个读取操作
-
-    Args:
-        tool_calls: LLMOutput.tool_calls 列表
-        threshold: 触发阈值
-
-    Returns:
-        True 表示检测到批量读取，应注入渐进引导
-    """
-    read_count = sum(1 for tc in tool_calls if tc.name in _READ_TOOLS)
-    return read_count >= threshold
-
-
-def get_progressive_gathering_guide(iteration: int) -> str:
-    """
-    渐进式信息收集引导语
-
-    当检测到 LLM 一次性发起多个读取操作时注入，引导它采用
-    「先概览 → 判断 → 再深入」的策略。
-    """
-    if iteration <= 1:
-        return (
-            "\n\n[信息收集策略] 检测到你在一次性读取多个文件/目录。"
-            "请采用渐进式收集策略：\n"
-            "1. 先用 shell_exec（ls -la / find）获取目录结构概览\n"
-            "2. 基于概览判断哪些文件真正相关\n"
-            "3. 每次只看 1-2 个最相关的文件（head/tail 片段即可），看完评估是否足够\n"
-            "4. 如果信息不够再看下一个，而不是一次性读完所有可能相关的文件\n"
-            "\n批量读取会消耗上下文窗口，且很多文件读完后发现并不需要。"
-        )
-    else:
-        return (
-            "\n\n[信息收集策略] 你在执行阶段仍在一批次读取多个文件。"
-            "请聚焦当前步骤真正需要的文件，读完后基于结果决定下一步，"
-            "而不是预先读取所有可能相关的文件。"
-        )
 
 
 def get_reasoning_budget_for_iteration(

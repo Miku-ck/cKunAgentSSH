@@ -37,7 +37,7 @@
 .tw-side-mode button:hover { color: var(--text-primary); }
 .tw-side-mode button.active { background: var(--bg-active); color: var(--accent-text); font-weight: 600; }
 .tw-conv-block { margin-bottom: var(--spacing-2); }
-.tw-conv-exp { border: none; background: none; color: var(--text-tertiary); cursor: pointer; font-family: var(--font-sans); font-size: 0.8077rem; display: inline-flex; align-items: center; gap: 3px; padding: 0 2px; flex-shrink: 0; }
+.tw-conv-exp { border: none; background: none; color: var(--text-tertiary); cursor: pointer; font-family: var(--font-sans); font-size: 0.8462rem; display: inline-flex; align-items: center; gap: 3px; padding: 0 2px; flex-shrink: 0; }
 .tw-conv-badge { background: var(--bg-input); border-radius: var(--radius-xs); padding: 0 4px; color: var(--text-secondary); }
 .tw-turn-list { margin: 0 var(--spacing-4) var(--spacing-6) var(--spacing-16); padding-left: var(--spacing-6); border-left: 1px solid var(--divider-primary); }
 .tw-turn-row { display: flex; align-items: center; gap: var(--spacing-6); padding: var(--spacing-4) var(--spacing-6); border-radius: var(--radius-md); cursor: pointer; font-size: 0.8462rem; color: var(--text-secondary); }
@@ -87,9 +87,9 @@
 .tw-dot.failed { background: var(--danger-text); }
 .tw-dot.running { background: var(--accent-primary); box-shadow: 0 0 0 3px rgba(var(--accent-primary-rgb), .2); }
 .tw-dot.waiting { background: var(--accent-yellow); }
-.tw-tc-name { font-weight: 600; font-size: 0.9615rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+.tw-tc-name { font-weight: 600; font-size: 1rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
 .tw-tc-sub { font-size: 0.8462rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: var(--spacing-6); }
-.tw-tc-meta { display: flex; gap: var(--spacing-8); font-size: 0.8077rem; color: var(--text-tertiary); font-family: var(--font-mono); align-items: center; flex-wrap: wrap; }
+.tw-tc-meta { display: flex; gap: var(--spacing-8); font-size: 0.8462rem; color: var(--text-tertiary); font-family: var(--font-mono); align-items: center; flex-wrap: wrap; }
 .tw-mini-tag { font-size: 0.7692rem; padding: 1px 5px; border-radius: var(--radius-xs); font-family: var(--font-sans); background: var(--bg-input); color: var(--text-secondary); }
 .tw-list-hint { text-align: center; color: var(--text-tertiary); font-size: 0.8462rem; padding: var(--spacing-8); }
 .tw-list-more { text-align: center; padding: var(--spacing-6) 0; }
@@ -108,7 +108,7 @@
 .tw-metrics-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: var(--spacing-8); margin-top: var(--spacing-10); }
 .tw-metric-card { background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--spacing-6) var(--spacing-12); min-width: 0; transition: border-color var(--transition-fast); }
 .tw-metric-card:hover { border-color: var(--border-default); }
-.tw-mc-label { font-size: 0.8077rem; color: var(--text-tertiary); margin-bottom: var(--spacing-2); }
+.tw-mc-label { font-size: 0.8462rem; color: var(--text-tertiary); margin-bottom: var(--spacing-2); }
 .tw-mc-val { font-family: var(--font-mono); font-size: 1.0769rem; line-height: var(--line-height-tight); font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .tw-mc-val.ok { color: var(--status-success-text); }
 .tw-mc-val.err { color: var(--danger-text); }
@@ -137,20 +137,20 @@
 .tw-view-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border-subtle); background: var(--bg-input); border-radius: var(--radius-md); }
 .tw-view-seg button {
   border: none; background: transparent; color: var(--text-secondary);
-  border-radius: var(--radius-sm); padding: var(--spacing-4) var(--spacing-12); font-size: 0.8846rem;
+  border-radius: var(--radius-sm); padding: var(--spacing-4) var(--spacing-12); font-size: 0.9231rem;
   font-family: var(--font-sans); cursor: pointer; transition: background var(--transition-fast), color var(--transition-fast);
 }
 .tw-view-seg button:hover { color: var(--text-primary); }
 .tw-view-seg button.active { background: var(--bg-active); color: var(--accent-text); font-weight: 600; }
 .tw-toolbar-spacer { flex: 1; }
-.tw-insp-hint { font-size: 0.8077rem; color: var(--text-tertiary); white-space: nowrap; }
+.tw-insp-hint { font-size: 0.8462rem; color: var(--text-tertiary); white-space: nowrap; }
 /* 宽度由内联百分比驱动（28%~60%），这里只保底不设 max，避免与拖拽值打架；
    左缘分隔线唯一由 .tw-resize-handle::after 承担 */
 .tw-inspector-col { width: 42%; min-width: 260px; display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; background: var(--bg-elevated); }
 .tw-insp-topbar { display: flex; align-items: center; gap: var(--spacing-8); min-height: 40px; padding: var(--spacing-4) var(--spacing-12); border-bottom: 1px solid var(--divider-primary); background: var(--bg-elevated); flex-shrink: 0; }
 .tw-insp-topbar-title { font-size: 0.8462rem; font-weight: 600; color: var(--text-secondary); }
 .tw-insp-topbar-hint { margin-left: auto; font-size: 0.7692rem; color: var(--text-tertiary); }
-.tw-no-trace { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 0.9615rem; }
+.tw-no-trace { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 1rem; }
 .tw-status-badge { font-size: 0.8462rem; padding: 2px var(--spacing-8); border-radius: var(--radius-pill); font-weight: 600; flex-shrink: 0; }
 .tw-status-badge.success { background: var(--status-success-bg); color: var(--status-success-text); }
 .tw-status-badge.failed { background: var(--status-error-bg); color: var(--status-error-text); }

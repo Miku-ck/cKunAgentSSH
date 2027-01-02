@@ -10,7 +10,7 @@
 
 旧 `plan_write` 的 description 里那句「应等待用户批准计划后再动手执行」是**自觉，不是机制**。
 本模块补的就是这一层：把「当前处于 plan 阶段」从一个提示词约定升级成**会被强制执行的
-权限状态**（现在由批准门服务端推导：活动 plan 存在时 run 强制进入本模式）。
+权限状态**（存在待确认 plan 或显式 Plan 入口时 run 强制进入本模式）。
 
 对齐 Claude Code 的两条官方口径（`code.claude.com/docs/en/permission-modes`）：
 
@@ -28,7 +28,7 @@
 
 | 工具 | risk_level | 真实性质 |
 |---|---|---|
-| `todo_write` | safe | 写状态（任务清单） |
+| `plan_write` | safe | 写状态（计划表示，不是目标机状态） |
 | `spawn_subagent` | safe | **可间接执行任何东西** → 只读约束的逃逸口 |
 | `shell_exec` | moderate | 读/写取决于命令本身 |
 
@@ -98,8 +98,7 @@ MODE_PLAN = "plan"
 #                      为不引入工具内部知识，此处整只拒掉，改由 shell_exec 的
 #                      `systemctl status <name>` 走命令级白名单（文案里会告诉模型）
 #
-# todo_write 是唯一被放行的「写」工具：它写的是**计划自身的表示**（任务清单，
-# 也就是 Claude Code 在 plan 模式下允许的 TodoWrite），不是目标机的状态。
+# plan_write / plan_step 写的是**计划自身的表示**（持久计划与步骤状态），不是目标机状态。
 PLAN_READ_ONLY_TOOLS: frozenset[str] = frozenset({
     # 文件/日志读取
     "file_read", "file_glob", "file_grep", "read_image", "log_read",
@@ -110,14 +109,11 @@ PLAN_READ_ONLY_TOOLS: frozenset[str] = frozenset({
     # 外部只读（ssh_list_saved 只列连接元数据不含凭据；ssh_connect 建连不在白名单）
     "web_search", "web_fetch", "ssh_list_saved",
     # 自身只读 / 计划表示
-    "load_skill", "memory_search", "todo_write",
-    # goal/plan 结构化（M3 取代旧 spec_write/plan_write/goal_write）：三只工具写的
-    # 都是「计划的表示」（目标草案 / 计划草案 / 步骤状态），不是目标机的状态。
-    # 这三条必须在白名单里 —— PLAN_DISCIPLINE 每轮都命令模型「调研完成后用
-    # plan_propose 输出有序步骤」，白名单缺了它计划模式就永远产不出计划
-    # （模型照命令再调一次被拒，重复调用第三次被 LoopDetector terminate）。
-    # 批准门不在工具面：goal/plan 的批准/裁决只经 REST 用户侧入口。
-    "goal_propose", "plan_propose", "step_transition",
+    "load_skill", "memory_search",
+    # goal/plan 结构化：写的是「目标草案 / 计划草案 / 步骤状态」，不是目标机状态。
+    # 必须在白名单里 —— PLAN_DISCIPLINE 要求「调研完成后用 plan_write 输出步骤」。
+    # 计划确认门不在工具面：只能由用户经 REST 或前端计划卡确认。
+    "goal_propose", "plan_write", "plan_step",
     # fanout_recon 内部仅构造 kind='recon' 任务，内核强制 allowed_tools ⊆ READONLY_TOOLS
     #（10 个工具全部落在本白名单内），且子上下文继承 permission_mode 仍过本 Guard；
     # 与 spawn_subagent 不同，它没有任何非只读参数面，故可进入只读白名单。
@@ -206,11 +202,10 @@ PLAN_DISCIPLINE = (
     "这些调用会被直接拒绝，写「始终允许」也没用。\n"
     "· 被拒时不要重试同一条命令或换等价写法，改用只读手段取证"
     "（status / show / 查日志 / 读配置）。\n"
-    "· 调研完成后，把方案写成计划：用 plan_propose 输出有序步骤"
-    "（每步写清改什么、用什么命令、怎么验证），可配合 todo_write 建任务清单；"
-    "尚无目标时先用 goal_propose 写明成功标准。\n"
-    "· 计划要等用户批准后才动手（批准在前端，模型没有批准入口）。"
-    "批准前不要宣称任务已完成；批准后用 step_transition 推进步骤，完成必须附证据。"
+    "· 调研完成后，把方案写成计划：用 plan_write 输出有序未完成步骤"
+    "（每步写清改什么、怎么验证；需要目标锚时才调 goal_propose）。\n"
+    "· 计划要经用户在计划卡点击「确认并执行」后才动手（模型没有确认入口）。"
+    "确认前不要宣称任务已完成；确认后按返回的步骤序号用 plan_step 推进，完成证据由系统自动汇总。"
 )
 
 

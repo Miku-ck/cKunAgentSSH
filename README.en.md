@@ -21,12 +21,12 @@ An SSH intelligent operations terminal that brings connection management, termin
 | Tunnel | SSH tunnels | TCP / SOCKS5 / Dynamic forwarding |
 | Traces | Operations traces | Changes and Agent run history |
 | Bot | cKunBot companion | Persona chat, persona editor, multi-channel access |
-| Knowledge / Graph | Knowledge base, knowledge graph | Document ingestion, search provenance, entity relations; single-page graph workbench (star list / canvas / inspector) with five projections |
+| Knowledge / Graph | Knowledge base, knowledge graph | Document ingestion, search provenance, entity relations; single-page graph workbench (star list / canvas / inspector) with five projections (galaxy / star / flat / radial tree / concentric) |
 | Settings | Settings | Models, chat, appearance, skills, Agent, memory, ops |
 
 ### AI Capabilities
 
-- **Task workspace**: Conversations and execution share `POST /agent/run` (SSE), with target host, skills, attachments, model selection, and goal/plan progress.
+- **Task workspace**: Conversations and execution share `POST /agent/run` (SSE), with target host, skills, attachments, model selection, and progress panels for Goal and unified dynamic plans (Plan).
 - **Execution loop**: A Harness-driven ReAct loop with interceptors for skill injection, filesystem protection, loop detection, permission gating, audit, budgets, clarification, and plan discipline.
 - **Tools and remote execution**: Built-in ops, file, search, memory, scheduling, and runbook tools switchable by risk level; remote operations return through `/ws/bridge` to the Electron main process and fail closed on disconnect.
 - **Approvals and audit**: Approval cards decide by risk level, target host, and environment; grants are host-scoped with TTL; tool calls, approvals, and grants form a hash-chained audit log.

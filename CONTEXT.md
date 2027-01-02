@@ -13,14 +13,15 @@
 | **隔离**（quarantine，`.corrupt-<ts>.bak`） | 读不出可信内容的文件被改名留证，而不是被静默当空集用 | "静默当空集"会让下一次写盘用子集覆盖真实基准；读不出必须诚实上报"不知道" |
 | **审计结论口径**（`conclusion ∈ {…}`） | 后端枚举、前端筛选下拉、请求体类型三处必须同一份结论取值 | 三处同源的守卫钉在 backend/tests/test_ai_loop_core_regression.py |
 | **任务台**（首页） | 首页的完整智能体对话工作区：消息流 + 内联执行过程 + 输入区；它是主对话面，不是启动器 | “首页”与“任务台”指同一个屏；再另造一个对话页就会变成两套入口 |
-| **会话**（conversation） | 任务台里的一个历史单元，可包含多轮任务；点“新建会话”先进入空白任务，发出第一条消息才落库进历史 | 与“任务”“运行”区分：一次 run 是一轮执行，会话可以有很多轮 |
+| **会话**（conversation） | 任务台里的一个历史单元，可包含多轮任务；点“新增会话”先进入空白任务，发出第一条消息才落库进历史 | 与“任务”“运行”区分：一次 run 是一轮执行，会话可以有很多轮 |
 | **执行过程**（inline process） | 某个助手回合内的可折叠步骤流：计划、工具调用、审批、结果。运行中展开，完成后收起成摘要 | 过程属于那一轮回答，不属于独立页面或标签；外置就会与消息割裂 |
 | **目标主机**（target host） | 下一次执行实际落到的 SSH 会话，由输入区目标 chip 切换，后端按 `activeSessionId` 落地 | 目标可以逐条消息变化，放在会话头部会谎称整段会话只有一个目标 |
 | **历史弹窗**（`HomeHistoryDialog`） | 首页左上角“历史记录”按钮打开的居中弹窗，列出历史会话 | 曾是滑出抽屉、`DESIGN.md` 禁抽屉的唯一例外；改为居中弹窗后例外取消，按钮与弹窗都挂在 `HomeWorkspace.vue` |
 | **问 AI 预填**（pendingPrefill） | 终端选区 / 批量下发结果 / 定时任务失败诊断送进任务台草稿的那一次请求，消费一次即清空 | AI 只有任务台一个界面，所以预填 = 切回首页 + 填输入框；留着它当第二个入口就会又长出一块面板 |
 | **任务台双 store** | `stores/ssh-ai.ts` 管会话与消息（唯一对话面），`stores/agent.ts` 管单次 run 的执行态（SSE 事件流 / 工具调用 / 中止 / 成本） | 两个 store 名字都像"agent 相关"，混过一次就会把消息组装写进执行态 store，回放与持久化两边漂移 |
-| **结构化 goal/plan**（`goal_plan_*` 三表） | 会话级验收锚（goal：陈述 + criteria，`achieved` 仅 `user_confirmed` 可达）与可重规划步骤序列（plan：`awaiting_approval→approved→active`，步骤转移经 FSM fail-closed）。模型侧只有 `goal_propose`/`plan_propose`/`step_transition` 三只提案与推进工具，批准/裁决/重置/放弃只经 REST 用户侧入口（`approved_by` 恒 `'user'`） | 模型侧不存在批准入口是批准门成立的前提（旧 markdown 工件 + `plan_write` 时代靠描述自觉，已退役）；「步骤全部完成 ≠ 目标达成」是两条独立判定，混同会让模型替用户宣布验收 |
-| **Spec**（任务结构化，＋ 菜单入口） | 发送前的可选旁路：调 `/agent/structure` 把输入框草稿整理成明确需求 + 步骤 + 字段槽（host / environment / rollback / pre_checks 等），产物只回填草稿、可对照可回退，不进 `goal_plan_*` 三表 | 与结构化 goal（运行中验收锚）/ plan（运行中步骤 FSM）无上下游关系；混同会让人以为「Spec 拆完 = 定了计划 = 定了目标」，也会把输入整理误认成旧版 workflow_mode 姿态开关。「验收」一词是 Goal（criteria）的专属词汇，不得出现在 Spec 的界面文案里 |
+| **Goal（结构化目标）**（`goal_plan_*` 中的 goal 表） | 会话级验收锚：陈述 + criteria；`achieved` 仅 `user_confirmed` 裁决可达（与 criteria 逐条自检是两条独立判定）。模型侧只有 `goal_propose` 提案工具，裁决/修订/放弃只经 REST 用户侧入口 | 模型替用户宣布验收是红线；「步骤全部完成 ≠ 目标达成」混同过一次就会让进度面板说谎 |
+| **Plan（统一动态计划）**（`plan` / `plan_step` 表） | 全系统唯一持久化计划，兼作工作记忆（取代已退役的 `todo_write`）。状态仅 `awaiting_approval → active → completed` 或 `abandoned`（步骤 FSM 对齐 `goal_plan_fsm.py`）。模型用 `plan_write`（建/滚动修订步骤）与 `plan_step`（推进步骤状态）自写自改；`awaiting_approval` 期间只读（`plan` permission mode 强制），用户「确认并执行」后原子批准并回到当前对话前台执行（`execute_plan_id`），恢复用户审批档；无后台轮询推进、无后台自动重规划；批准人 `approved_by` 恒 `'user'` | 确认门只在 `awaiting_approval` 出现一次，用户点确认后不再弹二次确认；普通滚动修订保留已完成步骤直接生效，只有模型主动退回待确认或重大高风险变更才重开确认门；执行过程在卡片展开区按 `step_no` 对齐展示，不向对话流塞工具块 |
+| **Spec**（任务结构化 / 意图 chip） | 两条互不相干的入口别混：① ＋ 菜单 Spec chip 只是挂意图 chip，发送时由 `buildIntentSuffix` 拼 `INTENT_SENTENCES.spec` 句子（Goal chip 同理）；② `/agent/structure` 只被长草稿自动浮现结构化（`useTaskStructuring.ts`）调用，把草稿整理成明确需求 + 步骤 + 字段槽（host / environment / rollback / pre_checks 等）供对照回填，不进 `goal_plan_*` 三表 | Spec 与 Goal/Plan 无上下游关系：「Spec 拆完 = 定了计划 = 定了目标」是错误心智；Plan chip 也不走 `buildIntentSuffix`，改走 `plan_intent` / `plan_draft_steps` 结构化参数。「验收」一词是 Goal（criteria）的专属词汇，不得出现在 Spec 的界面文案里 |
 | **Bridge 双模块** | `agent/bridge_relay.py` 是 `/ws/bridge` 通道服务端（持连接 / 令牌握手 / 帧路由），`agent/electron_bridge.py` 是调用方客户端（拼请求 / 分类错误 / fail-closed） | 业务代码只 import 客户端；直接碰 relay 会绕过错误分类与"在途请求绝不重发"的保证 |
 | **测试文件名** | `backend/tests/` 文件名只写守什么（`test_<域>_<守卫什么>.py`），不写轮次 / 工单号；出处历史在文件 docstring 与 git log，旧名对映见 `backend/tests/README.md` | 带 `_round13c` / `_s407` 后缀的名字看文件名猜不出守什么，只能靠 docstring——2026-10-24 已统一改名 |
 | **剧本**（Runbook，`runbooks` 表） | 结构化的可执行运维剧本：步骤 = 命令 + 说明（≤20 步），经逐步无头 run 执行、标记行确定性判读 | 与 `runbook_save/search` 沉淀在 `memories` 里的「Runbook 经验文本」是两回事——一个可执行、一个可检索；混用会找错存储 |

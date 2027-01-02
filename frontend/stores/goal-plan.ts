@@ -4,10 +4,10 @@
  * 与 stores/ssh-ai.ts（会话与消息）、stores/agent.ts（单次 run 执行态）的分工：
  * 本 store 只管「这个会话要达成什么、计划走到哪一步」—— 数据面唯一真值在
  * 后端 SQLite（db/goal_plan_store），前端是投影：
- * - 快照：REST GET /goal-plan/state 全量（attach 切会话 / snapshot 事件信号）；
+ * - 快照：REST GET /goal-plan/state 全量（attach 切会话 / 无 plan_steps 的旧 snapshot 事件）；
  * - 增量：SSE `goal_plan_progress` 事件经 sse.ts 订阅总线旁路进来
- *   （agent.ts 零改动），字段级归并复用 utils/goal-plan-core.applyDelta；
- * - 裁决动作（批准/重置/放弃）走 REST 用户侧入口，成功后重新拉全量。
+ *   （agent.ts 零改动），snapshot 携带 plan_steps 时整体替换，否则按 step id 归并；
+ * - 确认/草稿/放弃动作走 REST 用户侧入口，成功后重新拉全量（确认后由卡片发起前台 run）。
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -26,17 +26,10 @@ export const useGoalPlanStore = defineStore('goal-plan', () => {
 
   const hasContent = computed(() => snapshot.value.goal != null || snapshot.value.plan != null)
   const awaitingApproval = computed(() => snapshot.value.plan?.status === 'awaiting_approval')
-  /** 批准 / 重置 / 放弃只对活动 plan 有意义（其余状态动作入口不露出） */
+  /** 批准 / 放弃只对活动 plan 有意义（其余状态动作入口不露出） */
   const planActionable = computed(() =>
     snapshot.value.plan != null
     && ACTIVE_PLAN_STATUSES.includes(snapshot.value.plan.status))
-  const replanProposal = computed(() => snapshot.value.replan_proposal ?? null)
-  /** 仅当最新自动提案对应的待批计划正是当前计划时露出 diff 横幅（批准后自动消失） */
-  const activeReplanProposal = computed(() => {
-    const p = replanProposal.value
-    if (!p || !awaitingApproval.value) return null
-    return snapshot.value.plan?.plan_id === p.new_plan_id ? p : null
-  })
 
   function clear(): void {
     loadSeq += 1
@@ -72,8 +65,19 @@ export const useGoalPlanStore = defineStore('goal-plan', () => {
     const evCid = event.goal?.conversation_id || event.plan?.conversation_id || ''
     if (evCid && conversationId.value && evCid !== conversationId.value) return
     if (event.mode === 'snapshot') {
-      // snapshot 模式是「重新拉 REST 全量」的信号（事件刻意不带完整 steps）
-      void loadSnapshot(conversationId.value)
+      if (Array.isArray(event.plan_steps)) {
+        if (!conversationId.value && evCid) conversationId.value = evCid
+        snapshot.value = applyDelta(snapshot.value, {
+          mode: 'snapshot',
+          goal: event.goal,
+          plan: event.plan,
+          plan_steps: event.plan_steps,
+          progress: event.progress,
+        })
+      } else {
+        // 兼容不带 plan_steps 的旧 snapshot 事件：回源拉 REST 全量
+        void loadSnapshot(conversationId.value)
+      }
       return
     }
     snapshot.value = applyDelta(snapshot.value, {
@@ -88,16 +92,18 @@ export const useGoalPlanStore = defineStore('goal-plan', () => {
   // store setup 只执行一次：进程级订阅（handler 内部已做异常与归属隔离）
   subscribeGoalPlanProgress(handleProgressEvent)
 
-  async function _runAction(label: string, fn: () => Promise<unknown>): Promise<void> {
-    if (busy.value) return
+  async function _runAction(label: string, fn: () => Promise<unknown>): Promise<boolean> {
+    if (busy.value) return false
     busy.value = true
     try {
       await fn()
       await loadSnapshot(conversationId.value)
+      return true
     } catch (e) {
       const toast = useToastStore()
       const detail = e instanceof Error ? e.message : String(e)
       toast.error(`${label}失败：${detail}`)
+      return false
     } finally {
       busy.value = false
     }
@@ -109,39 +115,28 @@ export const useGoalPlanStore = defineStore('goal-plan', () => {
     statement: string
     context?: string
     criteria?: string[]
-  }): Promise<void> {
+  }): Promise<boolean> {
     if (!conversationId.value) {
       useToastStore().info('请先进入一个会话，再建立目标')
-      return Promise.resolve()
+      return Promise.resolve(false)
     }
     return _runAction('建立目标', () =>
       goalPlanApi.createGoal({ ...payload, conversation_id: conversationId.value }))
   }
 
-  /** 用户显式暂停后台自动推进（计划与目标状态保持不变）。 */
-  function pauseContinuation(goalId: string): Promise<void> {
-    return _runAction('暂停自动推进', () => goalPlanApi.pauseContinuation(goalId))
+  /** 确认并执行：原子保存可选最终步骤 + 置 active；返回是否成功供卡片接续前台 run。 */
+  function approvePlan(planId: string, steps?: Array<{ title: string; detail?: string }>): Promise<boolean> {
+    return _runAction('确认计划', () => steps !== undefined
+      ? goalPlanApi.approvePlan(planId, steps)
+      : goalPlanApi.approvePlan(planId))
   }
 
-  /** 用户恢复后台自动推进（清暂停、重置尝试计数与无进展计数）。 */
-  function resumeContinuation(goalId: string): Promise<void> {
-    return _runAction('恢复自动推进', () => goalPlanApi.resumeContinuation(goalId))
+  /** 待确认草稿步骤整表保存（顺序即新 ordinal），不改变待确认状态。 */
+  function savePlanSteps(planId: string, steps: Array<{ title: string; detail?: string }>): Promise<boolean> {
+    return _runAction('保存草稿', () => goalPlanApi.savePlanSteps(planId, steps))
   }
 
-  function approvePlan(planId: string): Promise<void> {
-    return _runAction('批准计划', () => goalPlanApi.approvePlan(planId))
-  }
-
-  /** 批准前编辑步骤：整表替换（顺序即新 ordinal），保存后重新拉快照。 */
-  function savePlanSteps(planId: string, steps: Array<{ title: string; detail?: string }>): Promise<void> {
-    return _runAction('保存计划步骤', () => goalPlanApi.savePlanSteps(planId, steps))
-  }
-
-  function replanPlan(planId: string): Promise<void> {
-    return _runAction('重置计划', () => goalPlanApi.replanPlan(planId))
-  }
-
-  function abandonPlan(planId: string): Promise<void> {
+  function abandonPlan(planId: string): Promise<boolean> {
     return _runAction('放弃计划', () => goalPlanApi.abandonPlan(planId))
   }
 
@@ -150,7 +145,7 @@ export const useGoalPlanStore = defineStore('goal-plan', () => {
   function adjudicateGoal(goalId: string, payload: {
     adjudication: GoalAdjudication
     achieved: boolean
-  }): Promise<void> {
+  }): Promise<boolean> {
     return _runAction('裁决目标', () => goalPlanApi.adjudicateGoal(goalId, payload))
   }
 
@@ -161,7 +156,7 @@ export const useGoalPlanStore = defineStore('goal-plan', () => {
     statement?: string
     context?: string
     criteria?: string[]
-  }): Promise<void> {
+  }): Promise<boolean> {
     return _runAction('修订目标', () => goalPlanApi.reviseGoal(goalId, payload))
   }
 
@@ -172,18 +167,13 @@ export const useGoalPlanStore = defineStore('goal-plan', () => {
     hasContent,
     awaitingApproval,
     planActionable,
-    replanProposal,
-    activeReplanProposal,
     clear,
     attach,
     loadSnapshot,
     handleProgressEvent,
     createGoal,
-    pauseContinuation,
-    resumeContinuation,
     approvePlan,
     savePlanSteps,
-    replanPlan,
     abandonPlan,
     adjudicateGoal,
     reviseGoal,

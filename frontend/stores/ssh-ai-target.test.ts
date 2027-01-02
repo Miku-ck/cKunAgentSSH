@@ -57,6 +57,7 @@ async function send() {
   store.setSelectedModel('m1')
   const agent = useAgentStore()
   const runAgent = vi.spyOn(agent, 'runAgent').mockImplementation(() => {})
+  runAgent.mockClear()
   const ok = await store.sendMessage('看一下磁盘')
   expect(ok).toBe(true)
   expect(runAgent).toHaveBeenCalledTimes(1)
@@ -108,5 +109,35 @@ describe('AI 发送装配只认专属落点', () => {
     expect(req.sshSessionId).toBe('l1')
     expect(ctx?.sessionType).toBe('local')
     expect(ctx?.sessionId).toBeUndefined()
+  })
+})
+
+describe('逐轮「脱离 SSH」显式开关', () => {
+  it('开启后不带 sshSessionId 且显式 inheritSshSession=false，发送即复位', async () => {
+    const ssh = useSSHStore()
+    const landing = useExecTargetStore()
+    ssh.connections = [conn('c1', '生产库')] as never
+    ssh.sessions = [
+      { id: 'ai-1', name: 'prod', type: 'remote', shell: 'root@10.0.0.1', connectionId: 'c1', ai: true },
+    ]
+    landing.aiSessionId = 'ai-1'
+    const store = useSshAiStore()
+    store.toggleDetachSshNextRun()
+    expect(store.detachSshNextRun).toBe(true)
+
+    const { req } = await send()
+    expect(req.sshSessionId).toBeUndefined()
+    expect(req.inheritSshSession).toBe(false)
+    expect(store.detachSshNextRun).toBe(false)
+
+    // 下一轮回到落点默认口径，绝不跨轮悬挂
+    const next = await send()
+    expect(next.req.sshSessionId).toBe('ai-1')
+    expect(next.req.inheritSshSession).toBeUndefined()
+  })
+
+  it('未开启时不发 inherit_ssh_session，保持与引入前逐字节等价', async () => {
+    const { req } = await send()
+    expect(req.inheritSshSession).toBeUndefined()
   })
 })

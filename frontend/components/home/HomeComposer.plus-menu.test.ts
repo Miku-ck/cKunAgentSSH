@@ -403,7 +403,7 @@ describe('落点：一枚位置 + 一枚目录，工作树多一枚分支，共�
     expect(composer).not.toContain('>git worktree 分支<')
   })
 
-  it('目录面是项目选择器：一行一个打开过的目录 + 底部「＋ 新建工作区」', () => {
+  it('目录面是项目选择器：一行一个打开过的目录 + 底部「＋ 新增工作区」', () => {
     expect(composer).toContain('class="casc-search dir-search"')
     expect(composer).toContain('placeholder="搜索目录"')
     expect(composer).toContain('v-for="r in dirRows"')
@@ -600,7 +600,7 @@ describe('落点：一枚位置 + 一枚目录，工作树多一枚分支，共�
     // 连接 SSH… 是唯一连接入口（选主机进弹窗的「SSH 主机历史」）
     expect(kindPane).toContain('<span class="ol">连接 SSH…</span>')
     expect(kindPane).toContain('@click="openConnDialog"')
-    // 旧的两条冲突入口退场：已存主机行（192.168.150.40 等）与「管理服务器…」
+    // 旧的两条冲突入口退场：已存主机行（历史地址等）与「管理服务器…」
     expect(kindPane).not.toContain('sshConnectionOptions')
     expect(kindPane).not.toContain('chooseSshConn(o.id)')
     expect(kindPane).not.toContain('管理服务器…')

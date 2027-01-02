@@ -12,6 +12,8 @@ export interface BaseMessage {
   duration?: number
   /** Agent 执行过程快照（Agent 模式完成后固化到消息上） */
   agentTrace?: AgentTraceSnapshot
+  /** Plan chip / 计划执行发出的用户消息标记（历史回填读 agent_trace.plan_intent） */
+  planIntent?: boolean
   created_at: string
 }
 

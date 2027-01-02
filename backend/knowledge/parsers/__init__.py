@@ -27,12 +27,16 @@ _TEXT_EXTS = frozenset({
 })
 _PDF_EXTS = frozenset({".pdf"})
 _DOCX_EXTS = frozenset({".docx"})
+_XLSX_EXTS = frozenset({".xlsx"})
+_PPTX_EXTS = frozenset({".pptx"})
 _HTML_EXTS = frozenset({".html", ".htm", ".xhtml"})
 
 # mime 只在扩展名不认识时兜底
 _MIME_KINDS = {
     "application/pdf": "pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
     "text/html": "html",
     "application/xhtml+xml": "html",
 }
@@ -52,6 +56,10 @@ def _kind_for(ext: str, mime: str) -> str | None:
         return "pdf"
     if ext in _DOCX_EXTS:
         return "docx"
+    if ext in _XLSX_EXTS:
+        return "xlsx"
+    if ext in _PPTX_EXTS:
+        return "pptx"
     if ext in _HTML_EXTS:
         return "html"
     if ext in _TEXT_EXTS:
@@ -77,7 +85,8 @@ def parse_document(data: bytes, filename: str, mime: str = "") -> str:
     if kind is None:
         raise ParseError(
             f"不支持的文件类型 '{ext or filename}'（MIME: {base or '未知'}），"
-            "仅支持 Markdown/文本/日志/JSON/YAML/代码、PDF、Word(.docx) 与 HTML"
+            "仅支持 Markdown/文本/日志/JSON/YAML/代码、PDF、Word(.docx)、"
+            "Excel(.xlsx)、PPT(.pptx) 与 HTML"
         )
     if kind == "pdf":
         from .pdf import parse_pdf
@@ -85,6 +94,12 @@ def parse_document(data: bytes, filename: str, mime: str = "") -> str:
     if kind == "docx":
         from .docx import parse_docx
         return parse_docx(data)
+    if kind == "xlsx":
+        from .xlsx import parse_xlsx
+        return parse_xlsx(data)
+    if kind == "pptx":
+        from .pptx import parse_pptx
+        return parse_pptx(data)
     if kind == "html":
         from .html import parse_html
         return parse_html(data)

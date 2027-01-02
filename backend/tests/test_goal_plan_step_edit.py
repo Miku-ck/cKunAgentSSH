@@ -13,7 +13,6 @@ from fastapi import HTTPException
 import db as dbpkg
 import db._conn as _conn_mod
 from db import goal_plan_store as gp
-from db import goal_replan_store as gr
 
 
 @pytest.fixture
@@ -23,7 +22,6 @@ def gp_db(tmp_workspace):
     dbpkg._close_all_connections()
     dbpkg.init_db(str(path))
     gp._reset_memo_for_tests()
-    gr._reset_memo_for_tests()
     try:
         yield path
     finally:
@@ -32,7 +30,6 @@ def gp_db(tmp_workspace):
             dbpkg.init_db(original)
         dbpkg._close_all_connections()
         gp._reset_memo_for_tests()
-        gr._reset_memo_for_tests()
 
 
 def _plan_with_steps(cid="conv-edit"):
@@ -135,48 +132,24 @@ async def test_route_edit_steps_gate_and_errors(gp_db):
 
 
 @pytest.mark.asyncio
-async def test_edit_and_approve_recompute_proposal_diff(gp_db, monkeypatch):
-    """T6 补强：编辑步骤保存即重算提案 diff；批准时以最终版本再确认一次。"""
-    from agent import replan_service as rs
-    from routes import goal_plan as routes
-    from routes.goal_plan import PlanStepInput, PlanStepsRequest, approve_plan, replace_plan_steps
-
-    monkeypatch.setattr(routes, "_wake_engine", lambda: None)
-    goal, old_plan = _plan_with_steps("conv-diff")  # 旧计划步骤：定位 / 修复
-    assert gp.approve_plan(old_plan["plan_id"]) is not None
-    assert gp.supersede_plan(old_plan["plan_id"]) is True
-    new_plan = gp.create_plan_with_steps(
-        "conv-diff", goal["goal_id"],
-        [{"title": "定位", "detail": ""}, {"title": "回滚配置", "detail": ""}],
+async def test_approve_route_with_atomic_steps_and_abandon(gp_db):
+    """确认并执行：携带编辑后步骤一次原子提交；放弃计划不再出现在快照活动面。"""
+    from routes.goal_plan import (
+        PlanApproveRequest, PlanStepInput, approve_plan, get_goal_plan_state,
     )
-    assert new_plan is not None and new_plan["status"] == "awaiting_approval"
-    old_steps = gp.get_steps(old_plan["plan_id"])
-    new_steps = gp.get_steps(new_plan["plan_id"])
-    proposal = gr.create_proposal(
-        goal_id=goal["goal_id"], conversation_id="conv-diff",
-        old_plan_id=old_plan["plan_id"], new_plan_id=new_plan["plan_id"],
-        reason="步骤受阻", diff=rs.diff_plans(old_steps, new_steps), replan_seq=1,
-    )
-    assert proposal is not None
-
-    # 保存编辑：diff 立即按「旧计划 vs 编辑后步骤」重算并写回提案审计行
-    await replace_plan_steps(new_plan["plan_id"], PlanStepsRequest(steps=[
-        PlanStepInput(title="定位", detail="看 dmesg"),
-        PlanStepInput(title="清理日志", detail=""),
-        PlanStepInput(title="复核", detail=""),
+    _, plan = _plan_with_steps("conv-atomic")
+    approved = await approve_plan(plan["plan_id"], PlanApproveRequest(steps=[
+        PlanStepInput(title="改后的第一步", detail="带说明"),
+        PlanStepInput(title="第二步"),
     ]))
-    refreshed = gr.get_proposal(proposal["id"])
-    assert refreshed["diff"]["modified"] == [{"old": "修复", "new": "清理日志"}]
-    assert refreshed["diff"]["added"] == ["复核"]
-    assert refreshed["diff"]["removed"] == []
+    assert approved["status"] == "active" and approved["approved_by"] == "user"
+    assert [s["title"] for s in gp.get_steps(plan["plan_id"])] == ["改后的第一步", "第二步"]
 
-    # 模拟提案 diff 陈旧（如旧版本遗留）：批准路由以最终批准步骤再重算一次
-    gr.update_diff(proposal["id"], {"added": ["陈旧"], "removed": [], "modified": []})
-    approved = await approve_plan(new_plan["plan_id"])
-    assert approved["status"] == "approved" and approved["approved_by"] == "user"
-    final = gr.get_proposal(proposal["id"])
-    assert final["diff"]["modified"] == [{"old": "修复", "new": "清理日志"}]
-    assert final["diff"]["added"] == ["复核"]
-    # 重算不改变提案身份/计数与提案归属
-    assert final["new_plan_id"] == new_plan["plan_id"]
-    assert gr.count_auto_proposals(goal["goal_id"]) == 1
+    _, plan2 = _plan_with_steps("conv-gone")
+    with pytest.raises(HTTPException) as exc:
+        await approve_plan(plan2["plan_id"], PlanApproveRequest(steps=[PlanStepInput(title="   ")]))
+    assert exc.value.status_code == 409
+    assert gp.get_plan(plan2["plan_id"])["status"] == "awaiting_approval"
+
+    snap = await get_goal_plan_state("conv-atomic")
+    assert snap["plan"]["plan_id"] == plan["plan_id"] and len(snap["steps"]) == 2

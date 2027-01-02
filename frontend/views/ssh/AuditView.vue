@@ -541,7 +541,7 @@ onMounted(refresh)
   margin: var(--spacing-12) var(--spacing-16) 0;
   padding: var(--spacing-8) var(--spacing-12);
   border: 1px solid var(--accent-yellow);
-  border-left-width: 3px;
+  border-left-width: 2px;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent-yellow) 10%, transparent);
   color: var(--text-primary);

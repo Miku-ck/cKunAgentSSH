@@ -5,6 +5,13 @@
 - 本模块负责「该用什么执行拓扑」（直接 ReAct / 计划-执行-重规划 / 多主机只读扇出），
   并附带运行时重路由（should_reroute）的滞回保护。
 
+路由输入分两层：
+- L0 纯规则：意图分类结果（level / task_type / is_change）+ 任务文本 + 主机数估计；
+- 轻量上下文信号（2027-01 增）：`environment`（运行环境解析出的 prod 标记）与
+  会话是否存在用户已批准的活跃计划——两者都为确定性值、零 LLM 调用、默认不传时
+  行为与旧版逐位一致，只做「保守升档」（见 route_task 内 prod_change_plan /
+  active_plan_continuation 两处），不引入降档。
+
 为什么路由逻辑独立成新模块而不写进 intention.py：
 - intention.py 已 788 行，逼近 800 行门禁；且路由属于「控制流决策」而非「文本特征分类」；
 - 路由决策写入 ctx.metadata["route_decision"] 并随 intention SSE 透出，由主引擎
@@ -104,8 +111,20 @@ def route_task(
     intention: "IntentionResult",
     task_text: str = "",
     host_count: int = 1,
+    *,
+    environment: str = "",
+    active_plan: bool = False,
 ) -> RouteDecision:
-    """L0 规则路由（零额外 LLM 调用、纯函数）。"""
+    """L0 规则路由（零额外 LLM 调用、纯函数）。
+
+    environment / active_plan 是调用侧采集的轻量上下文信号（默认关闭，不传时与旧版
+    逐位一致）：
+    - environment=="prod" 且 is_change 的 MODERATE 任务保守升 plan_replan（先只读
+      计划待人批，prod 写在 clarification_policy 里本就是 high 风险）；
+    - active_plan=True（会话有用户已批准的活跃计划）时，短句承接（“继续/下一步”）
+      也继承 plan_replan 执行期，避免被 TRIVIAL/SIMPLE 早退成直通而丢步骤锚。
+    两个信号都只升档不降档；闲聊/文档/调试/多机只读扇出早退不受影响。
+    """
     level = intention.level
     task_type = intention.task_type
     is_change = bool(intention.is_change)
@@ -124,17 +143,31 @@ def route_task(
 
     if task_type == TaskType.CONVERSATION:
         return make(ExecutionStrategy.REACT_DIRECT, "conversation_direct")
+    # 文档交付任务直通 ReAct：plan_replan 会锁定只读计划档并在提案后停批等用户批准，
+    # 而文档生成按用户口径「不审批」——直接写交付物即可（复杂文档仍可首轮做提纲规划）。
+    if getattr(intention, "document_intent", False):
+        return make(ExecutionStrategy.REACT_DIRECT, "document_deliverable_direct")
+    # 多轮文档操作（修改/转格式/读取已有产物）同样直通 ReAct：写文档免审批，
+    # 读文档是只读，均不需要 plan_replan 的停批确认。
+    if getattr(intention, "document_op", "") in ("update", "read"):
+        return make(ExecutionStrategy.REACT_DIRECT, "document_operation_direct")
     # debug 的本质是「看一眼结果再决定下一步看什么」，强行排静态线性计划反而束缚排查
     if level == IntentionLevel.DEBUG or task_type == TaskType.DEBUG:
         return make(ExecutionStrategy.REACT_DIRECT, "debug_observe_loop")
     if host_count >= FANOUT_MIN_HOSTS and not is_change:
         return make(ExecutionStrategy.PARALLEL_FANOUT, "multi_host_readonly_fanout")
+    if active_plan:
+        # 会话上下文：已有批准计划在身边，短句是承接执行而不是轻量问答
+        return make(ExecutionStrategy.PLAN_REPLAN, "active_plan_continuation")
     if level in (IntentionLevel.TRIVIAL, IntentionLevel.SIMPLE):
         return make(ExecutionStrategy.REACT_DIRECT, "lightweight_direct")
     if level == IntentionLevel.COMPLEX:
         return make(ExecutionStrategy.PLAN_REPLAN, "complex_plan_replan")
     if level == IntentionLevel.MODERATE and estimated >= 4 and conf >= 0.6:
         return make(ExecutionStrategy.PLAN_REPLAN, "moderate_long_chain_plan")
+    if level == IntentionLevel.MODERATE and is_change and str(environment or "").lower() == "prod":
+        # 环境上下文：生产上的中等复杂度变更先出只读计划等人审，不直通执行
+        return make(ExecutionStrategy.PLAN_REPLAN, "prod_change_plan")
     return make(ExecutionStrategy.REACT_DIRECT, "moderate_default_react")
 
 
@@ -145,12 +178,15 @@ def should_reroute(
     consecutive_failures: int,
     open_step_count: int = 0,
     switch_count: int = 0,
+    observation_exhausted: bool = False,
 ) -> RouteDecision | None:
     """L2 运行时重路由（带滞回）：只升级、不降级，超限后锁死。
 
     - 已处于 PLAN_REPLAN 不再变更：运行中途把计划模式突然降回 react_direct 会让模型
       失去步骤锚；锁死交给外层 Controller / 用户在 M1 处理。
     - 达到切换次数上限后返回 None，防止在两种策略间反复抖动烧 token。
+    - observation_exhausted（循环内观测校验的局部修正预算耗尽）是独立触发信号：
+      连败阈值已触发时不再追加原因，避免同一失败被两条通道重复计数。
     """
     if switch_count >= MAX_ROUTE_SWITCHES:
         return None
@@ -160,6 +196,8 @@ def should_reroute(
     reasons: list[str] = []
     if consecutive_failures >= REROUTE_FAILURE_THRESHOLD:
         reasons.append("consecutive_tool_failures")
+    if observation_exhausted and "consecutive_tool_failures" not in reasons:
+        reasons.append("observation_correction_exhausted")
     threshold = max(6, current.estimated_steps * REROUTE_ITERATION_MULTIPLIER)
     if iteration >= threshold and (open_step_count != 0 or iteration >= 2 * threshold):
         reasons.append("iteration_overrun")
@@ -195,6 +233,25 @@ def clamp_reasoning_budget(budget: int | None, model_max: int | None) -> int | N
     return budget
 
 
+def _has_active_approved_plan(ctx: Any) -> bool:
+    """会话是否已有用户批准的活跃计划（approved/active）——路由的上下文信号。
+
+    待批（awaiting_approval）不算：计划还没人批，不能把用户新消息硬锁进计划执行期
+    （那份计划的追问由 strategy 的 planning_review 分支自己处理）。
+    读取失败按「无活动计划」降级回纯文本规则，不阻断 run。
+    """
+    cid = str(getattr(ctx, "conversation_id", "") or "")
+    if not cid:
+        return False
+    try:
+        from db import goal_plan_store
+        plan = goal_plan_store.get_active_plan(cid)
+    except Exception as e:  # 存储未初始化/损坏：降级为无信号（保守，不改写旧路由）
+        logger.debug("路由读取活跃计划失败（按无活动计划处理）: %s", e)
+        return False
+    return str((plan or {}).get("status") or "") in ("approved", "active")
+
+
 def apply_initial_intention(
     ctx: Any, intention: "IntentionResult", model_max_reasoning: int | None,
 ) -> dict[str, Any]:
@@ -202,7 +259,14 @@ def apply_initial_intention(
     ctx.config.max_reasoning_tokens = clamp_reasoning_budget(
         intention.reasoning_budget, model_max_reasoning)
     ctx.config.allow_planning_phase = intention.allow_planning_phase
-    route = route_task(intention, ctx.task, estimate_host_count(ctx.task, ctx.ssh_session_id))
+    route = route_task(
+        intention, ctx.task, estimate_host_count(ctx.task, ctx.ssh_session_id),
+        environment=str(getattr(ctx, "environment", "") or ""),
+        active_plan=_has_active_approved_plan(ctx),
+    )
+    if ctx.metadata.get("plan_intent") or ctx.metadata.get("plan_active_turn"):
+        route = replace(route, strategy=ExecutionStrategy.PLAN_REPLAN,
+                        reason_codes=[*route.reason_codes, "explicit_plan_entry"])
     ctx.metadata["intention"] = intention.to_dict()
     ctx.metadata["route_decision"] = route.to_dict()
     ctx.metadata.setdefault("route_switch_count", 0)
@@ -213,7 +277,11 @@ def build_reclassified_payload(
     ctx: Any, intention: "IntentionResult", old_level: str,
 ) -> dict[str, Any]:
     """重分类 payload：刷新意图元数据并检查是否需要运行时策略升级。"""
-    fresh_route = route_task(intention, ctx.task, estimate_host_count(ctx.task, ctx.ssh_session_id))
+    fresh_route = route_task(
+        intention, ctx.task, estimate_host_count(ctx.task, ctx.ssh_session_id),
+        environment=str(getattr(ctx, "environment", "") or ""),
+        active_plan=_has_active_approved_plan(ctx),
+    )
     prev_raw = ctx.metadata.get("route_decision") or {}
     route = fresh_route
     if (str(prev_raw.get("strategy") or "") == ExecutionStrategy.PLAN_REPLAN.value
@@ -223,14 +291,20 @@ def build_reclassified_payload(
             fresh_route, strategy=ExecutionStrategy.PLAN_REPLAN,
             reason_codes=[*fresh_route.reason_codes, "sticky_plan_route"],
         )
+    if (ctx.metadata.get("plan_intent") or ctx.metadata.get("plan_active_turn")) and (
+        route.strategy != ExecutionStrategy.PLAN_REPLAN
+    ):
+        route = replace(route, strategy=ExecutionStrategy.PLAN_REPLAN,
+                        reason_codes=[*route.reason_codes, "explicit_plan_entry"])
     switches = int(ctx.metadata.get("route_switch_count") or 0)
-    # 运行时信号（连败/迭代超支）在本轮重分类结果之上再判一次升级；只升不降、受上限约束
+    from agent.harness.observation_check import consume_observation_escalation
     upgraded = should_reroute(
         route,
         iteration=int(ctx.iteration or 0),
         consecutive_failures=_consecutive_tool_failures(ctx.tool_calls_log),
         open_step_count=1,
         switch_count=switches,
+        observation_exhausted=consume_observation_escalation(ctx),
     )
     if upgraded is not None and upgraded.strategy != route.strategy:
         route = upgraded
@@ -269,12 +343,14 @@ def maybe_runtime_reroute(ctx: Any) -> dict[str, Any] | None:
     except (TypeError, ValueError):
         return None
     switches = int(ctx.metadata.get("route_switch_count") or 0)
+    from agent.harness.observation_check import consume_observation_escalation
     upgraded = should_reroute(
         current,
         iteration=int(ctx.iteration or 0),
         consecutive_failures=_consecutive_tool_failures(ctx.tool_calls_log),
         open_step_count=1,
         switch_count=switches,
+        observation_exhausted=consume_observation_escalation(ctx),
     )
     if upgraded is None or upgraded.strategy == current.strategy:
         return None

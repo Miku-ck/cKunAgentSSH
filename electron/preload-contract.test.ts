@@ -2,7 +2,7 @@
  * contextBridge 运行时契约守卫。
  *
  * 源码文本守卫（shared/ipc-contract.test.ts）只能证明「字符串对得上」，证明不了
- * 163 个方法真的被暴露、真的调到对应频道、监听真的能注销。这里 mock electron，
+ * 全部 electronAPI 成员真的被暴露、真的调到对应频道、监听真的能注销。这里 mock electron，
  * 加载真实 preload.ts 并捕获 exposeInMainWorld 的实参逐项验证。
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest'

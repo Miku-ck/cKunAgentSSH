@@ -400,20 +400,6 @@ class RunbookEngine:
                     bridge, session_id, log_tag=f"runbook={rid}")
             self._executing.discard(rid)
             self._running_tasks.pop(rid, None)
-            # 清理本执行各 run 的内存 todo（无头路径不过交互式清理钩子，
-            # 与 schedule_engine._run_task_inner finally 同纪律）
-            from agent.tools.builtin.todo_write import clear_todos
-            seen_run_ids = set()
-            for st in steps_state:
-                if st.get("run_id"):
-                    seen_run_ids.add(st["run_id"])
-            if diag_run_id:
-                seen_run_ids.add(diag_run_id)
-            for r in seen_run_ids:
-                try:
-                    clear_todos(r)
-                except Exception:
-                    pass
 
     async def _run_diagnosis(
         self,

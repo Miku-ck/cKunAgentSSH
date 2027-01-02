@@ -29,28 +29,31 @@ describe('canTransition（与后端 FSM 同值）', () => {
   it('合法转移通过', () => {
     expect(canTransition('pending', 'in_progress').ok).toBe(true)
     expect(canTransition('pending', 'skipped').ok).toBe(true)
+    expect(canTransition('pending', 'completed', '直接完成').ok).toBe(true)
+    expect(canTransition('in_progress', 'pending').ok).toBe(true)
     expect(canTransition('in_progress', 'completed', '日志输出 done').ok).toBe(true)
     expect(canTransition('in_progress', 'blocked', '', '权限被拒').ok).toBe(true)
+    expect(canTransition('in_progress', 'skipped').ok).toBe(true)
+    expect(canTransition('blocked', 'pending').ok).toBe(true)
     expect(canTransition('blocked', 'in_progress').ok).toBe(true)
+    expect(canTransition('blocked', 'skipped').ok).toBe(true)
   })
 
   it('矩阵外转移与未知状态拒绝（fail-closed）', () => {
     expect(canTransition('completed', 'in_progress').ok).toBe(false)
     expect(canTransition('skipped', 'pending').ok).toBe(false)
-    expect(canTransition('pending', 'completed', 'x').ok).toBe(false)
-    expect(canTransition('blocked', 'skipped').ok).toBe(false)
+    expect(canTransition('pending', 'blocked', '', '未开始不受阻').ok).toBe(false)
+    expect(canTransition('blocked', 'completed', 'x').ok).toBe(false)
     expect(canTransition('nope' as never, 'pending').ok).toBe(false)
     expect(canTransition('pending', 'nope' as never).ok).toBe(false)
   })
 
-  it('completed 必须带 evidence、blocked 必须带 blocked_reason', () => {
-    const noEvidence = canTransition('in_progress', 'completed')
-    expect(noEvidence.ok).toBe(false)
-    expect(noEvidence.reason).toContain('evidence')
+  it('completed 可由管线补 evidence（空 evidence 放行）、blocked 必须带 blocked_reason', () => {
+    expect(canTransition('in_progress', 'completed').ok).toBe(true)
+    expect(canTransition('in_progress', 'completed', '   ').ok).toBe(true)
     const noReason = canTransition('in_progress', 'blocked')
     expect(noReason.ok).toBe(false)
     expect(noReason.reason).toContain('blocked_reason')
-    expect(canTransition('in_progress', 'completed', '   ').ok).toBe(false)
   })
 })
 
@@ -132,5 +135,20 @@ describe('applyDelta', () => {
     expect(merged.steps).toHaveLength(2)
     expect(merged.steps[1].step_id).toBe('new')
     expect(merged.progress.total).toBe(2)
+  })
+
+  it('snapshot 携带 plan_steps 时整体替换并按需重算 progress（含空数组清空）', () => {
+    const snapshot = { ...base, steps: [makeStep({ step_id: 'old', status: 'completed' })] }
+    const replaced = applyDelta(snapshot, {
+      mode: 'snapshot',
+      plan_steps: [makeStep({ step_id: 'a' }), makeStep({ step_id: 'b', ordinal: 2, status: 'completed' })],
+    })
+    expect(replaced.steps.map(s => s.step_id)).toEqual(['a', 'b'])
+    expect(replaced.progress).toMatchObject({ total: 2, pending: 1, completed: 1 })
+    expect(snapshot.steps).toHaveLength(1)
+
+    const cleared = applyDelta(replaced, { mode: 'snapshot', plan_steps: [] })
+    expect(cleared.steps).toEqual([])
+    expect(cleared.progress.total).toBe(0)
   })
 })

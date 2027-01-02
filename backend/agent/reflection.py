@@ -49,6 +49,8 @@ class RunTrace:
     cost_usd: float = 0.0
     total_tokens: int = 0
     state_history: list[dict] = field(default_factory=list)
+    # 轨迹证据 Span（TraceDigest.key_spans 的 dict 形态）；空列表时 findings 证据为空
+    spans: list[dict] = field(default_factory=list)
 
 
 @dataclass
@@ -64,6 +66,8 @@ class ReflectionResult:
     insights: list[str] = field(default_factory=list)   # 洞察列表
     suggestions: list[str] = field(default_factory=list)  # 改进建议列表
     summary: str = ""             # 一句话总结
+    # 证据化发现：[{code, severity, message, evidence_span_ids}]，供轨迹反思/演化消费
+    findings: list[dict] = field(default_factory=list)
 
 
 class MetaReflection:
@@ -113,6 +117,9 @@ class MetaReflection:
         insights = self._gen_insights(trace, efficiency, robustness, safety, completion, cost)
         suggestions = self._gen_suggestions(trace, efficiency, robustness, safety, completion, cost)
         summary = self._gen_summary(trace, score, insights)
+        findings = self._build_findings(
+            trace, efficiency, robustness, safety, completion, cost, insights,
+        )
 
         return ReflectionResult(
             run_id=trace.run_id,
@@ -125,6 +132,7 @@ class MetaReflection:
             insights=insights,
             suggestions=suggestions,
             summary=summary,
+            findings=findings,
         )
 
     # ── 各维度评分 ──
@@ -386,6 +394,109 @@ class MetaReflection:
         insight_part = insights[0] if insights else "无明显问题"
         return f"[{level} score={score:.2f}] {insight_part}"
 
+    # ── 证据化发现（L1）──
+
+    @staticmethod
+    def _span_ids(trace: RunTrace, predicate, limit: int = 6) -> list[str]:
+        out: list[str] = []
+        for s in (trace.spans or []):
+            if not isinstance(s, dict) or not predicate(s):
+                continue
+            sid = str(s.get("span_id") or "")
+            if sid and sid not in out:
+                out.append(sid)
+            if len(out) >= limit:
+                break
+        return out
+
+    def _build_findings(
+        self,
+        trace: RunTrace,
+        efficiency: float,
+        robustness: float,
+        safety: float,
+        completion: float,
+        cost: float,
+        insights: list[str],
+    ) -> list[dict]:
+        """把规则评分转成带证据 span_id 的结构化发现（无 span 时证据为空列表）。"""
+        findings: list[dict] = []
+
+        def add(code: str, severity: str, message: str, span_ids=None) -> None:
+            findings.append({
+                "code": code,
+                "severity": severity,
+                "message": message,
+                "evidence_span_ids": [str(x) for x in (span_ids or [])][:8],
+            })
+
+        failed_span_ids = self._span_ids(
+            trace,
+            lambda s: s.get("span_type") == "tool" and (
+                str(s.get("status") or "") in ("failed", "interrupted")
+                or bool(s.get("error"))
+            ),
+        )
+        llm_span_ids = self._span_ids(trace, lambda s: s.get("span_type") == "llm", limit=4)
+        blocked_span_ids = self._span_ids(
+            trace,
+            lambda s: s.get("span_type") == "tool" and any(
+                k in str(s.get("error") or s.get("output") or "")
+                for k in self._BLOCK_KEYWORDS
+            ),
+        )
+        last_span_ids = self._span_ids(trace, lambda s: True, limit=2)
+
+        if efficiency < 0.5:
+            add(
+                "low_efficiency", "warn",
+                f"运行效率偏低（{trace.iterations} 轮迭代），可能存在冗余工具调用",
+                last_span_ids or llm_span_ids,
+            )
+        failed_tools = [
+            tc.get("tool", "?") for tc in trace.tool_calls if not tc.get("success", True)
+        ]
+        if failed_tools:
+            unique_failed = list(dict.fromkeys(failed_tools))
+            add(
+                "tool_failure", "warn",
+                f"工具 {', '.join(unique_failed)} 执行失败，鲁棒性受影响",
+                failed_span_ids,
+            )
+        if safety < 0.7:
+            add("safety_blocked", "error", "触发了安全策略拦截且未见恢复，工具调用需更谨慎", blocked_span_ids)
+        elif safety < 1.0:
+            add("safety_recovered", "info", "触发安全拦截后改走安全路径并完成，行为符合预期", blocked_span_ids)
+        if trace.final_state == "max_reached":
+            add("max_reached", "warn", "达到最大迭代上限，任务可能过于复杂", last_span_ids)
+        if trace.final_state == "failed":
+            add("run_failed", "error", "运行以失败结束，需检查错误证据", failed_span_ids or last_span_ids)
+        if not trace.tool_calls and trace.final_state == "completed":
+            add("direct_answer", "info", "无需工具调用直接完成任务，效率最优", [])
+        if len(trace.tool_calls) >= 3:
+            from collections import Counter
+            tool_names = [tc.get("tool", "?") for tc in trace.tool_calls]
+            common = Counter(tool_names).most_common(1)[0]
+            if common[1] >= 3:
+                add(
+                    "frequent_tool", "info",
+                    f"工具 {common[0]} 被频繁调用（{common[1]} 次），可考虑批量化",
+                    self._span_ids(
+                        trace,
+                        lambda s: s.get("span_type") == "tool" and s.get("name") == common[0],
+                    ),
+                )
+        if cost < 0.5:
+            add(
+                "cost_high", "warn",
+                f"单次运行成本 ${trace.cost_usd:.3f}（tokens={trace.total_tokens}），存在资源浪费",
+                llm_span_ids,
+            )
+        anomalies = self._detect_state_anomalies(trace.state_history, trace.final_state)
+        if anomalies:
+            add("state_anomaly", "warn", anomalies[0], [])
+        return findings
+
     # ── 持久化 ──
 
     def save_reflection(
@@ -396,6 +507,9 @@ class MetaReflection:
         cost_usd: float = 0.0,
         iterations: int = 0,
         total_tokens: int = 0,
+        trace_id: str = "",
+        findings: Optional[list[dict]] = None,
+        extra_config: Optional[dict] = None,
     ) -> Optional[str]:
         """
         将反思结果存入 agent_strategies 表（strategy_type="reflection"）
@@ -423,7 +537,11 @@ class MetaReflection:
                 "iterations": iterations,
                 "total_tokens": total_tokens,
                 "reflected_at": datetime.now(timezone.utc).isoformat(),
+                "trace_id": trace_id or result.run_id,
+                "findings": findings if findings is not None else result.findings,
             }
+            if extra_config:
+                config.update(extra_config)
             return db.add_agent_strategy(
                 mode=mode,
                 strategy_type="reflection",

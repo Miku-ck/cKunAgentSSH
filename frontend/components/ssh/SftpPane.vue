@@ -869,7 +869,7 @@ function onRowContextMenu(e: MouseEvent, entry: PaneEntry): void {
 .file-row.selected { background: color-mix(in srgb, var(--accent-primary) 15%, transparent); border-color: color-mix(in srgb, var(--accent-primary) 30%, transparent); }
 
 /* 筛选内联行（S5-24 / S5-32）：与按钮同排，展开时插在图标与路径收藏之间。
-   宽度钳在 60~100px —— 太宽会把右侧的刷新/新建按钮挤出可视区，
+   宽度钳在 60~100px —— 太宽会把右侧的刷新/新增按钮挤出可视区，
    太窄则输入一两个词就开始横向撑。 */
 .filter-inline {
   display: flex; align-items: center; gap: var(--spacing-4);

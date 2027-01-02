@@ -159,7 +159,7 @@ const { busy } = useDockerHost()
 .c-created { font-size: 0.8462rem; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c-name { font-size: 0.9231rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 异常优先：非0退出行左侧警示色带（选中时让位于 accent 选中条，不叠加） */
-.crow.abnormal:not(.selected) { box-shadow: inset 3px 0 0 var(--status-error-text); }
+.crow.abnormal:not(.selected) { box-shadow: inset 2px 0 0 var(--status-error-text); }
 /* compose 分组头：只做分隔与计数，不提供按钮（避免把整组启停混进单行操作面） */
 .cgroup {
   display: flex; align-items: center; gap: var(--spacing-8); height: 28px; flex: none;

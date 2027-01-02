@@ -454,13 +454,6 @@ class ScheduleEngine:
             self._executing.discard(sid)
             self._running_tasks.pop(sid, None)
             self._deleted_sids.discard(sid)
-            # 审查修复（P2）：清理本 run 的内存 todo 列表 — 定时 run 走独立
-            # 路径，不经过交互式 Agent 的清理钩子，模块级 dict 会缓慢泄漏
-            try:
-                from agent.tools.builtin.todo_write import clear_todos
-                clear_todos(run_id)
-            except Exception:
-                pass
 
     async def _run_agent_once(self, sched: dict, run_id: str) -> tuple[str, str, str, str]:
         """组装 Harness 无头运行一次，返回 (最终 report 文本, 内部错误信息, 终态, 目标主机名)。

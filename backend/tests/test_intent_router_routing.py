@@ -9,6 +9,7 @@ from agent.intention import IntentionResult, IntentionLevel, TaskType
 from agent.intent_router import (
     ExecutionStrategy,
     apply_initial_intention,
+    build_reclassified_payload,
     clamp_reasoning_budget,
     estimate_host_count,
     route_task,
@@ -106,3 +107,89 @@ def test_apply_initial_intention_updates_context_and_sse_projection():
     assert sse["type"] == "intention"
     assert sse["intention"]["route"]["strategy"] == "plan_replan"
     assert sse["intention"]["level"] == "complex"
+
+
+def test_route_task_prod_change_prefers_plan_only_for_moderate_writes():
+    prod_change = route_task(
+        _intention(IntentionLevel.MODERATE, TaskType.IMPLEMENT, is_change=True),
+        "调整 nginx 超时并重启", 1, environment="prod",
+    )
+    assert prod_change.strategy == ExecutionStrategy.PLAN_REPLAN
+    assert "prod_change_plan" in prod_change.reason_codes
+
+    # 非 prod、只读、或单步写都不被这条信号改写
+    assert route_task(
+        _intention(IntentionLevel.MODERATE, TaskType.IMPLEMENT, is_change=True),
+        "调整 nginx 超时并重启", 1,
+    ).strategy == ExecutionStrategy.REACT_DIRECT
+    assert route_task(
+        _intention(IntentionLevel.MODERATE, TaskType.QUERY),
+        "看看日志", 1, environment="prod",
+    ).strategy == ExecutionStrategy.REACT_DIRECT
+    assert route_task(
+        _intention(IntentionLevel.SIMPLE, TaskType.MODIFY, is_change=True),
+        "重启 nginx", 1, environment="prod",
+    ).strategy == ExecutionStrategy.REACT_DIRECT
+
+
+def test_route_task_active_plan_continuation_keeps_early_exits():
+    act = route_task(
+        _intention(IntentionLevel.SIMPLE, TaskType.QUERY), "继续", 1, active_plan=True,
+    )
+    assert act.strategy == ExecutionStrategy.PLAN_REPLAN
+    assert "active_plan_continuation" in act.reason_codes
+
+    # 闲聊 / 调试 / 多机只读扇出早退不受活跃计划改写
+    assert route_task(
+        _intention(IntentionLevel.TRIVIAL, TaskType.CONVERSATION), "谢谢", 1, active_plan=True,
+    ).strategy == ExecutionStrategy.REACT_DIRECT
+    assert route_task(
+        _intention(IntentionLevel.DEBUG, TaskType.DEBUG), "为什么报错", 1, active_plan=True,
+    ).strategy == ExecutionStrategy.REACT_DIRECT
+    assert route_task(
+        _intention(IntentionLevel.COMPLEX, TaskType.QUERY), "查 3 台主机状态", 3, active_plan=True,
+    ).strategy == ExecutionStrategy.PARALLEL_FANOUT
+
+
+def test_apply_initial_intention_uses_context_signals(monkeypatch):
+    monkeypatch.setattr(
+        "db.goal_plan_store.get_active_plan",
+        lambda cid: {"plan_id": "p1", "status": "approved"} if cid == "c1" else None,
+    )
+    ctx = RunContext.new(
+        "继续", config=AgentConfig(), ssh_session_id="s1", conversation_id="c1",
+    )
+    payload = apply_initial_intention(
+        ctx, _intention(IntentionLevel.SIMPLE, TaskType.QUERY), 1024,
+    )
+    assert payload["route"]["strategy"] == "plan_replan"
+    assert "active_plan_continuation" in payload["route"]["reason_codes"]
+    # 重分类路径与首轮同信号：不会把活跃计划会话重算回直通
+    again = build_reclassified_payload(
+        ctx, _intention(IntentionLevel.SIMPLE, TaskType.QUERY), "simple",
+    )
+    assert again["route"]["strategy"] == "plan_replan"
+
+    # 待批计划不算活跃：新消息仍按文本规则直通
+    monkeypatch.setattr(
+        "db.goal_plan_store.get_active_plan",
+        lambda cid: {"plan_id": "p2", "status": "awaiting_approval"},
+    )
+    waiting = RunContext.new(
+        "继续", config=AgentConfig(), ssh_session_id="s1", conversation_id="c2",
+    )
+    assert apply_initial_intention(
+        waiting, _intention(IntentionLevel.SIMPLE, TaskType.QUERY), 1024,
+    )["route"]["strategy"] == "react_direct"
+
+    # prod 环境 + 变更的 MODERATE 任务被路由升档
+    prod = RunContext.new(
+        "调整 nginx 超时并重启", config=AgentConfig(), ssh_session_id="s2", environment="prod",
+    )
+    prod_route = apply_initial_intention(
+        prod,
+        _intention(IntentionLevel.MODERATE, TaskType.IMPLEMENT, is_change=True),
+        2048,
+    )["route"]
+    assert prod_route["strategy"] == "plan_replan"
+    assert "prod_change_plan" in prod_route["reason_codes"]

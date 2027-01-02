@@ -2,6 +2,8 @@
  * 「统计」页签纯逻辑层（与 Vue 解耦，供单测直接覆盖）。
  *
  * 口径（如实原则）：
+ * - 每一轮 = 一次 driver 迭代（meta.iteration + 1，1 基）；同轮多个 LLM Span（如备用模型回退）
+ *   依次为第 1..N 步，与 agent_runs.iteration 轮数同口径；
  * - 每一步 = 一个 LLM Span；「上下文 / 输出」取该 Span 实测 tokens_in / tokens_out；
  * - 「缓存命中 / 首 token」只认 span.meta 里实测字段（cache_tokens / ttft_ms），
  *   缺失显示「—」，不估算、不脑补；
@@ -14,6 +16,7 @@
  *   不再 Σ 每步时长——那会把步间等待/重叠重复计入，对不上顶部指标卡的真实墙钟）。
  */
 import type { TraceEventRecord, TraceSpan, TraceStreamItem } from '@/api/trace'
+import { twSpanRoundOf } from './tw-model'
 
 export interface TwStatsToolCell {
   name: string
@@ -130,12 +133,7 @@ export function buildStatsRows(
   options: TwStatsOptions = { showEvents: true },
 ): TwStatsRow[] {
   const ordered = [...spans].sort((a, b) => (a.seq - b.seq) || (a.start_ms - b.start_ms))
-  const iterOf = (s: TraceSpan): number => {
-    const hit = stream.find(it => it.span_id === s.span_id)
-    if (hit && Number.isFinite(hit.iter) && hit.iter > 0) return hit.iter
-    const raw = Number(s.meta?.iteration)
-    return Number.isFinite(raw) && raw >= 0 ? raw + 1 : 1
-  }
+  const iterOf = (s: TraceSpan): number => twSpanRoundOf(s, stream)
 
   const rounds = new Map<number, RoundAcc>()
   for (const s of ordered) {
@@ -151,13 +149,13 @@ export function buildStatsRows(
     rounds.set(it, acc)
   }
 
-  // 触发文本：该轮第一条真实用户消息（stream.user）；缺失留空，不拿 goal 冒充
-  const triggerByIter = new Map<number, string>()
-  for (const it of stream) {
-    if (it.kind !== 'user') continue
-    const key = Number(it.iter)
-    if (!Number.isFinite(key) || key <= 0) continue
-    if (!triggerByIter.has(key) && (it.text || '').trim()) triggerByIter.set(key, (it.text || '').trim())
+  // 触发文本：该轮首个 LLM Span 对应的真实用户消息（stream.user）；缺失留空，不拿 goal 冒充
+  const triggerOfRound = (llms: TraceSpan[]): string => {
+    for (const lm of llms) {
+      const it = stream.find(x => x.kind === 'user' && x.span_id === lm.span_id && (x.text || '').trim())
+      if (it) return (it.text || '').trim()
+    }
+    return ''
   }
 
   // 父链解析：工具 → 所属 LLM 步
@@ -216,7 +214,7 @@ export function buildStatsRows(
       iter: r.iter,
       label: `第 ${r.iter} 轮`,
       timeText: twStatsRoundTime(r.start),
-      trigger: triggerByIter.get(r.iter) || '',
+      trigger: triggerOfRound(r.llms),
       ctxTok: roundCtx,
       outTok: roundOut,
       cacheTok: caches.length ? caches.reduce((a, b) => a + b, 0) : null,

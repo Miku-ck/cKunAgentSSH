@@ -65,7 +65,7 @@ def _step(rec: _Recorder, name: str, delay: float):
     return _fn
 
 
-def test_background_starts_goal_continuation(monkeypatch):
+def test_background_tasks_lifecycle_without_goal_continuation(monkeypatch):
     calls = []
 
     class Fake:
@@ -90,7 +90,6 @@ def test_background_starts_goal_continuation(monkeypatch):
 
     monkeypatch.setattr("agent.consciousness_tick.get_global_tick", lambda: fake)
     monkeypatch.setattr("agent.schedule_engine.get_schedule_engine", lambda: fake)
-    monkeypatch.setattr("agent.goal_continuation_engine.get_goal_continuation_engine", lambda: fake)
     monkeypatch.setattr("bot.proactive.get_scheduler", lambda: fake)
     monkeypatch.setattr(main, "_restore_channels_quietly", restore)
     monkeypatch.setattr(main, "set_bridge_relay", lambda _relay: None)
@@ -99,10 +98,10 @@ def test_background_starts_goal_continuation(monkeypatch):
 
     async def exercise():
         background = main._start_background_tasks()
-        assert calls == ["ensure", "ensure", "ensure"]
+        assert calls == ["ensure", "ensure"]
         await main._stop_background_tasks(background)
     asyncio.run(exercise())
-    assert calls[-5:] == ["channels", "stop", "stop", "stop", "stop"]
+    assert calls[-4:] == ["channels", "stop", "stop", "stop"]
 
 
 def _install_stubs(monkeypatch, rec: _Recorder, delays: dict) -> None:

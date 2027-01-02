@@ -3,7 +3,7 @@
 
 完整工具类清单以下方 _ALL_TOOL_CLASSES 为单一事实源（work/ide 模式已移除，
 现存工具全部注册，不再按 mode_scope 过滤），此处不再另抄一份易漂移的枚举。
-概览分组：shell 执行 / 联网 / 待办 / 技能按需加载 /
+概览分组：shell 执行 / 联网 / 技能按需加载 /
 子 Agent，运维观测与服务·定时·后台任务，远程文件读写·编辑·检索，图片查看，
 记忆自编辑，以及 Spec/Plan/Goal 工作流落盘。
 """
@@ -16,7 +16,6 @@ logger = logging.getLogger(__name__)
 # 统一的工具类清单（消除 register_builtin_tools 与 get_all_tool_classes 的重复维护）
 from agent.tools.builtin.shell_exec import ShellExecTool
 from agent.tools.builtin.web_tools import WebSearchTool, WebFetchTool
-from agent.tools.builtin.todo_write import TodoWriteTool
 from agent.tools.builtin.load_skill import LoadSkillTool
 from agent.tools.builtin.spawn_subagent import SpawnSubagentTool
 from agent.workers.tool import FanoutReconTool
@@ -65,15 +64,24 @@ from agent.tools.builtin.knowledge_tools import (
 # goal/plan 结构化工作流（SQLite 三表，替代旧 markdown 工件）
 from agent.tools.builtin.goal_plan_tools import (
     GoalProposeTool,
-    PlanProposeTool,
-    StepTransitionTool,
+    PlanWriteTool,
+    PlanStepTool,
+)
+# 文档交付物生成/更新/读取（受控目录 + 下载链接，按意图门控暴露）
+from agent.tools.builtin.document_tools import (
+    DocumentDraftCreateTool,
+    DocumentDraftFinalizeTool,
+    DocumentDraftSectionTool,
+    DocumentDraftStatusTool,
+    DocumentGenerateTool,
+    DocumentReadTool,
+    DocumentUpdateTool,
 )
 
 _ALL_TOOL_CLASSES: list[type[BaseTool]] = [
     ShellExecTool,
     WebSearchTool,
     WebFetchTool,
-    TodoWriteTool,
     LoadSkillTool,
     SpawnSubagentTool,
     FanoutReconTool,
@@ -113,8 +121,17 @@ _ALL_TOOL_CLASSES: list[type[BaseTool]] = [
     KnowledgeAnswerTool,
     # goal/plan 结构化工作流（目标锚 / 计划批准门 / 步骤状态机）
     GoalProposeTool,
-    PlanProposeTool,
-    StepTransitionTool,
+    PlanWriteTool,
+    PlanStepTool,
+    # 文档交付物生成 / 更新 / 读取
+    DocumentGenerateTool,
+    DocumentUpdateTool,
+    DocumentReadTool,
+    # 长文档草稿（提纲 → 分节 → 合并落盘）
+    DocumentDraftCreateTool,
+    DocumentDraftSectionTool,
+    DocumentDraftStatusTool,
+    DocumentDraftFinalizeTool,
 ]
 
 

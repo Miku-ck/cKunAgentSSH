@@ -44,6 +44,10 @@ class ForkRequest(BaseModel):
     value: Any = None
 
 
+class ReflectRequest(BaseModel):
+    feedback: str = Field(default="", max_length=32)
+
+
 def _fields_set(model: BaseModel) -> set[str]:
     fs = getattr(model, "model_fields_set", None)
     if fs is None:
@@ -85,6 +89,29 @@ async def get_trace(trace_id: str):
     if bundle is None:
         raise HTTPException(status_code=404, detail="轨迹不存在")
     return bundle
+
+
+@router.get("/{trace_id}/reflection")
+async def get_reflection(trace_id: str):
+    """读取该轨迹最新的结构化反思（L1 规则 + L2 LLM）。"""
+    from agent.trace_reflection import get_trace_reflection
+
+    out = await asyncio.to_thread(get_trace_reflection, trace_id)
+    if out is None:
+        raise HTTPException(status_code=404, detail="该轨迹尚未生成反思")
+    return out
+
+
+@router.post("/{trace_id}/reflect")
+async def reflect_trace_endpoint(trace_id: str, body: Optional[ReflectRequest] = None):
+    """手动触发轨迹反思（强制 L2，失败 fail-open 仍返回 L1）。"""
+    from agent.trace_reflection import reflect_trace
+
+    fb = body.feedback if body else ""
+    out = await reflect_trace(trace_id, manual=True, feedback=fb)
+    if out is None:
+        raise HTTPException(status_code=404, detail="轨迹不存在")
+    return out
 
 
 @router.get("/{trace_id}/spans/{span_id}")
@@ -141,6 +168,11 @@ async def patch_trace(trace_id: str, body: TraceFeedbackPatch):
     ok = await asyncio.to_thread(store.update_trace_feedback, trace_id, **kw)
     if not ok:
         raise HTTPException(status_code=404, detail="轨迹不存在或未接入新存储（旧格式轨迹只读）")
+    if "feedback" in fields and body.feedback == "bad":
+        # 人工差评触发 L2 轨迹反思（后台执行，fail-open）
+        from agent.trace_reflection import schedule_reflection_for_run
+
+        schedule_reflection_for_run(trace_id, manual=False, feedback="bad")
     row = await asyncio.to_thread(store.get_trace, trace_id)
     return row
 

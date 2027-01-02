@@ -47,10 +47,6 @@ class TraceRunSession:
         self.open_human_sids: list[str] = []
         self._content_tail: list[str] = []
         self._content_chars = 0
-        self._reasoning_parts: list[str] = []
-        self._reasoning_start = 0
-        self._reasoning_end = 0
-        self._reasoning_iter = 0
         self._plan_sid: str | None = None
         self._last_llm_sid: str | None = None
         self._cost_snapshot: dict = {}
@@ -202,7 +198,6 @@ class TraceRunSession:
             # 同一 tool_call_id 重复 start 视为幂等
             return
         self._resolve_approvals_on_proceed()
-        self._flush_reasoning()
         parent_id = None
         p_tc = str(getattr(ev, "parent_span_id", "") or "")
         if p_tc and p_tc in self.tool_span_by_tc:
@@ -302,30 +297,6 @@ class TraceRunSession:
             gone = self._content_tail.pop(0)
             self._content_chars -= len(gone)
 
-    def _on_reasoning(self, payload: dict, iteration: int, ev: Any) -> None:
-        chunk = str(payload.get("reasoning") or "")
-        if not chunk:
-            return
-        if not self._reasoning_parts:
-            self._reasoning_start = now_ms()
-            self._reasoning_iter = iteration
-        self._reasoning_parts.append(chunk)
-        self._reasoning_end = now_ms()
-
-    def _flush_reasoning(self, model: str = "", parent_id: str | None = None) -> None:
-        if not self._reasoning_parts:
-            return
-        text = "".join(self._reasoning_parts)
-        start = self._reasoning_start or now_ms()
-        dur = max(1, (self._reasoning_end or start) - start)
-        self._reasoning_parts = []
-        s = self._new_span(
-            "thought", f"reasoning.iter{self._reasoning_iter + 1}",
-            input_val=None, parent_id=parent_id, start_ms=start, model=model,
-            meta={"iteration": self._reasoning_iter, "chars": len(text)},
-        )
-        self._close_span(s, output=text, duration_ms=dur, end_ms=start + dur)
-
     def _on_intention(self, payload: dict, iteration: int, ev: Any) -> None:
         s = self._new_span("thought", "intention.classify", input_val={"task_excerpt": self.trace["goal"][:200]},
                            meta={"iteration": iteration})
@@ -408,7 +379,7 @@ class TraceRunSession:
             s = self.spans.get(self._plan_sid)
         if s is None or s.get("status") != "running":
             s = self._new_span("plan", "goal_plan.progress", input_val={"mode": payload.get("mode")},
-                               meta={"plan_progress": True})
+                               meta={"plan_progress": True, "iteration": iteration})
             self._plan_sid = s["span_id"]
         prev_out = s.get("output") or {}
         s["state_diff"] = s.get("state_diff", [])[-40:]
@@ -452,6 +423,17 @@ class TraceRunSession:
             self._state_history = payload.get("state_history") or []
         final_state = str(payload.get("state") or "completed")
         self.finish(final_state, cost=self._cost_snapshot)
+
+    def add_thought_span(self, name: str, content: str, iteration: int = 0,
+                         meta: dict | None = None, parent_id: str | None = None) -> str:
+        """记录一条独立 thought Span（如任务内即时反思），返回 span_id。"""
+        with self._lock:
+            if self._closed:
+                return ""
+            s = self._new_span("thought", name, input_val=None, parent_id=parent_id,
+                               meta={"iteration": iteration, **(meta or {})})
+            self._close_span(s, output=content, status="success")
+            return s["span_id"]
 
     # ── LLM 直插（由 runtime.llm_span 调用）──────────────────────────────
 
@@ -517,7 +499,7 @@ class TraceRunSession:
                 s["meta"]["finish"] = "tool_calls" if tcs else "stop"
                 self._close_span(s, output={"content": content, "tool_calls": tcs},
                                  status="success")
-                # 推理过程独立成子 Span（与原型一致：LLM 节点下挂思考子节点，不重复塞两份大文本）
+                # 推理过程独立成子 Span（唯一落库路径：流式 reasoning 事件仅用于实时展示，不再另建游离 Span）
                 if reasoning:
                     t = self._new_span("thought", f"reasoning.{model_short(s['model'])}",
                                        input_val=None, parent_id=s["span_id"],
@@ -565,8 +547,6 @@ class TraceRunSession:
                 return dict(self.trace)
             if cost:
                 self._cost_snapshot.update(cost)
-            # 先冲掉残余推理缓冲
-            self._flush_reasoning()
             if self._plan_sid and self._plan_sid in self.spans:
                 ps = self.spans[self._plan_sid]
                 if ps.get("status") == "running":

@@ -3,9 +3,9 @@
 goal / plan / step 的状态取值与转移规则在此**唯一定义**（前端
 ``frontend/utils/goal-plan-core.ts`` 手工同源，改动必须两侧同步）：
 
-- step 只允许矩阵内转移，其余一律拒绝（fail-closed）；
-- ``completed`` 必须携带 evidence、``blocked`` 必须携带 blocked_reason ——
-  没有证据的"完成"与没有原因的"受阻"都会污染进度追踪；
+- step 只允许矩阵内转移，其余一律拒绝（fail-closed）；completed / skipped 为终态；
+- ``completed`` 的 evidence 由 plan_progress 汇总真实工具观测自动填充（不硬拒空值），
+  ``blocked`` 仍必须携带 blocked_reason（note）；
 - goal 达成（``achieved``）只能由用户裁决产生，模型侧不存在任何入口；
   本模块只提供判定与文案，不做存储、不拼 SQL、不做验收裁决。
 """
@@ -22,21 +22,18 @@ logger = logging.getLogger(__name__)
 GOAL_STATUSES = ("draft", "active", "achieved", "revised", "abandoned")
 GOAL_ADJUDICATIONS = ("pending", "user_confirmed", "auto_suggested")
 
-PLAN_STATUSES = (
-    "draft", "awaiting_approval", "approved", "active",
-    "superseded", "completed", "abandoned",
-)
-# 「活动 plan」= 占用唯一名额的状态集合（同会话至多一个，条件唯一索引同域）
-ACTIVE_PLAN_STATUSES = ("awaiting_approval", "approved", "active")
+PLAN_STATUSES = ("awaiting_approval", "active", "completed", "abandoned")
+# 「活动 plan」= 占用唯一名额的状态集合（条件唯一索引仍兼容历史 approved/draft 值）
+ACTIVE_PLAN_STATUSES = ("awaiting_approval", "active")
 
 STEP_STATUSES = ("pending", "in_progress", "completed", "blocked", "skipped")
 TERMINAL_STEP_STATUSES = ("completed", "skipped")
 
 # 合法转移矩阵：键为当前状态，值为允许的目标状态；缺失键 / 不在值内一律拒绝
 LEGAL_STEP_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "pending": ("in_progress", "skipped"),
-    "in_progress": ("completed", "blocked"),
-    "blocked": ("in_progress",),
+    "pending": ("in_progress", "completed", "skipped"),
+    "in_progress": ("pending", "completed", "blocked", "skipped"),
+    "blocked": ("pending", "in_progress", "skipped"),
     "completed": (),
     "skipped": (),
 }
@@ -56,8 +53,8 @@ def can_transition(
 ) -> tuple[bool, str]:
     """判定一次 step 状态跃迁是否合法。返回 ``(是否合法, 拒绝原因)``。
 
-    fail-closed：未知状态、矩阵外转移、缺证据 / 缺原因一律拒绝，reason
-    给出可读的中文说明（直接回给模型工具与 REST 调用方）。
+    fail-closed：未知状态或矩阵外转移一律拒绝；completed 允许无证据落库（证据
+    由执行管线自动补齐），blocked 必须有原因。
     """
     if current not in STEP_STATUSES:
         return False, f"未知当前状态 {current!r}"
@@ -65,8 +62,6 @@ def can_transition(
         return False, f"未知目标状态 {target!r}"
     if target not in LEGAL_STEP_TRANSITIONS.get(current, ()):
         return False, f"不允许 {current} → {target} 的状态转移"
-    if target == "completed" and not (evidence or "").strip():
-        return False, "转移到 completed 必须携带 evidence（完成证据）"
     if target == "blocked" and not (blocked_reason or "").strip():
         return False, "转移到 blocked 必须携带 blocked_reason（受阻原因）"
     return True, ""
@@ -132,15 +127,19 @@ def build_goal_self_check_prompt(statement: str,
     statement = (statement or "").strip()
     if not statement:
         return ""
+    # 目标陈述/criteria 文本是模型可写动态内容，本提示以 [目标验收] 受信任前缀注入
+    # user 消息：压平换行并中和行首伪段头，防其伪造 "\\n[系统拦截] …" 抢指令权。
+    from agent.prompt_safety import sanitize_prompt_field
+
     lines = [
         "[目标验收] 你已经停止调用工具，准备宣布任务完成。宣布前请先对照本次任务的成功标准自检：",
-        statement,
+        sanitize_prompt_field(statement),
     ]
     if criteria:
         lines.append("逐条标准：")
         for item in criteria:
             mark = "x" if bool(item.get("met")) else " "
-            text = str(item.get("text") or item.get("id") or "").strip()
+            text = sanitize_prompt_field(item.get("text") or item.get("id") or "")
             if text:
                 lines.append(f"- [{mark}] {text}")
     lines.append(

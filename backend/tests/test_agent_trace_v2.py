@@ -192,6 +192,57 @@ class TestSessionPairingAndRuntime:
         assert inner_span["parent_id"] == outer_id
         assert runtime.current_span_id() is None
 
+    def test_streaming_reasoning_lands_once_as_llm_child_span(self, tdb):
+        cid, rid = _mk_conv_run("r_reason_once")
+        sess = TraceRunSession(rid, goal="今天杭州天气", model="qwen/qwen3-8b", conversation_id=cid)
+        runtime._sessions[rid] = sess
+        ctx = SimpleNamespace(run_id=rid, llm_model="qwen/qwen3-8b", iteration=0,
+                              config=None, metadata={}, task="今天杭州天气")
+        out = SimpleNamespace(
+            content="", reasoning="先搜索再抓取",
+            tool_calls=[SimpleNamespace(id="tc_w", name="web_search", args={"query": "杭州天气"})],
+            prompt_tokens=10, completion_tokens=5,
+        )
+        with runtime.llm_span(ctx, [{"role": "user", "content": "今天杭州天气"}], []) as h:
+            sess.observe(_ev("reasoning", {"reasoning": "先搜索"}, iteration=0))
+            sess.observe(_ev("reasoning", {"reasoning": "再抓取"}, iteration=0))
+            h.complete(out)
+        sess.observe(_ev("tool_call_start", {"tool": "web_search", "args": {"query": "杭州天气"},
+                                             "tool_call_id": "tc_w"}, iteration=0))
+        sess.observe(_ev("tool_call_result", {"tool": "web_search", "tool_call_id": "tc_w",
+                                              "result": "ok", "success": True, "duration_ms": 10}, iteration=0))
+        sess.finish("completed")
+        tdb.flush_sync()
+
+        bundle = service.get_trace_bundle(rid)
+        spans = bundle["spans"]
+        llm = [s for s in spans if s["span_type"] == "llm"]
+        thoughts = [s for s in spans if s["span_type"] == "thought"]
+        assert len(llm) == 1
+        # 一轮只落一份思考子 Span：挂在 LLM 下，不再出现游离的 reasoning.iterN 根节点
+        assert len(thoughts) == 1
+        assert thoughts[0]["parent_id"] == llm[0]["span_id"]
+        assert thoughts[0]["output"] == "先搜索再抓取"
+        assert thoughts[0]["meta"].get("iteration") == 0
+        assert bundle["trace"]["span_count"] == 3
+        assert bundle["trace"]["tool_count"] == 1
+        assert bundle["trace"]["llm_count"] == 1
+
+    def test_plan_span_carries_driver_iteration(self, tdb):
+        cid, rid = _mk_conv_run("r_plan_iter")
+        sess = TraceRunSession(rid, goal="推进计划", model="gpt-4o-mini", conversation_id=cid)
+        runtime._sessions[rid] = sess
+        sess.observe(_ev("goal_plan_progress",
+                         {"mode": "delta", "step": "s1", "progress": {"done": 1}}, iteration=2))
+        sess.finish("completed")
+        tdb.flush_sync()
+
+        bundle = service.get_trace_bundle(rid)
+        plans = [s for s in bundle["spans"] if s["span_type"] == "plan"]
+        assert len(plans) == 1
+        # plan Span 归属进度事件发生时的 driver 轮次（不再缺 meta 恒归第 1 轮）
+        assert plans[0]["meta"].get("iteration") == 2
+
 
 class TestForkDiffLegacyAndApi:
     def test_fork_persists_mock_output_and_zero_new_cost(self, tdb):

@@ -25,18 +25,17 @@ def test_legal_transitions_pass():
 def test_illegal_transitions_rejected():
     assert not can_transition("completed", "in_progress")[0]
     assert not can_transition("skipped", "pending")[0]
-    assert not can_transition("pending", "completed", evidence="x")[0]
-    assert not can_transition("blocked", "skipped")[0]
+    assert not can_transition("blocked", "completed")[0]
+    assert can_transition("blocked", "skipped")[0]
     # 未知状态 fail-closed
     assert not can_transition("nope", "pending")[0]
     assert not can_transition("pending", "nope")[0]
 
 
-def test_completed_requires_evidence_and_blocked_requires_reason():
-    ok, reason = can_transition("in_progress", "completed")
-    assert not ok and "evidence" in reason
-    ok, reason = can_transition("in_progress", "completed", evidence="   ")
-    assert not ok
+def test_completed_allows_auto_evidence_and_blocked_requires_reason():
+    # completed 证据由 plan_progress 汇总工具活动填充，FSM 不再硬拒空 evidence
+    assert can_transition("in_progress", "completed")[0]
+    assert can_transition("pending", "completed")[0]
     ok, reason = can_transition("in_progress", "blocked")
     assert not ok and "blocked_reason" in reason
 
